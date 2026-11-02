@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Flame, Dumbbell, Utensils, Award, Zap, RefreshCw } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
@@ -144,30 +145,15 @@ export default function Dashboard() {
         </div>
 
         {/* Boshlash Tugmasi */}
-        <button
+        <Link
+          href="/workout"
           onClick={() => triggerHaptic()}
           className="w-full mt-3.5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2"
         >
           <Zap className="w-4 h-4 fill-slate-950" />
           <span>Mashg'ulotni Boshlash ({mode === 'easy' ? '6 ta' : mode === 'middle' ? '7 ta' : mode === 'hard' ? '8 ta' : '10 ta'} mashq)</span>
-        </button>
+        </Link>
       </div>
-
-      {/* 6. Pastki Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-slate-950/95 border-t border-slate-800 p-2.5 backdrop-blur-lg flex justify-around items-center z-50">
-        <button className="flex flex-col items-center gap-1 text-emerald-400">
-          <Dumbbell className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Zal Rejimi</span>
-        </button>
-        <button className="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200">
-          <Utensils className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Oshxona</span>
-        </button>
-        <button className="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200">
-          <Award className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Arena (1v1)</span>
-        </button>
-      </nav>
     </div>
   );
 }

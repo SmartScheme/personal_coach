@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import Script from 'next/script';
+import { Navigation } from '@/components/Navigation';
 
 export const metadata: Metadata = {
   title: 'Peak AI Fitness Coach - Telegram Mini App',
@@ -21,6 +22,7 @@ export default function RootLayout({
         <main className="p-4 flex-1 pb-24">
           {children}
         </main>
+        <Navigation />
       </body>
     </html>
   );

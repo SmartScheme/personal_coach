@@ -1,0 +1,248 @@
+'use client';
+
+import React, { useState } from 'react';
+import { 
+  User, Crown, Globe, Scale, Sparkles, CreditCard, 
+  ChevronRight, CheckCircle2, ShieldCheck, Star
+} from 'lucide-react';
+import { triggerHaptic } from '@/lib/telegram';
+
+export default function ProfilePage() {
+  const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
+  const [lang, setLang] = useState('uz');
+  const [selectedHero, setSelectedHero] = useState('toji_fushiguro');
+  const [showPaywall, setShowPaywall] = useState(false);
+
+  const heroes = [
+    { id: 'toji_fushiguro', name: 'Toji Fushiguro', desc: 'V-Taper & Quruq Kuch (10-12% yog\')', match: '44%' },
+    { id: 'baki_hanma', name: 'Baki Hanma', desc: 'Jangovar Relyef & Chidamlilik (8-10% yog\')', match: '38%' },
+    { id: 'guts_berserk', name: 'Guts (Berserk)', desc: 'Massiv Kuch & Qalin Orqa (Powerbuilding)', match: '52%' },
+    { id: 'cbum_classic', name: 'Chris Bumstead', desc: 'Oltin Era Proporsiyasi & Keng Ko\'krak', match: '35%' },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Profil Asosiy Kartochkasi */}
+      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg">
+            ⚡️
+          </div>
+          <div>
+            <h2 className="font-extrabold text-base text-white">Iron Beast</h2>
+            <p className="text-xs text-slate-400">@iron_beast • O'zbekiston (UZ)</p>
+            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+              Titan Darajasi
+            </span>
+          </div>
+        </div>
+
+        {/* PRO Badge */}
+        <button
+          onClick={() => {
+            triggerHaptic('medium');
+            setShowPaywall(true);
+          }}
+          className="bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 p-2.5 rounded-xl font-extrabold text-xs flex flex-col items-center gap-0.5 shadow-lg shadow-amber-500/20 active:scale-95 transition"
+        >
+          <Crown className="w-4 h-4 fill-slate-950" />
+          <span>PRO</span>
+        </button>
+      </div>
+
+      {/* 2. Tanlangan Archetype (Hero) */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
+          Tanlangan Arxetip (Hero Mode)
+        </span>
+
+        <div className="space-y-2">
+          {heroes.map((h) => {
+            const isSelected = selectedHero === h.id;
+            return (
+              <div
+                key={h.id}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setSelectedHero(h.id);
+                }}
+                className={`p-3 rounded-xl border cursor-pointer flex justify-between items-center transition ${
+                  isSelected
+                    ? 'bg-emerald-950/30 border-emerald-500 text-white'
+                    : 'bg-slate-800/50 border-slate-700/60 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                <div>
+                  <h4 className="font-bold text-xs">{h.name}</h4>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{h.desc}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-black text-emerald-400">{h.match}</span>
+                  <span className="text-[9px] text-slate-500 block">moslik</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Tana Diagnostikasi (AI Body Scan Tarixi) */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+        <div className="flex justify-between items-center">
+          <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">
+            AI Body Scan Xulosasi
+          </span>
+          <span className="text-[10px] text-slate-400">14 kun oldin</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
+            <span className="text-[10px] text-slate-400 block">Yog' foizi (BF%):</span>
+            <span className="font-bold text-white text-sm">17.5% – 19%</span>
+          </div>
+          <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
+            <span className="text-[10px] text-slate-400 block">Tana turi:</span>
+            <span className="font-bold text-white text-sm">Athletic Base</span>
+          </div>
+        </div>
+
+        <div className="bg-slate-800/30 p-2.5 rounded-xl border border-slate-700/40 text-[11px] text-slate-300">
+          <span className="text-amber-400 font-bold block mb-0.5">⚠️ Asosiy vazifa:</span>
+          Upper Chest (Ko'krak yuqorisi) va orqa yelkaga urg'u berib, beldagi yog'ni 12% ga tushirish.
+        </div>
+      </div>
+
+      {/* 4. Sozlamalar: Birliklar & Til */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+          Tizim Sozlamalari
+        </span>
+
+        {/* O'lchov birligi */}
+        <div className="flex justify-between items-center text-xs">
+          <span className="flex items-center gap-2 text-slate-300">
+            <Scale className="w-4 h-4 text-emerald-400" />
+            <span>O'lchov tizimi:</span>
+          </span>
+          <div className="flex gap-1 bg-slate-800 p-1 rounded-lg">
+            <button
+              onClick={() => { triggerHaptic('light'); setUnitSystem('metric'); }}
+              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'metric' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+            >
+              kg / sm
+            </button>
+            <button
+              onClick={() => { triggerHaptic('light'); setUnitSystem('imperial'); }}
+              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'imperial' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+            >
+              lbs / inch
+            </button>
+          </div>
+        </div>
+
+        {/* Til */}
+        <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-800">
+          <span className="flex items-center gap-2 text-slate-300">
+            <Globe className="w-4 h-4 text-emerald-400" />
+            <span>Muloqot tili:</span>
+          </span>
+          <div className="flex gap-1 bg-slate-800 p-1 rounded-lg">
+            {['uz', 'ru', 'en'].map((l) => (
+              <button
+                key={l}
+                onClick={() => { triggerHaptic('light'); setLang(l); }}
+                className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${lang === l ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Paywall / Obuna Modali */}
+      {showPaywall && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border border-emerald-500/40 p-5 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl text-left">
+            <div className="flex justify-between items-start">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">
+                  PREMIUM CHERTLANMA
+                </span>
+                <h3 className="text-xl font-black text-white">PEAK AI PRO</h3>
+              </div>
+              <Crown className="w-6 h-6 text-amber-400" />
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-300">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Cheksiz ovqat rasm/ovoz tahlili (KBJU Vision)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>To'liq 10 talik Titan Survival rejimlari & Razminkalar</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Mushaklar tiklanishi xaritasi (Heatmap)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Xolodilnik retseptlari va Choyxona filtri</span>
+              </div>
+            </div>
+
+            {/* Narxlar */}
+            <div className="bg-slate-950 border border-slate-800 p-3 rounded-2xl flex justify-between items-center">
+              <div>
+                <span className="text-xs text-slate-400 block">Oylik obuna narxi:</span>
+                <span className="text-lg font-black text-white">69,000 so'm</span>
+              </div>
+              <div className="text-right">
+                <span className="text-xs text-amber-400 font-bold flex items-center gap-1 justify-end">
+                  <Star className="w-3.5 h-3.5 fill-amber-400" /> 250 Stars
+                </span>
+                <span className="text-[10px] text-slate-500">Apple/Google Pay</span>
+              </div>
+            </div>
+
+            {/* To'lov tugmalari */}
+            <div className="space-y-2">
+              <button
+                onClick={() => {
+                  triggerHaptic('heavy');
+                  alert("Payme / Click orqali 69,000 so'm to'lov oynasi ochilmoqda...");
+                  setShowPaywall(false);
+                }}
+                className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
+              >
+                Payme / Click Bilan To'lash (69,000 UZS)
+              </button>
+              <button
+                onClick={() => {
+                  triggerHaptic('heavy');
+                  alert("Telegram Stars orqali to'lov yuborilmoqda ⭐️...");
+                  setShowPaywall(false);
+                }}
+                className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <Star className="w-4 h-4 fill-amber-300" />
+                <span>Telegram Stars Bilan To'lash (250 ⭐️)</span>
+              </button>
+              <button
+                onClick={() => {
+                  triggerHaptic('light');
+                  setShowPaywall(false);
+                }}
+                className="w-full text-center text-xs text-slate-500 pt-1"
+              >
+                Keyinroq
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

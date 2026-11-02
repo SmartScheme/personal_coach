@@ -8,7 +8,7 @@ from app.core.database import init_db
 from app.core.redis import get_redis, close_redis
 from app.bot.bot_instance import bot, dp
 from app.bot.handlers import start, voice_photo
-from app.api.v1 import workout, nutrition, payments
+from app.api.v1 import workout, nutrition, payments, arena, user
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -40,6 +40,8 @@ app.add_middleware(
 app.include_router(workout.router, prefix="/api/v1/workouts", tags=["Workouts"])
 app.include_router(nutrition.router, prefix="/api/v1/nutrition", tags=["Nutrition"])
 app.include_router(payments.router, prefix="/api/v1/payments", tags=["Payments"])
+app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
+app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
 
 @app.get("/health")
 async def health_check():

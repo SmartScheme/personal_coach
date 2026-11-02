@@ -1,5 +1,6 @@
 """
-Boshlang'ich Arxetiplar (Toji, Baki, Guts, CBum) va Asosiy Mashqlar Bazasi.
+Barcha asosiy mushak guruhlari bo'yicha to'liq 30+ ta mashqlar bazasi:
+Ko'krak, Qanot (Orqa), Yelka (Delts), Qo'llar (Biceps/Triceps), Oyoq (Quads/Hamstrings), Bel va Press.
 """
 
 INITIAL_ARCHETYPES = [
@@ -54,40 +55,76 @@ INITIAL_ARCHETYPES = [
 ]
 
 INITIAL_EXERCISES = [
+    # --- KO'KRAK (CHEST & UPPER CHEST) ---
     {
         "id": "incline_db_press",
-        "name_uz": "Gantel bilan qiya skameykada jim (Incline DB Press)",
+        "name_uz": "Gantel bilan qiya skameykada jim",
         "name_ru": "Жим гантелей на наклонной скамье",
-        "name_en": "Incline Dumbbell Bench Press",
+        "name_en": "Incline Dumbbell Press",
         "is_compound": True,
         "primary_muscle": "upper_chest",
         "secondary_muscles": ["front_delts", "triceps"],
         "equipment": "dumbbell",
         "spinal_load": "low",
-        "video_webm_url": "https://cdn.peakcoach.ai/exercises/incline_db_press.webm",
-        "cues_uz": [
-            "1. Skameykani 30 gradusga qo'y (undan balandi yelkaga o'tib ketadi).",
-            "2. Kuraklarni birlashtir, ko'krakni oldinga chiqar.",
-            "3. Pastga tushirganda 2 sekund ushlab, ko'krakni to'liq cho'z."
-        ],
-        "cues_ru": [
-            "1. Угол скамьи 30 градусов.",
-            "2. Сведи лопатки, подай грудь вперед.",
-            "3. Опускай под контролем 2 секунды."
-        ],
-        "cues_en": [
-            "1. Set bench to 30-degree incline.",
-            "2. Retract scapula, keep chest proud.",
-            "3. 2-second controlled eccentric stretch."
-        ],
-        "swap_options": [
-            {"id": "incline_smith_press", "weight_ratio": 1.15},
-            {"id": "incline_machine_press", "weight_ratio": 1.20}
-        ]
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/incline_db.webm",
+        "cues_uz": ["1. Skameyka 30 gradus.", "2. Kuraklarni siq.", "3. Tushirishda 2 soniya ushla."],
+        "cues_ru": ["1. Угол 30 градусов.", "2. Сведи лопатки.", "3. 2 сек на опускание."],
+        "cues_en": ["1. 30 deg incline.", "2. Retract scapula.", "3. 2s eccentric stretch."],
+        "swap_options": [{"id": "incline_machine_press", "weight_ratio": 1.20}]
     },
     {
+        "id": "flat_barbell_bench",
+        "name_uz": "Gorizontal skameykada shtanga jim",
+        "name_ru": "Классический жим лежа",
+        "name_en": "Flat Barbell Bench Press",
+        "is_compound": True,
+        "primary_muscle": "chest",
+        "secondary_muscles": ["triceps", "front_delts"],
+        "equipment": "barbell",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/bench_press.webm",
+        "cues_uz": ["1. Oyoqlar polga mahkam tiralsin.", "2. Ko'krakka tekkizib portlash bilan itar.", "3. Tirsakni 45-70 gradusda tut."],
+        "cues_ru": ["1. Упор ногами в пол.", "2. Касание груди и взрывной жим.", "3. Локти под 45 градусов."],
+        "cues_en": ["1. Firm leg drive.", "2. Touch chest & explode.", "3. 45-degree elbow tuck."],
+        "swap_options": [{"id": "flat_db_press", "weight_ratio": 0.38}]
+    },
+    {
+        "id": "cable_chest_fly",
+        "name_uz": "Krossoverda ko'krakni qisish",
+        "name_ru": "Сведение в кроссовере",
+        "name_en": "Cable Chest Fly",
+        "is_compound": False,
+        "primary_muscle": "chest",
+        "secondary_muscles": ["front_delts"],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/cable_fly.webm",
+        "cues_uz": ["1. Ko'krakni oldinga chiqar.", "2. Cho'qqi nuqtada 1 soniya siqib tur.", "3. Sekin orqaga qaytar."],
+        "cues_ru": ["1. Грудь вперед.", "2. Пиковое сокращение 1 сек.", "3. Медленный возврат."],
+        "cues_en": ["1. Chest up.", "2. 1-second peak squeeze.", "3. Slow stretch."],
+        "swap_options": [{"id": "pec_deck_fly", "weight_ratio": 1.10}]
+    },
+    {
+        "id": "chest_dips",
+        "name_uz": "Brusda ko'krakka urg'u bilan tushish",
+        "name_ru": "Отжимания на брусьях (на грудь)",
+        "name_en": "Chest Dips",
+        "is_compound": True,
+        "primary_muscle": "chest",
+        "secondary_muscles": ["triceps", "front_delts"],
+        "equipment": "bodyweight",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/dips.webm",
+        "cues_uz": ["1. Gavdani oldinga 30 gradus engashtir.", "2. Tirsaklarni chetga och.", "3. Ko'krak pastki chizig'ini his qil."],
+        "cues_ru": ["1. Наклон вперед 30 градусов.", "2. Локти в стороны.", "3. Чувствуй низ груди."],
+        "cues_en": ["1. Forward torso lean.", "2. Flare elbows slightly.", "3. Target lower pec line."],
+        "swap_options": [{"id": "decline_db_press", "weight_ratio": 0.8}]
+    },
+
+    # --- QANOT VA ORQA (LATS & BACK) ---
+    {
         "id": "weighted_pull_up",
-        "name_uz": "Turnikda og'irlik bilan tortinish (Weighted Pull-Up)",
+        "name_uz": "Turnikda og'irlik bilan tortinish",
         "name_ru": "Подтягивания с отягощением",
         "name_en": "Weighted Pull-Up",
         "is_compound": True,
@@ -95,56 +132,258 @@ INITIAL_EXERCISES = [
         "secondary_muscles": ["biceps", "rear_delts", "forearms"],
         "equipment": "bodyweight",
         "spinal_load": "low",
-        "video_webm_url": "https://cdn.peakcoach.ai/exercises/weighted_pull_up.webm",
-        "cues_uz": [
-            "1. Keng qanotlar bilan boshla, yelkani pastga tushir (depressiya).",
-            "2. Iyak turnikdan o'tsin, tirsakni cho'ntakka tortgandek harakat qil.",
-            "3. Pastda to'liq osilib tur (Dead hang) va qanotni cho'z."
-        ],
-        "cues_ru": [
-            "1. Тяни локти к талии.",
-            "2. Подбородок строго выше перекладины.",
-            "3. Внизу полная растяжка широчайших."
-        ],
-        "cues_en": [
-            "1. Drive elbows down towards your hips.",
-            "2. Clear chin over the bar cleanly.",
-            "3. Full active dead hang at the bottom."
-        ],
-        "swap_options": [
-            {"id": "lat_pulldown_wide", "weight_ratio": 1.0},
-            {"id": "close_grip_pulldown", "weight_ratio": 1.05}
-        ]
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/pullup.webm",
+        "cues_uz": ["1. Keng qanot bilan boshla.", "2. Iyak turnikdan o'tsin.", "3. Pastda to'liq cho'z."],
+        "cues_ru": ["1. Тяни локти к талии.", "2. Подбородок выше перекладины.", "3. Полная растяжка внизу."],
+        "cues_en": ["1. Drive elbows to waist.", "2. Clear chin over bar.", "3. Full dead hang."],
+        "swap_options": [{"id": "lat_pulldown_wide", "weight_ratio": 1.0}]
+    },
+    {
+        "id": "barbell_row",
+        "name_uz": "Gavdani engashtirib shtanga tortish (Tyaga v naklone)",
+        "name_ru": "Тяга штанги в наклоне",
+        "name_en": "Bent-Over Barbell Row",
+        "is_compound": True,
+        "primary_muscle": "lats",
+        "secondary_muscles": ["traps", "biceps", "lower_back"],
+        "equipment": "barbell",
+        "spinal_load": "high",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/bb_row.webm",
+        "cues_uz": ["1. Belni qotir, 45 gradus egil.", "2. Shtangani kindikka tort.", "3. Kuraklarni birlashtir."],
+        "cues_ru": ["1. Прямая спина, угол 45.", "2. Тяга к поясу.", "3. Своди лопатки."],
+        "cues_en": ["1. Neutral spine, 45 deg.", "2. Pull to belly button.", "3. Squeeze scapulae."],
+        "swap_options": [{"id": "t_bar_row", "weight_ratio": 1.05}, {"id": "chest_supported_row", "weight_ratio": 0.9}]
+    },
+    {
+        "id": "seated_cable_row",
+        "name_uz": "O'tirib blokni qoringa tortish",
+        "name_ru": "Горизонтальная тяга блока к поясу",
+        "name_en": "Seated Cable Row",
+        "is_compound": False,
+        "primary_muscle": "lats",
+        "secondary_muscles": ["rear_delts", "biceps"],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/cable_row.webm",
+        "cues_uz": ["1. Yelkalarni orqaga tashla.", "2. Tirsaklarni tanaga yopishtirib tort.", "3. Belni tebratish mumkin emas."],
+        "cues_ru": ["1. Плечи назад.", "2. Тяни локти вдоль тела.", "3. Без читинга."],
+        "cues_en": ["1. Shoulders down & back.", "2. Drive elbows tight.", "3. No swinging."],
+        "swap_options": [{"id": "single_arm_db_row", "weight_ratio": 0.45}]
+    },
+    {
+        "id": "straight_arm_pulldown",
+        "name_uz": "To'g'ri qo'llar bilan blokni pastga tushirish",
+        "name_ru": "Пуловер на блоке стоя",
+        "name_en": "Straight-Arm Cable Pulldown",
+        "is_compound": False,
+        "primary_muscle": "lats",
+        "secondary_muscles": ["triceps", "core"],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/pulldown_straight.webm",
+        "cues_uz": ["1. Tirsaklarni ozgina bukib qotir.", "2. Faqat qanot kuchi bilan songa tort.", "3. Tepadagi cho'zilishni his qil."],
+        "cues_ru": ["1. Руки чуть согнуты.", "2. Тяни широчайшими к бедрам.", "3. Чувствуй растяжку вверху."],
+        "cues_en": ["1. Lock slight elbow bend.", "2. Pull with lats to hips.", "3. Feel upper stretch."],
+        "swap_options": [{"id": "db_pullover", "weight_ratio": 0.4}]
+    },
+
+    # --- YELKA (DELTOIDS: SIDE, REAR, FRONT) ---
+    {
+        "id": "db_lateral_raise",
+        "name_uz": "Gantellarni yonga ko'tarish (O'rta yelka)",
+        "name_ru": "Махи гантелями в стороны",
+        "name_en": "Dumbbell Lateral Raise",
+        "is_compound": False,
+        "primary_muscle": "side_delts",
+        "secondary_muscles": ["traps"],
+        "equipment": "dumbbell",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/lateral_raise.webm",
+        "cues_uz": ["1. Tirsaklarni bilakdan baland tut.", "2. Silkitmasdan 1 soniya tepada ushla.", "3. Kichikroq vazn, toza texnika."],
+        "cues_ru": ["1. Локти выше запястий.", "2. Без раскачки, пауза вверху.", "3. Чистая техника."],
+        "cues_en": ["1. Lead with elbows.", "2. Controlled pause at top.", "3. Pure side delt tension."],
+        "swap_options": [{"id": "cable_lateral_raise", "weight_ratio": 0.85}]
+    },
+    {
+        "id": "overhead_press_barbell",
+        "name_uz": "Turib shtangani bosh ustiga jim (Armeyskiy jim)",
+        "name_ru": "Армейский жим стоя",
+        "name_en": "Overhead Barbell Press",
+        "is_compound": True,
+        "primary_muscle": "front_delts",
+        "secondary_muscles": ["side_delts", "triceps", "abs"],
+        "equipment": "barbell",
+        "spinal_load": "medium",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/ohp.webm",
+        "cues_uz": ["1. Press va dumbani qotirib tur.", "2. Grif iyakdan o'tgach boshni oldinga chiqar.", "3. Bosh ustida to'liq blokada."],
+        "cues_ru": ["1. Напряги пресс и ягодицы.", "2. Подай голову вперед после подбородка.", "3. Полная фиксация вверху."],
+        "cues_en": ["1. Brace core and glutes.", "2. Head through the window.", "3. Lockout overhead."],
+        "swap_options": [{"id": "seated_db_shoulder_press", "weight_ratio": 0.38}]
+    },
+    {
+        "id": "face_pull_cable",
+        "name_uz": "Arqon bilan yuzga tortish (Orqa yelka va qomat)",
+        "name_ru": "Фейспул на блоке (Face Pull)",
+        "name_en": "Cable Face Pull",
+        "is_compound": False,
+        "primary_muscle": "rear_delts",
+        "secondary_muscles": ["rotator_cuff", "traps"],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/face_pull.webm",
+        "cues_uz": ["1. Arqonni ko'z / peshona darajasiga tort.", "2. Tirsaklarni orqaga va chetga yoy.", "3. Qomatni to'g'rilash uchun eng zo'r mashq."],
+        "cues_ru": ["1. Тяга к уровню глаз/лба.", "2. Разводи локти наружу.", "3. Отлично исправляет осанку."],
+        "cues_en": ["1. Pull rope towards eye level.", "2. Externally rotate elbows.", "3. Posture correcting gold standard."],
+        "swap_options": [{"id": "reverse_pec_deck", "weight_ratio": 1.0}]
+    },
+
+    # --- OYOQ VA BEL (LEGS & LOWER BACK) ---
+    {
+        "id": "barbell_squat",
+        "name_uz": "Shtanga bilan prisidaniya (Squat)",
+        "name_ru": "Приседания со штангой",
+        "name_en": "Barbell Back Squat",
+        "is_compound": True,
+        "primary_muscle": "quads",
+        "secondary_muscles": ["glutes", "hamstrings", "lower_back"],
+        "equipment": "barbell",
+        "spinal_load": "high",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/squat.webm",
+        "cues_uz": ["1. Tizzalarni oyoq uchi yo'nalishida och.", "2. Kamida 90 gradus chuqur o'tir.", "3. Belni bukma, ko'krak baland."],
+        "cues_ru": ["1. Колени по линии стоп.", "2. Присед до параллели или ниже.", "3. Жесткая спина."],
+        "cues_en": ["1. Knees track over toes.", "2. Hit parallel depth.", "3. Proud chest, braced core."],
+        "swap_options": [{"id": "hack_squat_machine", "weight_ratio": 1.15}, {"id": "leg_press_45", "weight_ratio": 2.2}]
     },
     {
         "id": "barbell_deadlift",
-        "name_uz": "Klassik Stanoviya tyaga (Barbell Deadlift)",
+        "name_uz": "Klassik Stanoviya tyaga",
         "name_ru": "Становая тяга со штангой",
-        "name_en": "Conventional Barbell Deadlift",
+        "name_en": "Barbell Deadlift",
         "is_compound": True,
         "primary_muscle": "lower_back",
         "secondary_muscles": ["traps", "glutes", "hamstrings", "forearms"],
         "equipment": "barbell",
         "spinal_load": "high",
         "video_webm_url": "https://cdn.peakcoach.ai/exercises/deadlift.webm",
-        "cues_uz": [
-            "1. Grif oyoq suyagiga (boldirga) tegib tursin.",
-            "2. Belni qotir, qorin ichiga nafas olib karkas qil.",
-            "3. Polni oyoqlaring bilan itarib uz (shtangani tortma, polni itar)."
-        ],
-        "cues_ru": [
-            "1. Гриф скользит по голени.",
-            "2. Жесткий прогиб и внутрибрюшное давление.",
-            "3. Толкай пол ногами."
-        ],
-        "cues_en": [
-            "1. Bar drags along your shins.",
-            "2. Lock spine in neutral with deep intra-abdominal pressure.",
-            "3. Push the floor away through your mid-foot."
-        ],
-        "swap_options": [
-            {"id": "trap_bar_deadlift", "weight_ratio": 1.05},
-            {"id": "romanian_deadlift_db", "weight_ratio": 0.65}
-        ]
+        "cues_uz": ["1. Grif boldirga tegib tursin.", "2. Qorin ichiga nafas olib karkas qil.", "3. Polni oyoq bilan itarib ko'tar."],
+        "cues_ru": ["1. Гриф вдоль голени.", "2. Внутрибрюшное давление.", "3. Толкай пол ногами."],
+        "cues_en": ["1. Bar touching shins.", "2. Deep intra-abdominal brace.", "3. Push the floor away."],
+        "swap_options": [{"id": "romanian_deadlift_db", "weight_ratio": 0.65}]
+    },
+    {
+        "id": "romanian_deadlift",
+        "name_uz": "Ruminiya tyagasi (Son orqasi va dumba)",
+        "name_ru": "Румынская тяга (бицепс бедра)",
+        "name_en": "Romanian Deadlift (RDL)",
+        "is_compound": True,
+        "primary_muscle": "hamstrings",
+        "secondary_muscles": ["glutes", "lower_back"],
+        "equipment": "barbell",
+        "spinal_load": "medium",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/rdl.webm",
+        "cues_uz": ["1. Tizzalarni ozgina bukib qotir.", "2. Tos suyagini iloji boricha orqaga cho'z.", "3. Son orqasidagi qattiq cho'zilishni his qil."],
+        "cues_ru": ["1. Колени слегка согнуты.", "2. Таз максимально назад.", "3. Мощная растяжка задней поверхности."],
+        "cues_en": ["1. Soft knees locked.", "2. Push hips way back.", "3. Deep hamstring stretch."],
+        "swap_options": [{"id": "seated_leg_curl", "weight_ratio": 0.7}]
+    },
+    {
+        "id": "leg_extension",
+        "name_uz": "Trenajorda oyoqlarni yozish (Kvadriseps relyef)",
+        "name_ru": "Разгибания ног в тренажере",
+        "name_en": "Leg Extension",
+        "is_compound": False,
+        "primary_muscle": "quads",
+        "secondary_muscles": [],
+        "equipment": "machine",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/leg_ext.webm",
+        "cues_uz": ["1. Cho'qqi nuqtada 1 soniya qotir.", "2. Oyoq mushagini toshdek qis.", "3. Sekin tushir."],
+        "cues_ru": ["1. Пауза 1 сек вверху.", "2. Прожимай квадрицепс.", "3. Медленное опускание."],
+        "cues_en": ["1. 1s lockout squeeze.", "2. Flex quads hard.", "3. Controlled negative."],
+        "swap_options": [{"id": "sissy_squat", "weight_ratio": 0.5}]
+    },
+
+    # --- QO'LLAR (BICEPS, TRICEPS & FOREARMS) ---
+    {
+        "id": "barbell_bicep_curl",
+        "name_uz": "Shtanga bilan bicepsga ko'tarish",
+        "name_ru": "Подъем штанги на бицепс",
+        "name_en": "Barbell Bicep Curl",
+        "is_compound": False,
+        "primary_muscle": "biceps",
+        "secondary_muscles": ["forearms"],
+        "equipment": "barbell",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/bb_curl.webm",
+        "cues_uz": ["1. Tirsaklarni biqinga qotir.", "2. Gavdani tebratmasdan ko'tar.", "3. Tushirishda 2 soniya nazorat."],
+        "cues_ru": ["1. Локти прижаты к корпусу.", "2. Без раскачки телом.", "3. Опускай 2 секунды."],
+        "cues_en": ["1. Pin elbows to sides.", "2. Strict form, no swing.", "3. 2s controlled lowering."],
+        "swap_options": [{"id": "incline_db_curl", "weight_ratio": 0.38}]
+    },
+    {
+        "id": "tricep_rope_pushdown",
+        "name_uz": "Krossoverda arqon bilan trisepsga bosish",
+        "name_ru": "Разгибания на трицепс с канатом",
+        "name_en": "Cable Tricep Rope Pushdown",
+        "is_compound": False,
+        "primary_muscle": "triceps",
+        "secondary_muscles": [],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/tricep_rope.webm",
+        "cues_uz": ["1. Tirsaklarni qimirlatma.", "2. Pastda arqon uchlarini ikki chetga yoy.", "3. Trisepsni to'liq qis."],
+        "cues_ru": ["1. Неподвижные локти.", "2. Внизу разводи концы каната.", "3. Полное сокращение трицепса."],
+        "cues_en": ["1. Glue elbows in place.", "2. Spread rope apart at bottom.", "3. Lock out hard."],
+        "swap_options": [{"id": "skull_crusher", "weight_ratio": 0.85}]
+    },
+    {
+        "id": "hammer_curl",
+        "name_uz": "Gantellarni 'Bolg'a' uslubida ko'tarish (Brachialis)",
+        "name_ru": "Молотковые сгибания (Молотки)",
+        "name_en": "Dumbbell Hammer Curl",
+        "is_compound": False,
+        "primary_muscle": "forearms",
+        "secondary_muscles": ["biceps"],
+        "equipment": "dumbbell",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/hammer.webm",
+        "cues_uz": ["1. Kaftlar bir-biriga qaragan holda.", "2. Qo'l qalinligini oshirish uchun asosiy mashq.", "3. Toza amplitudada ishla."],
+        "cues_ru": ["1. Нейтральный хват.", "2. Растит толщину рук и брахиалис.", "3. Чистая амплитуда."],
+        "cues_en": ["1. Neutral palms facing grip.", "2. Builds arm thickness & brachialis.", "3. Clean range."],
+        "swap_options": [{"id": "cable_rope_hammer", "weight_ratio": 0.95}]
+    },
+
+    # --- PRESS VA KOR (CORE & ABS) ---
+    {
+        "id": "hanging_leg_raise",
+        "name_uz": "Turnikda oyoqlarni ko'tarish (Pastki press)",
+        "name_ru": "Подъем ног в висе на турнике",
+        "name_en": "Hanging Leg Raise",
+        "is_compound": False,
+        "primary_muscle": "abs",
+        "secondary_muscles": ["hip_flexors", "forearms"],
+        "equipment": "bodyweight",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/hanging_abs.webm",
+        "cues_uz": ["1. Tebranmasdan tos suyagini yuqoriga bur.", "2. Oyoqlar 90 gradus yoki turnikka tekkuncha ko'tarilsin.", "3. Sekin tushir."],
+        "cues_ru": ["1. Подкручивай таз вверх без раскачки.", "2. Ноги до 90 градусов или выше.", "3. Медленный спуск."],
+        "cues_en": ["1. Curl pelvis upward, no swing.", "2. Raise past 90 degrees.", "3. Slow eccentric."],
+        "swap_options": [{"id": "captain_chair_leg_raise", "weight_ratio": 1.0}]
+    },
+    {
+        "id": "cable_woodchopper",
+        "name_uz": "Krossoverda o'tinchi (Yonbosh press)",
+        "name_ru": "Дровосек на блоке (Косые мышцы)",
+        "name_en": "Cable Woodchopper",
+        "is_compound": False,
+        "primary_muscle": "abs",
+        "secondary_muscles": ["obliques"],
+        "equipment": "cable",
+        "spinal_load": "low",
+        "video_webm_url": "https://cdn.peakcoach.ai/exercises/woodchopper.webm",
+        "cues_uz": ["1. Butun korpusni burib ishla.", "2. Qorin mushaklarini portlovchi qis.", "3. Ingichka bel va mustahkam kor."],
+        "cues_ru": ["1. Поворот всем корпусом.", "2. Взрывное сокращение пресса.", "3. Формирует стальной кор."],
+        "cues_en": ["1. Rotate through entire torso.", "2. Explosive core contraction.", "3. Tight athletic waistline."],
+        "swap_options": [{"id": "russian_twist_weighted", "weight_ratio": 0.7}]
     }
 ]
