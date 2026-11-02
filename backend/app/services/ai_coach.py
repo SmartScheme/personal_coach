@@ -1,0 +1,109 @@
+from typing import List, Optional, Literal, Dict, Any
+from pydantic import BaseModel, Field
+from openai import AsyncOpenAI
+import httpx
+
+from app.core.config import settings
+
+def get_openai_client() -> AsyncOpenAI:
+    api_key = settings.OPENAI_API_KEY if settings.OPENAI_API_KEY != "YOUR_OPENAI_KEY" else "dummy-key-for-init"
+    return AsyncOpenAI(api_key=api_key)
+
+# --- 1. PROFIL YIG'ISH PYDANTIC MODELI ---
+class CollectedCoachProfile(BaseModel):
+    goal: Optional[Literal["fat_loss", "muscle_gain", "recomp", "strength"]] = None
+    injuries: Optional[List[str]] = Field(default=None, description="Eski yoki yangi jarohatlar, bo'g'im og'riqlari")
+    days_per_week: Optional[int] = Field(default=None, description="Haftada necha kun shug'ullana oladi")
+    equipment_access: Optional[Literal["full_gym", "dumbbells_only", "home_calisthenics"]] = None
+    combat_or_other_sports: Optional[str] = Field(default=None, description="Boks, Muay Thai, futbol, yugurish")
+    diet_preference_or_budget: Optional[str] = Field(default=None, description="Oddiy taomlar yoki sport-pit")
+
+class CoachChatResponse(BaseModel):
+    reply_message: str = Field(description="Tanlangan tilda trener ohangida yozilgan javob va navbatdagi 1 ta savol")
+    updated_profile: CollectedCoachProfile = Field(description="Suhbat davomida aniqlangan yangi ma'lumotlar")
+    is_onboarding_complete: bool = Field(description="Barcha ma'lumotlar to'liq yig'ilganda True qaytaradi")
+
+# --- 2. 3 TILLI NATIVE SYSTEM PROMPT ---
+def get_coach_chat_prompt(lang: str, body_scan_summary: str, archetype_name: str) -> str:
+    lang_rules = {
+        "uz": (
+            "O'zbek tilida, samimiy va haqiqiy zal treneri uslubida gapir ('sen' deb murojaat qil). "
+            "Tabiiy 'zal leksikasi' (jim leja, stanoviya, karkas, pamp, relyef, sushka, massa, otkaz) ni tabiiy qo'sh. "
+            "Kitobiy yoki robotdek so'zlardan qoch."
+        ),
+        "ru": (
+            "Общайся на русском языке как опытный, харизматичный фитнес-тренер (на 'ты'). "
+            "Используй правильный спортивный сленг (база, памп, отказ, сушка, профицит/дефицит)."
+        ),
+        "en": (
+            "Speak in English like an elite strength & conditioning coach. "
+            "Punchy, motivating, practical, and direct."
+        )
+    }
+
+    return f"""
+You are an elite AI Strength Coach & Sports Nutritionist inside a Telegram Mini App.
+Target Archetype Selected by User: {archetype_name}
+
+LANGUAGE DIRECTIVE:
+{lang_rules.get(lang, lang_rules['uz'])}
+
+USER'S INITIAL BODY SCAN FINDINGS:
+{body_scan_summary}
+
+YOUR GOAL:
+Conduct a personalized onboarding consultation to determine:
+1. Goal (fat_loss, muscle_gain, recomp, strength)
+2. Injuries or limitations (especially spine, knees, shoulders)
+3. Frequency & Equipment access (gym vs home)
+4. Other sports (boxing, soccer, sparring)
+5. Diet preferences or constraints (budget, eggs, chicken, protein supplements)
+
+CRITICAL RULES:
+- Ask only 1 or maximum 2 related questions per turn. Never overwhelm the user.
+- Acknowledge their body scan and chosen archetype in your advice.
+- When all fields are determined, summarize their plan, set `is_onboarding_complete = True`, and invite them to open the Telegram Mini App.
+"""
+
+# --- 3. GROQ WHISPER STT (Ovozli xabarni 0.3s da matnga aylantirish) ---
+async def transcribe_voice_groq(voice_file_bytes: bytes, groq_api_key: str) -> str:
+    """
+    Aiogram'dan kelgan ovozli faylni Groq Whisper large-v3-turbo modelida
+    ultra-tez matnga aylantiradi.
+    """
+    url = "https://api.groq.com/openai/v1/audio/transcriptions"
+    headers = {"Authorization": f"Bearer {groq_api_key}"}
+    files = {"file": ("voice.ogg", voice_file_bytes, "audio/ogg")}
+    data = {
+        "model": "whisper-large-v3-turbo",
+        "response_format": "json"
+    }
+
+    async with httpx.AsyncClient(timeout=10.0) as http_client:
+        res = await http_client.post(url, headers=headers, files=files, data=data)
+        res.raise_for_status()
+        return res.json().get("text", "")
+
+# --- 4. CHAT QAYTA ISHLASH (STRUCTURED OUTPUT) ---
+async def process_coach_conversation(
+    user_lang: str,
+    body_scan_summary: str,
+    archetype_name: str,
+    chat_history: List[Dict[str, str]],
+) -> CoachChatResponse:
+    system_prompt = get_coach_chat_prompt(user_lang, body_scan_summary, archetype_name)
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        *chat_history
+    ]
+
+    client = get_openai_client()
+    response = await client.beta.chat.completions.parse(
+        model="gpt-4o-mini",
+        messages=messages,
+        response_format=CoachChatResponse,
+        temperature=0.6
+    )
+
+    return response.choices[0].message.parsed

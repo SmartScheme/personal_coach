@@ -1,0 +1,103 @@
+from aiogram import Router, F
+from aiogram.types import Message, CallbackQuery
+from aiogram.filters import CommandStart
+from sqlalchemy import select
+from app.core.database import async_session_maker
+from app.db.models import User
+from app.services.region_engine import detect_user_region
+from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard
+
+router = Router()
+
+@router.message(CommandStart())
+async def handle_start(message: Message):
+    tg_user = message.from_user
+    if not tg_user:
+        return
+
+    detected_lang = "uz"
+    if tg_user.language_code in ["ru", "be", "kk"]:
+        detected_lang = "ru"
+    elif tg_user.language_code == "en":
+        detected_lang = "en"
+
+    async with async_session_maker() as session:
+        stmt = select(User).where(User.tg_id == tg_user.id)
+        res = await session.execute(stmt)
+        user = res.scalar_one_or_none()
+
+        if not user:
+            region = detect_user_region(lang_code=tg_user.language_code)
+            user = User(
+                tg_id=tg_user.id,
+                username=tg_user.username,
+                full_name=tg_user.full_name or "",
+                lang=detected_lang,
+                region=region
+            )
+            session.add(user)
+            await session.commit()
+
+    welcome_text = {
+        "uz": (
+            f"<b>Salom, {tg_user.first_name}! ⚡️</b>\n\n"
+            "Men sening shaxsiy <b>AI Fitnes Murabbiyingman</b>.\n"
+            "Bu yerda nazariya emas, haqiqiy zaldagi 'rabochniy' tizim ishlaydi.\n\n"
+            "Avval muloqot tilini tanlab olamiz:"
+        ),
+        "ru": (
+            f"<b>Привет, {tg_user.first_name}! ⚡️</b>\n\n"
+            "Я твой персональный <b>AI Фитнес-Тренер</b>.\n"
+            "Никакой сухой теории — только реальная рабочая система.\n\n"
+            "Для начала выбери язык общения:"
+        ),
+        "en": (
+            f"<b>Hey {tg_user.first_name}! ⚡️</b>\n\n"
+            "I'm your personal <b>AI Strength & Conditioning Coach</b>.\n"
+            "Real gym power, biomechanics, and direct results.\n\n"
+            "First, choose your preferred language:"
+        )
+    }
+
+    await message.answer(
+        welcome_text.get(detected_lang, welcome_text["uz"]),
+        reply_markup=get_language_keyboard()
+    )
+
+
+@router.callback_query(F.data.startswith("lang_"))
+async def handle_language_choice(callback: CallbackQuery):
+    lang = callback.data.split("_")[1]
+    tg_id = callback.from_user.id
+
+    async with async_session_maker() as session:
+        stmt = select(User).where(User.tg_id == tg_id)
+        res = await session.execute(stmt)
+        user = res.scalar_one_or_none()
+        if user:
+            user.lang = lang
+            await session.commit()
+
+    hero_intro = {
+        "uz": (
+            "<b>🎯 1-QADAM: IDEAL ARXETIPINGNI TANLA!</b>\n\n"
+            "Zalda shunchaki 'harakat qilish' emas, aniq qomat proporsiyasiga ishlash kerak.\n"
+            "Qaysi qahramonning qomatiga moslashamiz?"
+        ),
+        "ru": (
+            "<b>🎯 ШАГ 1: ВЫБЕРИ СВОЙ АРХЕТИП!</b>\n\n"
+            "В зале важна четкая цель и пропорции тела.\n"
+            "К какой форме будем стремиться?"
+        ),
+        "en": (
+            "<b>🎯 STEP 1: CHOOSE YOUR HERO ARCHETYPE!</b>\n\n"
+            "Every champion builds around specific aesthetic proportions.\n"
+            "Which physique target do you choose?"
+        )
+    }
+
+    await callback.message.edit_text(
+        hero_intro.get(lang, hero_intro["uz"]),
+        reply_markup=get_archetype_keyboard(lang)
+    )
+    await callback.answer()
