@@ -28,7 +28,15 @@ else
     API_URL="http://localhost:$BACKEND_PORT"
 fi
 
-source .venv/bin/activate 2>/dev/null || true
+for p in "$BACKEND_PORT" 3000; do
+    lsof -tiTCP:"$p" -sTCP:LISTEN > /dev/null 2>&1 && { echo "❌ $p-port band (eski server ishlayapti). Uni to'xtating: kill \$(lsof -tiTCP:$p -sTCP:LISTEN)"; [ -n "$NGROK_PID" ] && kill $NGROK_PID; exit 1; }
+done
+if [ ! -x .venv/bin/python ]; then
+    echo "🐍 Python muhiti yaratilmoqda (bir marta)..."
+    "$(command -v python3.12 || command -v python3.11 || command -v python3)" -m venv .venv && .venv/bin/pip install -q -r backend/requirements.txt || { echo "❌ pip install xato"; [ -n "$NGROK_PID" ] && kill $NGROK_PID; exit 1; }
+fi
+source .venv/bin/activate
+[ -d webapp/node_modules ] || (cd webapp && npm install)
 (cd backend && ENVIRONMENT=development python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --reload) &
 BACKEND_PID=$!
 (cd webapp && BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" NEXT_PUBLIC_BOT_USERNAME="${BOT_USERNAME:-}" NEXT_PUBLIC_API_URL="$API_URL" NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000) &
