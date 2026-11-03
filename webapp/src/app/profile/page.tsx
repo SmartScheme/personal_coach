@@ -95,15 +95,15 @@ export default function ProfilePage() {
   return (
     <div className="space-y-4">
       {/* 1. Profil Asosiy Kartochkasi */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-center justify-between">
+      <div className="bg-white/[0.04] border border-white/5 p-4 rounded-2xl flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-lime-500 to-emerald-400 p-0.5 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg">
             ⚡️
           </div>
           <div>
             <h2 className="font-extrabold text-base text-white">{me?.full_name || 'Athlete'}{me?.is_pro ? ' 👑' : ''}</h2>
-            <p className="text-xs text-slate-400">@{me?.username ?? '—'} • {me?.region ?? ''}</p>
-            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+            <p className="text-xs text-slate-400">{me?.username ? `@${me.username} • ` : ''}{me?.region ?? ''}</p>
+            <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-lime-500/20 text-lime-300 font-bold border border-lime-500/30">
               <span className="capitalize">{me?.athlete_tier ?? '—'}</span> {t("darajasi")}
             </span>
           </div>
@@ -123,14 +123,14 @@ export default function ProfilePage() {
       </div>
 
       {me?.is_coach && (
-        <Link href="/coach" className="block bg-slate-900 border border-emerald-500/40 rounded-2xl p-3 text-center text-xs font-bold text-emerald-300">
+        <Link href="/coach" className="block bg-slate-900 border border-lime-500/40 rounded-2xl p-3 text-center text-xs font-bold text-lime-300">
           👥 {t('Trener kabineti')}
         </Link>
       )}
 
       {/* 2. Maqsad tana turi (rasmli tanlash) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">{t("Maqsad tana turi")}</span>
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
+        <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wider block">{t("Maqsad tana turi")}</span>
         <PhysiquePicker
           items={heroes}
           selected={selectedHero}
@@ -140,14 +140,14 @@ export default function ProfilePage() {
             save({ archetype_id: id });
             setMatchPct(null); // foiz oldingi tanlov skaniga tegishli edi
           }}
-          badge={(id) => (id === selectedHero && matchPct !== null ? `${matchPct}% ${t('moslik')}` : null)}
+          badge={(id) => (id === selectedHero && matchPct ? `${matchPct}% ${t('moslik')}` : null)}
         />
       </div>
 
       <InspirationCard onDone={(r) => { setSelectedHero(r.archetype_id); setMatchPct(null); }} />
 
       {/* 3. Tana diagnostikasi (oxirgi haqiqiy Body Scan) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-2">
         <div className="flex justify-between items-center">
           <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">{t("AI Body Scan")}</span>
           {scan && (
@@ -181,7 +181,7 @@ export default function ProfilePage() {
       </div>
 
       {/* 4. Sozlamalar: Birliklar & Til */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
           {t("Tizim Sozlamalari")}
         </span>
@@ -189,19 +189,19 @@ export default function ProfilePage() {
         {/* O'lchov birligi */}
         <div className="flex justify-between items-center text-xs">
           <span className="flex items-center gap-2 text-slate-300">
-            <Scale className="w-4 h-4 text-emerald-400" />
+            <Scale className="w-4 h-4 text-lime-400" />
             <span>{t("O'lchov tizimi:")}</span>
           </span>
           <div className="flex gap-1 bg-slate-800 p-1 rounded-lg">
             <button
               onClick={() => { triggerHaptic('light'); setUnitSystem('metric'); save({ unit_system: 'metric' }); }}
-              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'metric' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'metric' ? 'bg-lime-500 text-slate-950' : 'text-slate-400'}`}
             >
               {t("kg / sm")}
             </button>
             <button
               onClick={() => { triggerHaptic('light'); setUnitSystem('imperial'); save({ unit_system: 'imperial' }); }}
-              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'imperial' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+              className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'imperial' ? 'bg-lime-500 text-slate-950' : 'text-slate-400'}`}
             >
               {t("lbs / inch")}
             </button>
@@ -211,7 +211,7 @@ export default function ProfilePage() {
         {/* Til */}
         <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-800">
           <span className="flex items-center gap-2 text-slate-300">
-            <Globe className="w-4 h-4 text-emerald-400" />
+            <Globe className="w-4 h-4 text-lime-400" />
             <span>{t("Muloqot tili:")}</span>
           </span>
           <div className="flex gap-1 bg-slate-800 p-1 rounded-lg">
@@ -219,7 +219,7 @@ export default function ProfilePage() {
               <button
                 key={l}
                 onClick={() => { triggerHaptic('light'); setLang(l); setAppLang(l as 'uz' | 'ru' | 'en'); save({ lang: l }); }}
-                className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${lang === l ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+                className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${lang === l ? 'bg-lime-500 text-slate-950' : 'text-slate-400'}`}
               >
                 {l}
               </button>
@@ -231,7 +231,7 @@ export default function ProfilePage() {
       {/* Paywall / Obuna Modali */}
       {showPaywall && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-emerald-500/40 p-5 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl text-left">
+          <div className="bg-slate-900 border border-lime-500/40 p-5 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl text-left">
             <div className="flex justify-between items-start">
               <div>
                 <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">
@@ -244,19 +244,19 @@ export default function ProfilePage() {
 
             <div className="space-y-2 text-xs text-slate-300">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
                 <span>{t("Cheksiz ovqat rasm/ovoz tahlili (KBJU Vision)")}</span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
                 <span>{t("To'liq 10 talik Titan Survival rejimlari & Razminkalar")}</span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
                 <span>{t("Mushaklar tiklanishi xaritasi (Heatmap)")}</span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
                 <span>{t("Xolodilnik retseptlari va Choyxona filtri")}</span>
               </div>
             </div>
@@ -288,7 +288,7 @@ export default function ProfilePage() {
               {payme.enabled && (
                 <button
                   onClick={payWithPayme}
-                  className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
+                  className="w-full py-3 bg-gradient-to-r from-lime-500 to-emerald-400 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
                 >
                   {t("Payme bilan to'lash (")}{payme.price.toLocaleString()} {t("so'm)")}
                 </button>

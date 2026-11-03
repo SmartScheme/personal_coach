@@ -94,10 +94,10 @@ export default function ArenaPage() {
       </div>
 
       {/* 2. Duel */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Swords className="w-5 h-5 text-emerald-400" />
+            <Swords className="w-5 h-5 text-lime-400" />
             <h3 className="font-bold text-sm text-white">{t("1v1 Gym Bro Duel")}</h3>
           </div>
           {duel && (
@@ -115,7 +115,7 @@ export default function ArenaPage() {
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
             <div className="text-center flex-1">
               <span className="text-xs font-bold text-white block">{t("Siz")}</span>
-              <span className="text-2xl font-black text-emerald-400">{duel.my_score}</span>
+              <span className="text-2xl font-black text-lime-400">{duel.my_score}</span>
             </div>
             <div className="font-extrabold text-sm text-slate-500 px-3">{t("VS")}</div>
             <div className="text-center flex-1">
@@ -130,12 +130,12 @@ export default function ArenaPage() {
                 value={opponent}
                 onChange={(e) => setOpponent(e.target.value)}
                 placeholder={t("Do'stingiz @username")}
-                className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-lime-500"
               />
               <button
                 onClick={createDuel}
                 disabled={busy || opponent.trim().length < 3}
-                className="px-3 py-2 bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs disabled:opacity-40 flex items-center gap-1"
+                className="px-3 py-2 bg-lime-500 text-slate-950 font-bold rounded-xl text-xs disabled:opacity-40 flex items-center gap-1"
               >
                 <UserPlus className="w-4 h-4" /> {t("Chaqirish")}
               </button>
@@ -145,7 +145,7 @@ export default function ArenaPage() {
               onClick={() => shareLink(data.invite_link, inviteText)}
               className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition"
             >
-              <Share2 className="w-4 h-4 text-emerald-400" />
+              <Share2 className="w-4 h-4 text-lime-400" />
               {t("Havolani do'stga yuborish")}
             </button>
           </div>
@@ -164,7 +164,7 @@ export default function ArenaPage() {
             {t("Mukofot:")} <strong className="text-amber-400">+{boss.reward_xp} {t("XP")}</strong>
           </span>
           {boss.done ? (
-            <span className="flex items-center gap-1 text-emerald-400 font-bold">
+            <span className="flex items-center gap-1 text-lime-400 font-bold">
               <CheckCircle2 className="w-4 h-4" /> {t("Shu oy bajarildi")}
             </span>
           ) : (
@@ -176,7 +176,7 @@ export default function ArenaPage() {
       </div>
 
       {/* 4. PR */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
         <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
           <Sparkles className="w-4 h-4 text-amber-400" /> {t("Shaxsiy rekord (PR)")}
         </h3>
@@ -200,7 +200,7 @@ export default function ArenaPage() {
           </>
         ) : (
           <p className="text-xs text-slate-400">
-            {t("Hali rekord yo'q.")} <Link href="/workout" className="text-emerald-400 font-bold">{t("Birinchi mashg'ulotni")}</Link> {t("yakunlang — eng og'ir vazningiz shu yerda chiqadi.")}
+            {t("Hali rekord yo'q.")} <Link href="/workout" className="text-lime-400 font-bold">{t("Birinchi mashg'ulotni")}</Link> {t("yakunlang — eng og'ir vazningiz shu yerda chiqadi.")}
           </p>
         )}
       </div>

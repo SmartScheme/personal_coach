@@ -26,8 +26,8 @@ export default function ChatPage() {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [msgs, busy]);
 
-  const send = async () => {
-    const q = text.trim();
+  const send = async (preset?: string) => {
+    const q = (preset ?? text).trim();
     if (!q || busy) return;
     triggerHaptic('light');
     setText('');
@@ -49,13 +49,24 @@ export default function ChatPage() {
       <h1 className="text-lg font-extrabold text-white mb-2">{t('Murabbiy bilan suhbat')}</h1>
       <div className="flex-1 overflow-y-auto space-y-2 pr-1">
         {msgs.length === 0 && (
-          <p className="text-sm text-slate-400 text-center pt-8">
-            {t('Savol bering: mashq, ovqat, jarohat yoki maqsad haqida. Murabbiy sizning profilingizni biladi.')}
-          </p>
+          <div className="pt-6 space-y-3">
+            <p className="text-sm text-slate-400 text-center">
+              {t('Savol bering: mashq, ovqat, jarohat yoki maqsad haqida. Murabbiy sizning profilingizni biladi.')}
+            </p>
+            {['Bugun nima yesam bo‘ladi?', 'Yangi boshlovchiman, haftasiga necha kun mashq qilay?', 'Belim og‘riyapti, qaysi mashqlarni qilmasligim kerak?'].map((q) => (
+              <button
+                key={q}
+                onClick={() => send(t(q))}
+                className="w-full text-left text-sm text-slate-200 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 active:scale-[0.98] transition"
+              >
+                {t(q)}
+              </button>
+            ))}
+          </div>
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap ${m.role === 'user' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-100'}`}>
+            <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap ${m.role === 'user' ? 'bg-lime-500 text-slate-950' : 'bg-slate-800 text-slate-100'}`}>
               {m.content}
             </div>
           </div>
@@ -73,9 +84,9 @@ export default function ChatPage() {
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
           placeholder={t('Xabar yozing…')}
-          className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-slate-600 outline-none focus:border-emerald-500"
+          className="flex-1 bg-white/[0.04] border border-white/5 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-slate-600 outline-none focus:border-lime-500"
         />
-        <button type="submit" disabled={busy || !text.trim()} aria-label={t('Yuborish')} className="px-3.5 rounded-xl bg-emerald-500 text-slate-950 disabled:opacity-40 active:scale-95">
+        <button type="submit" disabled={busy || !text.trim()} aria-label={t('Yuborish')} className="px-3.5 rounded-xl bg-lime-500 text-slate-950 disabled:opacity-40 active:scale-95">
           <Send className="w-4 h-4" />
         </button>
       </form>

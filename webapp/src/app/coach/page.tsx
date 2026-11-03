@@ -39,25 +39,25 @@ export default function CoachPage() {
   if (error) return <ErrorCard error={error} onRetry={load} />;
   if (!data) return <p className="text-center text-sm text-slate-400 pt-10">{t('Yuklanmoqda…')}</p>;
 
-  const dot = (d: number | null) => (d === null ? 'bg-slate-600' : d <= 1 ? 'bg-emerald-500' : d <= 3 ? 'bg-amber-400' : 'bg-rose-500');
+  const dot = (d: number | null) => (d === null ? 'bg-slate-600' : d <= 1 ? 'bg-lime-500' : d <= 3 ? 'bg-amber-400' : 'bg-rose-500');
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs uppercase tracking-wider font-bold text-emerald-400">{t('Trener kabineti')}</span>
+          <span className="text-xs uppercase tracking-wider font-bold text-lime-400">{t('Trener kabineti')}</span>
           <h1 className="text-xl font-extrabold text-white">
             {t('Shogirdlar')} {data.students.length}/{data.max_students}
           </h1>
         </div>
-        <Users className="w-6 h-6 text-emerald-400" />
+        <Users className="w-6 h-6 text-lime-400" />
       </div>
 
       <button
         onClick={share}
         className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition"
       >
-        <Share2 className="w-4 h-4 text-emerald-400" />
+        <Share2 className="w-4 h-4 text-lime-400" />
         {t('Shogirdlar uchun havolani yuborish')}
       </button>
 
@@ -66,7 +66,7 @@ export default function CoachPage() {
       ) : (
         <div className="space-y-2">
           {data.students.map((s, i) => (
-            <div key={i} className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+            <div key={i} className="bg-white/[0.04] border border-white/5 rounded-xl p-3 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className={`w-2.5 h-2.5 rounded-full ${dot(s.days_since_active)}`} />
                 <div>

@@ -54,9 +54,9 @@ export function InspirationCard({ onDone }: { onDone: (r: InspirationResult) => 
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
       <div>
-        <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+        <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wider flex items-center gap-1">
           <Sparkles className="w-3.5 h-3.5" /> {t('Ilhomdan maqsad qo‘yish')}
         </span>
         <p className="text-xs text-slate-400 mt-1">
@@ -69,7 +69,7 @@ export function InspirationCard({ onDone }: { onDone: (r: InspirationResult) => 
         maxLength={500}
         rows={2}
         placeholder={t('Masalan: Baki Hanma, Brad Pitt (Fight Club), Chris Bumstead…')}
-        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-sm text-white placeholder:text-slate-600 outline-none focus:border-emerald-500"
+        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-sm text-white placeholder:text-slate-600 outline-none focus:border-lime-500"
       />
       <div className="flex items-center gap-2">
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
@@ -84,7 +84,7 @@ export function InspirationCard({ onDone }: { onDone: (r: InspirationResult) => 
         <button
           onClick={submit}
           disabled={busy || (!text.trim() && !photo)}
-          className="ml-auto px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black disabled:opacity-40 active:scale-95"
+          className="ml-auto px-4 py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-black disabled:opacity-40 active:scale-95"
         >
           {busy ? t('Tahlil qilinmoqda…') : t('Maqsadni aniqlash')}
         </button>
@@ -92,10 +92,10 @@ export function InspirationCard({ onDone }: { onDone: (r: InspirationResult) => 
       <p className="text-[10px] text-slate-500">{t('Rasm saqlanmaydi: faqat tahlil uchun vaqtincha ishlatiladi.')}</p>
       {err && <p className="text-xs text-red-400">{err}</p>}
       {result && (
-        <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-3 text-xs text-slate-200 space-y-1">
+        <div className="rounded-xl bg-lime-950/30 border border-lime-500/30 p-3 text-xs text-slate-200 space-y-1">
           <p>{result.summary}</p>
           {result.focus_muscles.length > 0 && (
-            <p className="text-emerald-400 font-semibold">
+            <p className="text-lime-400 font-semibold">
               {t('Urg‘u:')} {result.focus_muscles.map((m) => muscleLabel(m, t)).join(', ')}
             </p>
           )}

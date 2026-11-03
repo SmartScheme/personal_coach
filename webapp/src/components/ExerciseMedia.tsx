@@ -14,7 +14,7 @@ export function ExerciseMedia({ exerciseId, alt }: { exerciseId: string; alt: st
     return () => clearInterval(timer);
   }, [exerciseId]);
 
-  if (failed) return <Dumbbell className="w-12 h-12 text-emerald-500/40" />;
+  if (failed) return <Dumbbell className="w-12 h-12 text-lime-500/40" />;
 
   return (
     <div className="absolute inset-0 bg-white/95">

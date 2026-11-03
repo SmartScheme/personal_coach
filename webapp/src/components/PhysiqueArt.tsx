@@ -34,7 +34,7 @@ export function PhysiqueArt({ id, className = '' }: { id: string; className?: st
   const wa = b.waist / 2;
   const hh = b.hip / 2;
   const on = (z: Zone) => b.glow.includes(z);
-  const GLOW = '#10b981';
+  const GLOW = '#a3e635';
   const base = '#475569';
 
   return (

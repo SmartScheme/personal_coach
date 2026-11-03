@@ -110,13 +110,13 @@ export default function NutritionPage() {
       {/* 1. Header */}
       <div className="flex justify-between items-center">
         <div>
-          <span className="text-xs uppercase tracking-wider font-bold text-emerald-400">
-            {t("AI Diyetolog • Oshxona")}
+          <span className="text-xs text-slate-400">
+            {t("Taom rasmini yoki nomini yuboring")}
           </span>
-          <h1 className="text-xl font-extrabold text-white">{t("KBJU & Ratsion")}</h1>
+          <h1 className="text-xl font-extrabold text-white">{t("Ovqat va kaloriya")}</h1>
         </div>
 
-        <div className="flex items-center gap-1 text-xs bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+        <div className="flex items-center gap-1 text-xs bg-white/[0.04] border border-white/5 px-3 py-1.5 rounded-xl">
           <Flame className="w-4 h-4 text-amber-400" />
           <span className="font-bold text-white">{eatenKcal.toLocaleString()} / {targetKcal.toLocaleString()}</span>
           <span className="text-slate-400 text-[10px]">{t("kkal")}</span>
@@ -124,8 +124,8 @@ export default function NutritionPage() {
       </div>
 
       {strategy?.tip && (
-        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3 text-xs space-y-1">
-          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t('Ratsion strategiyasi')}</span>
+        <div className="bg-slate-900 border border-lime-500/30 rounded-2xl p-3 text-xs space-y-1">
+          <span className="text-xs font-bold text-lime-300 block">{t("Sizning ovqat strategiyangiz")}</span>
           <p className="text-slate-300">{t(strategy.tip)}</p>
           {strategy.carb_cycle && (
             <p className="text-amber-300 font-semibold">
@@ -139,27 +139,27 @@ export default function NutritionPage() {
       <div className="grid grid-cols-4 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold text-center">
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('tracker'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'tracker' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`py-2 rounded-lg transition ${activeTab === 'tracker' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {t("Kundalik")}
+          {t("Bugun")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('fridge'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'fridge' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`py-2 rounded-lg transition ${activeTab === 'fridge' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {t("Xolodilnik")}
+          {t("Retsept")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('street'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'street' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`py-2 rounded-lg transition ${activeTab === 'street' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {isLocal ? t('Choyxona') : t('Restoran')}
+          {t("Kafe")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('shopping'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'shopping' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`py-2 rounded-lg transition ${activeTab === 'shopping' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {isLocal ? t('Bozorlik') : t("Do'kon")}
+          {t("Xarid")}
         </button>
       </div>
 
@@ -167,11 +167,11 @@ export default function NutritionPage() {
       {activeTab === 'tracker' && (
         <div className="space-y-3">
           {/* Oshni rasmga olish tugmasi */}
-          <div className="bg-gradient-to-r from-emerald-950/40 to-slate-900 border border-emerald-500/30 rounded-2xl p-4 flex items-center justify-between shadow-lg">
+          <div className="bg-gradient-to-r from-lime-950/40 to-slate-900 border border-lime-500/30 rounded-2xl p-4 flex items-center justify-between shadow-lg">
             <div>
               <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                {t("\"Oshingni Rasmga Ol\"")}
+                <Sparkles className="w-4 h-4 text-lime-400" />
+                {t("Taomni rasmga oling")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {t("Palov, somsa yoki ovqatingizni rasmga oling — AI KBJU hisoblaydi.")}
@@ -180,7 +180,7 @@ export default function NutritionPage() {
             <button
               onClick={() => fileRef.current?.click()}
               disabled={isAnalyzing}
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 p-3 rounded-xl font-bold shadow-lg shadow-emerald-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
+              className="bg-lime-500 hover:bg-lime-400 text-slate-950 p-3 rounded-xl font-bold shadow-lg shadow-lime-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
             >
               <Camera className="w-5 h-5" />
               <span>{isAnalyzing ? '...' : t('Foto')}</span>
@@ -201,19 +201,19 @@ export default function NutritionPage() {
           {error && <p className="text-xs text-red-400">{error}</p>}
 
           {/* Matn bilan kiritish */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div className="bg-white/[0.04] border border-white/5 rounded-xl p-3 space-y-2">
             <span className="text-[11px] text-slate-400">{t("Yoki yozing: nima va qancha yedingiz")}</span>
             <div className="flex gap-2">
               <input
                 value={mealText}
                 onChange={(e) => setMealText(e.target.value)}
                 placeholder={t("200g tovuq to'shi va yasmiq sho'rva")}
-                className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-lime-500"
               />
               <button
                 onClick={handleText}
                 disabled={isAnalyzing || mealText.trim().length < 3}
-                className="px-3 py-2 bg-emerald-500 text-slate-950 rounded-lg font-bold text-xs disabled:opacity-40"
+                className="px-3 py-2 bg-lime-500 text-slate-950 rounded-lg font-bold text-xs disabled:opacity-40"
               >
                 {t("Qo'shish")}
               </button>
@@ -230,7 +230,7 @@ export default function NutritionPage() {
             </span>
 
             {meals.map((m) => (
-              <div key={m.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
+              <div key={m.id} className="bg-white/[0.04] border border-white/5 rounded-xl p-3 flex justify-between items-center">
                 <div>
                   <h4 className="font-bold text-xs text-white">{m.name}</h4>
                   <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
@@ -240,7 +240,7 @@ export default function NutritionPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="font-extrabold text-xs text-emerald-400">{m.kcal} {t("kkal")}</span>
+                  <span className="font-extrabold text-xs text-lime-400">{m.kcal} {t("kkal")}</span>
                   <span className="text-[10px] text-slate-500 block">{m.time}</span>
                 </div>
               </div>
@@ -251,7 +251,7 @@ export default function NutritionPage() {
 
       {/* 4. Xolodilnik Rejimi */}
       {activeTab === 'fridge' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
           <div>
             <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
               <Refrigerator className="w-4 h-4 text-sky-400" />
@@ -265,19 +265,19 @@ export default function NutritionPage() {
           <textarea
             value={fridgeIngredients}
             onChange={(e) => setFridgeIngredients(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500"
+            className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-lime-500"
             rows={2}
           />
 
           <button
             onClick={handleFridgeSubmit}
-            className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition"
+            className="w-full py-2.5 bg-lime-500 hover:bg-lime-400 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition"
           >
             {t("Retsept Generatsiya Qilish ⚡️")}
           </button>
 
           {fridgeRecipe && (
-            <div className="bg-slate-950 border border-emerald-500/30 rounded-xl p-3 text-xs text-slate-200 whitespace-pre-line leading-relaxed">
+            <div className="bg-slate-950 border border-lime-500/30 rounded-xl p-3 text-xs text-slate-200 whitespace-pre-line leading-relaxed">
               {fridgeRecipe}
             </div>
           )}
@@ -286,7 +286,7 @@ export default function NutritionPage() {
 
       {/* 5. Choyxona & Kafe Survival Filtri */}
       {activeTab === 'street' && !isLocal && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
           <h3 className="font-bold text-sm text-white">{t('Restoran va fast-food: aqlli tanlov')}</h3>
           <div className="space-y-2 text-[11px] text-slate-300">
             {[t("🍔 Burger: ikkita kotlet oling, nonni salat bargiga almashtiring, kartoshka fri o'rniga salat."), t("🌯 Burrito bowl: qo'sh tovuq, guruch va loviya; kremli sous kam."), t("🍕 Pitsa: 2 bo'lak va salat; tovuq va sabzavotli turini tanlang.")].map((tip, i) => (
@@ -296,7 +296,7 @@ export default function NutritionPage() {
         </div>
       )}
       {activeTab === 'street' && isLocal && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-400">
             <Coffee className="w-5 h-5" />
             <h3 className="font-bold text-sm text-white">{t("Choyxona & Kafe Survival")}</h3>
@@ -307,13 +307,13 @@ export default function NutritionPage() {
 
           <div className="space-y-2 text-xs">
             <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-emerald-400 block mb-0.5">{t("🥣 To'y Oshi:")}</span>
+              <span className="font-bold text-lime-400 block mb-0.5">{t("🥣 To'y Oshi:")}</span>
               <p className="text-slate-300 text-[11px]">
                 {t("1 porsiya osh yeyavering, faqat dumi va yog'li qismidan kamroq oling. Yoniga achichuk oling va gazli kola o'rniga ko'k choy iching.")}
               </p>
             </div>
             <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-emerald-400 block mb-0.5">{t("🌯 Shawarma / Lavash:")}</span>
+              <span className="font-bold text-lime-400 block mb-0.5">{t("🌯 Shawarma / Lavash:")}</span>
               <p className="text-slate-300 text-[11px]">
                 {t("\"Maysiz, go'shti ko'p\" qilib buyurtma qiling. Shunda oqsili ~32g, yog'i esa 2 barobar kamayadi.")}
               </p>
@@ -324,7 +324,7 @@ export default function NutritionPage() {
 
       {/* 6. Bozorlik Ro'yxati */}
       {activeTab === 'shopping' && !isLocal && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
           <h3 className="font-bold text-sm text-white">{t('Haftalik savat (oqsilga boy, hamyonbop)')}</h3>
           <div className="space-y-1.5 text-xs text-slate-300">
             {[t('30 dona tuxum'), t("Tovuq yoki indeyka ko'kragi (2 kg)"), t('Yunon yogurti (1 kg)'), t('Suli yormasi va guruch (1 kg)'), t("Dukkaklilar: loviya, no'xat (1 kg)"), t('Muzlatilgan sabzavotlar (1 kg)')].map((x, i) => (
@@ -334,8 +334,8 @@ export default function NutritionPage() {
         </div>
       )}
       {activeTab === 'shopping' && isLocal && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-emerald-400">
+        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center gap-2 text-lime-400">
             <ShoppingCart className="w-5 h-5" />
             <h3 className="font-bold text-sm text-white">{t("1 Haftalik Bozorlik Savati")}</h3>
           </div>
@@ -345,19 +345,19 @@ export default function NutritionPage() {
 
           <div className="space-y-1.5 text-xs text-slate-300">
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-emerald-400" />
+              <Check className="w-4 h-4 text-lime-400" />
               <span>{t("30 dona Tuxum (Kuniga 4-5 dona)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-emerald-400" />
+              <Check className="w-4 h-4 text-lime-400" />
               <span>{t("2 kg Tovuq filesi (Ko'krak qismi)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-emerald-400" />
+              <Check className="w-4 h-4 text-lime-400" />
               <span>{t("1 kg Qizil Yasmiq (Sho'rva va uglevod)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-emerald-400" />
+              <Check className="w-4 h-4 text-lime-400" />
               <span>{t("1 kg Tvorog (Kechki kazein oqsili)")}</span>
             </div>
           </div>

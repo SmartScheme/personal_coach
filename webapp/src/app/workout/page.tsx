@@ -257,17 +257,15 @@ export default function WorkoutPage() {
       {/* 1. Header & Rejim Tanlagich */}
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs uppercase tracking-wider font-bold text-emerald-400">
-            {t("Zal Sessiyasi • Jonli Rejim")}
-          </span>
-          <h1 className="text-xl font-extrabold text-white">{t("Bugungi mashg'ulot")}</h1>
+          <h1 className="text-2xl font-black text-white">{t("Bugungi mashg'ulot")}</h1>
+          <p className="text-xs text-slate-400 mt-0.5">{t('Mashqni tanlang → setlarni belgilang → oxirida «Yakunlash» tugmasi')}</p>
         </div>
 
         {/* Taymer Pill */}
         {timerSeconds !== null && (
-          <div className="bg-emerald-950/80 border border-emerald-500/50 px-3.5 py-1.5 rounded-full flex items-center gap-2 animate-pulse">
-            <Clock className="w-4 h-4 text-emerald-400" />
-            <span className="font-mono font-bold text-sm text-emerald-300">
+          <div className="bg-lime-950/80 border border-lime-500/50 px-3.5 py-1.5 rounded-full flex items-center gap-2 animate-pulse">
+            <Clock className="w-4 h-4 text-lime-400" />
+            <span className="font-mono font-bold text-sm text-lime-300">
               {Math.floor(timerSeconds / 60)}:{(timerSeconds % 60).toString().padStart(2, '0')}
             </span>
           </div>
@@ -277,8 +275,8 @@ export default function WorkoutPage() {
       <ModeSelector selectedMode={mode} onSelect={changeMode} />
 
       {program && (
-        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3 space-y-1 text-xs">
-          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t(program.style)}</span>
+        <div className="bg-slate-900 border border-lime-500/30 rounded-2xl p-3 space-y-1 text-xs">
+          <span className="text-[11px] font-semibold text-lime-300 block">{t(program.style)}</span>
           <p className="text-white font-bold">
             {t('Bugungi kun:')} {t(program.day)}
           </p>
@@ -302,7 +300,7 @@ export default function WorkoutPage() {
             }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
               activeExIndex === idx
-                ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20'
+                ? 'bg-lime-500 text-slate-950 border-lime-400 shadow-md shadow-lime-500/20'
                 : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700'
             }`}
           >
@@ -312,10 +310,10 @@ export default function WorkoutPage() {
       </div>
 
       {/* 3. Mashq kartochkasi: harakat kadrlari */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-white/[0.04] border border-white/5 rounded-2xl overflow-hidden shadow-xl">
         <div className="h-52 bg-slate-950 flex flex-col items-center justify-center relative p-4 text-center border-b border-slate-800/80 overflow-hidden">
           <ExerciseMedia exerciseId={currentExercise.id} alt={currentExercise.name} />
-          <span className="absolute bottom-2 left-2 z-10 text-[11px] text-emerald-300 font-semibold bg-slate-900/85 px-2 py-1 rounded-lg">
+          <span className="absolute bottom-2 left-2 z-10 text-[11px] text-lime-300 font-semibold bg-slate-900/85 px-2 py-1 rounded-lg">
             {t("Fokus:")} {muscleLabel(currentExercise.muscle, t)}
           </span>
 
@@ -324,7 +322,7 @@ export default function WorkoutPage() {
             onClick={swapEquipment}
             className="absolute top-3 right-3 z-10 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs px-2.5 py-1.5 rounded-lg text-slate-300 flex items-center gap-1.5 shadow-md active:scale-95 transition"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
+            <RefreshCw className="w-3.5 h-3.5 text-lime-400" />
             <span>{t("Trenajor Band")}</span>
           </button>
         </div>
@@ -366,7 +364,7 @@ export default function WorkoutPage() {
           {/* Asosiy Ishchi Setlar */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wide">
+              <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wide">
                 {t("⚔️ Ishchi Setlar (Working Sets)")}
               </span>
               <span className="text-[10px] text-slate-400">{t("RPE")} {targetRpe}</span>
@@ -377,7 +375,7 @@ export default function WorkoutPage() {
                 key={s.id}
                 className={`p-2 rounded-xl border transition-all ${
                   s.isDone
-                    ? 'bg-emerald-950/30 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.15)]'
+                    ? 'bg-lime-950/30 border-lime-500/50 shadow-[0_0_15px_rgba(163,230,53,0.15)]'
                     : 'bg-slate-800/70 border-slate-700'
                 }`}
               >
@@ -431,7 +429,7 @@ export default function WorkoutPage() {
                     onClick={() => toggleSetDone(idx)}
                     className={`p-1.5 shrink-0 rounded-xl transition active:scale-95 ${
                       s.isDone
-                        ? 'bg-emerald-500 text-slate-950 font-bold'
+                        ? 'bg-lime-500 text-slate-950 font-bold'
                         : 'bg-slate-700 text-slate-400 hover:text-white'
                     }`}
                   >
@@ -465,14 +463,14 @@ export default function WorkoutPage() {
           </div>
 
           {finishedMsg ? (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/50 text-emerald-300 text-sm font-bold">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-lime-950/40 border border-lime-500/50 text-lime-300 text-sm font-bold">
               <Trophy className="w-5 h-5" /> {finishedMsg}
             </div>
           ) : (
             <button
               onClick={finishWorkout}
               disabled={!anySetDone || finishing}
-              className="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm disabled:opacity-40 active:scale-95 transition"
+              className="w-full py-3 rounded-xl bg-lime-500 text-slate-950 font-extrabold text-sm disabled:opacity-40 active:scale-95 transition"
             >
               {t("Mashg'ulotni yakunlash")}
             </button>

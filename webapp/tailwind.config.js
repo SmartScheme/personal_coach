@@ -6,13 +6,9 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: '#090d16',
-        card: '#0f172a',
-        emerald: {
-          500: '#10b981',
-          400: '#34d399',
-        }
-      }
+        background: '#07090f',
+        card: '#0f141f',
+      },
     },
   },
   plugins: [],

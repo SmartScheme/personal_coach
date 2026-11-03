@@ -58,9 +58,9 @@ INITIAL_EXERCISES = [
     # --- KO'KRAK (CHEST & UPPER CHEST) ---
     {
         "id": "incline_db_press",
-        "name_uz": "Klassik estetika",
-        "name_ru": "Классическая эстетика",
-        "name_en": "Classic Aesthetic",
+        "name_uz": "Gantel bilan qiya skameykada jim",
+        "name_ru": "Жим гантелей на наклонной скамье",
+        "name_en": "Incline Dumbbell Press",
         "is_compound": True,
         "primary_muscle": "upper_chest",
         "secondary_muscles": ["front_delts", "triceps"],

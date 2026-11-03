@@ -3,45 +3,48 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Dumbbell, UtensilsCrossed, Swords, User, MessageCircle } from 'lucide-react';
+import { Home, Dumbbell, UtensilsCrossed, MessageCircle, User } from 'lucide-react';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
+
+// 5 ta asosiy bo'lim: bir so'zli nom, katta bosish maydoni (kamida 56px balandlik)
+const NAV_ITEMS = [
+  { href: '/', label: 'Bugun', icon: Home },
+  { href: '/workout', label: 'Mashq', icon: Dumbbell },
+  { href: '/nutrition', label: 'Ovqat', icon: UtensilsCrossed },
+  { href: '/chat', label: 'Murabbiy', icon: MessageCircle },
+  { href: '/profile', label: 'Profil', icon: User },
+];
 
 export const Navigation: React.FC = () => {
   const pathname = usePathname();
   const { t } = useI18n();
 
-  const navItems = [
-    { href: '/', label: 'Bosh sahifa', icon: LayoutDashboard },
-    { href: '/workout', label: 'Zal Rejimi', icon: Dumbbell },
-    { href: '/nutrition', label: 'Oshxona', icon: UtensilsCrossed },
-    { href: '/arena', label: 'Arena 1v1', icon: Swords },
-    { href: '/chat', label: 'Murabbiy', icon: MessageCircle },
-    { href: '/profile', label: 'Profil', icon: User },
-  ];
-
   return (
-    <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-[#090d16]/95 border-t border-slate-800/80 p-2 backdrop-blur-xl flex justify-around items-center z-50">
-      {navItems.map((item) => {
-        const isActive = pathname === item.href;
-        const Icon = item.icon;
-
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => triggerHaptic('light')}
-            className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all ${
-              isActive
-                ? 'text-emerald-400 font-bold scale-105'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-            <span className="text-[10px] tracking-tight">{t(item.label)}</span>
-          </Link>
-        );
-      })}
+    <nav
+      aria-label={t('Asosiy menyu')}
+      className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-50 bg-[#07090f]/95 backdrop-blur-xl border-t border-white/5 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
+    >
+      <ul className="flex items-stretch">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+          return (
+            <li key={href} className="flex-1">
+              <Link
+                href={href}
+                onClick={() => triggerHaptic('light')}
+                aria-current={active ? 'page' : undefined}
+                className="flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-2xl active:scale-95 transition"
+              >
+                <span className={`flex items-center justify-center w-12 h-8 rounded-full transition ${active ? 'bg-lime-400 text-slate-950' : 'text-slate-400'}`}>
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.5 : 2} />
+                </span>
+                <span className={`text-[11px] leading-none ${active ? 'text-white font-bold' : 'text-slate-400 font-medium'}`}>{t(label)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 };

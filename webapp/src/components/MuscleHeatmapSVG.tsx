@@ -76,7 +76,7 @@ export const MuscleHeatmapCard: React.FC<Props> = ({ heatmapData, onSelectMuscle
     switch (heatmapData[key]?.status_color) {
       case 'red': return '#ef4444';
       case 'yellow': return '#eab308';
-      default: return '#10b981';
+      default: return '#a3e635';
     }
   };
 
@@ -103,10 +103,10 @@ export const MuscleHeatmapCard: React.FC<Props> = ({ heatmapData, onSelectMuscle
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wide">{t('Mushaklar Tiklanishi')}</h3>
+          <h3 className="text-sm font-bold text-lime-400 uppercase tracking-wide">{t('Mushaklar Tiklanishi')}</h3>
           <p className="text-[11px] text-slate-400">{t("Bugungi mashg'ulotga qaysi mushak tayyor?")}</p>
         </div>
         <div className="flex gap-1 bg-slate-800 rounded-lg p-0.5 text-[11px] font-bold">
@@ -114,7 +114,7 @@ export const MuscleHeatmapCard: React.FC<Props> = ({ heatmapData, onSelectMuscle
             <button
               key={v}
               onClick={() => setView(v)}
-              className={`px-2.5 py-1 rounded-md ${view === v ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
+              className={`px-2.5 py-1 rounded-md ${view === v ? 'bg-lime-500 text-slate-950' : 'text-slate-400'}`}
             >
               {v === 'front' ? t('Old') : t('Orqa')}
             </button>
@@ -139,7 +139,7 @@ export const MuscleHeatmapCard: React.FC<Props> = ({ heatmapData, onSelectMuscle
       </div>
 
       <div className="flex justify-center gap-4 text-[10px] text-slate-400">
-        <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-emerald-500" /> 81–100%</span>
+        <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-lime-500" /> 81–100%</span>
         <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-yellow-500" /> 41–80%</span>
         <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-red-500" /> 0–40%</span>
       </div>

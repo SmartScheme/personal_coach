@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
-from app.db.models import User, Archetype, BodyScan, MealLog, UnitSystem
+from app.db.models import User, Archetype, BodyScan, MealLog, UnitSystem, WorkoutSession
 from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
@@ -74,6 +74,9 @@ async def get_user_profile(
             "is_coach": user.is_coach,
             "streak_days": user.current_streak_days,
             "xp_points": user.xp_points,
+            "workouts_done": (
+                await db.execute(select(func.count()).select_from(WorkoutSession).where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True)))
+            ).scalar_one(),
             "rpg_rank": user.rpg_rank,
             "targets": {
                 "kcal": user.target_kcal,

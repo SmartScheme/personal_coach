@@ -1,247 +1,277 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Dumbbell, Utensils, Award, Zap, RefreshCw } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Flame, Dumbbell, ChevronRight, Check, Swords, Clock, Camera, Lock, Plus } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
-import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
-import { api, apiPost } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
-import { PhysiquePicker, PhysiqueOption } from '@/components/PhysiquePicker';
-import { InspirationCard } from '@/components/InspirationCard';
-import { AvatarCard, AvatarState } from '@/components/AvatarCard';
+import { AvatarCard } from '@/components/AvatarCard';
+import { PhysiqueArt } from '@/components/PhysiqueArt';
+import { Welcome, welcomeSeen } from '@/components/Welcome';
+import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
+// Kaloriya halqasi: qancha yeyildi / qancha qoldi bir qarashda
+function Ring({ value, max }: { value: number; max: number }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <svg viewBox="0 0 80 80" className="w-24 h-24 -rotate-90 shrink-0" aria-hidden>
+      <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+      <circle cx="40" cy="40" r={r} fill="none" stroke="#a3e635" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-all duration-700" />
+    </svg>
+  );
+}
+
+function Macro({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-xs">
+        <span className="text-slate-400">{label}</span>
+        <span className="text-white font-semibold">
+          {Math.round(value)}
+          <span className="text-slate-500">/{max} g</span>
+        </span>
+      </div>
+      <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+        <div className={`h-full rounded-full ${color} transition-all duration-700`} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
-  const { t, lang } = useI18n();
-  const [mode, setMode] = useState<DifficultyMode>('middle');
-  const [streak, setStreak] = useState(0);
-  const [heroMatch, setHeroMatch] = useState(0);
-  const [heroName, setHeroName] = useState('Peak Coach');
-  const [scan, setScan] = useState<any>(null);
-  const [avatar, setAvatar] = useState<AvatarState | null>(null);
-  const [change, setChange] = useState<any>(null);
-  const [tier, setTier] = useState('');
-  const [pickOptions, setPickOptions] = useState<PhysiqueOption[] | null>(null);
+  const { t } = useI18n();
+  const router = useRouter();
+  const [profile, setProfile] = useState<any>(null);
   const [error, setError] = useState<unknown>(null);
   const [nut, setNut] = useState<any>(null);
+  const [heatmap, setHeatmap] = useState<Record<string, any> | null>(null);
   const [plan, setPlan] = useState<any>(null);
   const [planError, setPlanError] = useState<unknown>(null);
-  const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
+  const [showWelcome, setShowWelcome] = useState(false);
 
-  // Namuna Heatmap ma'lumotlari
-  const [heatmapData, setHeatmapData] = useState<Record<string, any>>({
-    upper_chest: { recovery_pct: 100, status_color: 'green', hours_until_fresh: 0 },
-    chest: { recovery_pct: 40, status_color: 'red', hours_until_fresh: 18 },
-    lats: { recovery_pct: 95, status_color: 'green', hours_until_fresh: 0 },
-    side_delts: { recovery_pct: 65, status_color: 'yellow', hours_until_fresh: 8 },
-    biceps: { recovery_pct: 100, status_color: 'green', hours_until_fresh: 0 },
-    triceps: { recovery_pct: 45, status_color: 'yellow', hours_until_fresh: 12 },
-    abs: { recovery_pct: 100, status_color: 'green', hours_until_fresh: 0 },
-    quads: { recovery_pct: 100, status_color: 'green', hours_until_fresh: 0 },
-    lower_back: { recovery_pct: 85, status_color: 'green', hours_until_fresh: 0 }
-  });
-
-  // Haqiqiy profil va heatmap (backend); xato bo'lsa neytral boshlang'ich qiymatlar qoladi
-  useEffect(() => {
-    Promise.all([api('/users/profile'), api('/workouts/heatmap')])
-      .then(([profile, hm]) => {
-        setStreak(profile.user.streak_days);
-        setHeroMatch(profile.archetype.match_pct);
-        if (profile.archetype.name) setHeroName(profile.archetype.name);
-        if (!profile.archetype.id) api('/users/archetypes').then((a) => setPickOptions(a.archetypes)).catch(() => {});
-        setHeatmapData(hm.heatmap);
-        setScan(profile.last_scan);
-        setAvatar(profile.avatar);
-        setChange(profile.transformation);
-        setTier(profile.user.athlete_tier);
+  const load = useCallback(() => {
+    setError(null);
+    api('/users/profile')
+      .then((p) => {
+        setProfile(p);
+        if (!p.archetype.id || !welcomeSeen()) setShowWelcome(true);
       })
       .catch(setError);
-  }, []);
-
-  useEffect(() => {
+    api('/workouts/heatmap').then((h) => setHeatmap(h.heatmap)).catch(() => {});
     api('/nutrition/today').then(setNut).catch(() => {});
-  }, []);
-
-  // Tanlangan rejim bo'yicha bugungi birinchi (baza) mashq
-  useEffect(() => {
-    let cancelled = false;
     setPlan(null);
     setPlanError(null);
-    api(`/workouts/today?mode=${mode}`)
-      .then((d) => !cancelled && setPlan(d))
-      .catch((e) => !cancelled && setPlanError(e));
-    return () => {
-      cancelled = true;
-    };
-  }, [mode]);
+    api('/workouts/today?mode=middle').then(setPlan).catch(setPlanError);
+  }, []);
 
-  // Haptic Feedback Telegram WebApp
-  const triggerHaptic = () => {
-    if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp?.HapticFeedback) {
-      (window as any).Telegram.WebApp.HapticFeedback.impactOccurred('medium');
-    }
-  };
+  useEffect(load, [load]);
 
-  const handleModeChange = (newMode: DifficultyMode) => {
-    triggerHaptic();
-    setMode(newMode);
-  };
+  if (error) return <ErrorCard error={error} onRetry={load} />;
+  if (!profile) return <p className="text-center text-sm text-slate-400 pt-16">{t('Yuklanmoqda…')}</p>;
 
-  if (error) return <ErrorCard error={error} onRetry={() => location.reload()} />;
+  const u = profile.user;
+  const arch = profile.archetype;
+  const firstName = (u.full_name || '').split(' ')[0];
+  const paywall = planError instanceof ApiError && planError.status === 402;
+  const totalSets = plan ? plan.exercises.reduce((s: number, e: any) => s + (e.working_sets_count || 0), 0) : 0;
+  const minutes = plan ? Math.max(15, Math.round((totalSets * (plan.rest_seconds + 45)) / 60 / 5) * 5) : 0;
+  const kcalEaten = nut?.totals.kcal ?? 0;
+  const kcalTarget = nut?.targets.kcal ?? u.targets.kcal ?? 0;
 
-  const pickPhysique = async (id: string) => {
-    triggerHaptic();
-    try {
-      await apiPost(`/users/update-settings?archetype_id=${id}`);
-      const chosen = pickOptions?.find((o) => o.id === id);
-      if (chosen) setHeroName(chosen.name);
-      setPickOptions(null);
-      setHeroMatch(0);
-    } catch (e) {
-      console.error('pick failed', e);
-    }
-  };
+  const journey = [
+    { done: !!arch.id, title: 'Maqsadni tanlash', hint: 'Qanday tanani xohlaysiz', href: '/profile' },
+    { done: u.workouts_done > 0, title: 'Birinchi mashqni bajarish', hint: '15–45 daqiqa, telefon qo‘lingizda', href: '/workout' },
+    { done: (nut?.meals.length ?? 0) > 0, title: 'Bugungi ovqatni kiritish', hint: 'Taom rasmini yoki nomini yuboring', href: '/nutrition' },
+    { done: !!profile.last_scan, title: 'Tanani skanerlash', hint: 'Botga /scan yozib, oyna oldidagi rasmni yuboring', href: null },
+  ];
+  const journeyDone = journey.filter((j) => j.done).length;
 
   return (
     <div className="space-y-4">
-      {pickOptions && (
-        <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
-          <div>
-            <h2 className="font-extrabold text-white text-base">{t('Maqsad tana turini tanlang')}</h2>
-            <p className="text-xs text-slate-400">{t("Mashg'ulot va ovqat rejasi shunga moslashadi. Keyin profilda o'zgartirish mumkin.")}</p>
-          </div>
-          <PhysiquePicker items={pickOptions} selected={null} onSelect={pickPhysique} />
-          <InspirationCard onDone={(r) => { const c = pickOptions?.find((o) => o.id === r.archetype_id); if (c) setHeroName(c.name); setPickOptions(null); setHeroMatch(0); }} />
-        </div>
+      {showWelcome && (
+        <Welcome
+          name={firstName}
+          archetypeId={arch.id}
+          kcal={kcalTarget || null}
+          onDone={(goWorkout, newArch) => {
+            setShowWelcome(false);
+            if (newArch !== arch.id) load();
+            if (goWorkout) router.push('/workout');
+          }}
+        />
       )}
-      {/* 1. Header & Hero Bar */}
-      <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 p-0.5 flex items-center justify-center font-black text-lg text-white shadow-lg shadow-emerald-500/20">
-            {heroName.slice(0, 4).toUpperCase()}
+
+      {/* 1. Salomlashish */}
+      <header className="flex items-center justify-between pt-1">
+        <div>
+          <p className="text-sm text-slate-400">{t('Salom')}{firstName ? `, ${firstName}` : ''} 👋</p>
+          <h1 className="text-2xl font-black text-white tracking-tight">{t('Bugungi rejangiz')}</h1>
+        </div>
+        <div className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border ${u.streak_days > 0 ? 'bg-orange-500/15 border-orange-400/30 text-orange-300' : 'bg-white/[0.04] border-white/10 text-slate-400'}`}>
+          <Flame className={`w-5 h-5 ${u.streak_days > 0 ? 'fill-orange-400 text-orange-400' : ''}`} />
+          <span className="font-black text-base leading-none">{u.streak_days}</span>
+          <span className="text-[11px] leading-none">{t('kun')}</span>
+        </div>
+      </header>
+
+      {/* 2. Maqsad */}
+      {arch.id && (
+        <Link href="/profile" className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.04] border border-white/5 active:scale-[0.99] transition">
+          <PhysiqueArt id={arch.id} className="w-11 h-14 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <span className="text-[11px] text-slate-400">{t('Maqsadingiz')}</span>
+            <p className="font-bold text-white truncate">{arch.name}</p>
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h2 className="font-bold text-sm text-white">{heroName}</h2>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
-                {heroMatch}{t("% Match")}
+          {arch.match_pct > 0 && <span className="text-xs font-bold text-lime-300 bg-lime-400/10 px-2 py-1 rounded-lg">{arch.match_pct}% {t('moslik')}</span>}
+          <ChevronRight className="w-5 h-5 text-slate-500" />
+        </Link>
+      )}
+
+      {/* 3. Asosiy harakat: bugungi mashq */}
+      <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-lime-400 to-emerald-500 text-slate-950 shadow-[0_12px_40px_rgba(163,230,53,0.25)]">
+        <Dumbbell className="absolute -right-6 -bottom-6 w-36 h-36 opacity-10 rotate-[-20deg]" strokeWidth={1.5} />
+        <span className="text-xs font-black uppercase tracking-wider opacity-70">{t('Bugungi mashq')}</span>
+        {paywall ? (
+          <>
+            <h2 className="text-xl font-black mt-1 flex items-center gap-2">
+              <Lock className="w-5 h-5" /> {t('Bepul mashq bajarildi')}
+            </h2>
+            <p className="text-sm font-medium opacity-80 mt-1">{t('Har kungi reja uchun PRO ni yoqing yoki 3 kunlik bepul sinovni boshlang.')}</p>
+            <Link href="/profile" className="mt-4 w-full min-h-[52px] rounded-2xl bg-slate-950 text-lime-300 font-black flex items-center justify-center gap-2 active:scale-[0.98] transition">
+              {t('PRO ni ochish')} <ChevronRight className="w-5 h-5" />
+            </Link>
+          </>
+        ) : planError ? (
+          <div className="mt-2">
+            <ErrorCard error={planError} onRetry={load} />
+          </div>
+        ) : !plan ? (
+          <p className="text-sm font-semibold mt-2 opacity-70">{t('Reja tayyorlanmoqda…')}</p>
+        ) : (
+          <>
+            <h2 className="text-2xl font-black mt-1 leading-tight">{t(plan.program?.day ?? 'Butun tana')}</h2>
+            <div className="flex items-center gap-3 text-sm font-semibold mt-2 opacity-80">
+              <span className="flex items-center gap-1">
+                <Dumbbell className="w-4 h-4" /> {t('{n} ta mashq', { n: plan.total_exercises })}
+              </span>
+              <span className="flex items-center gap-1">
+                <Clock className="w-4 h-4" /> ~{minutes} {t('daqiqa')}
               </span>
             </div>
-            <p className="text-xs text-slate-400 capitalize">{tier || '—'} {t("darajasi")}</p>
-          </div>
-        </div>
-
-        {/* Duolingo Daily Streak */}
-        <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-amber-400">
-          <Flame className="w-5 h-5 fill-amber-500 animate-pulse" />
-          <span className="font-extrabold text-sm">{streak} {t("kun")}</span>
-        </div>
-      </div>
-
-      {avatar && <AvatarCard avatar={avatar} />}
-
-      {change && (
-        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 text-xs text-slate-300 space-y-1">
-          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{change.days} {t("kunlik o'zgarish")}</span>
-          <p>{t("Yog' (BF%):")} <strong className="text-white">{change.bf_first} → {change.bf_last}</strong> ({change.bf_change > 0 ? '+' : ''}{change.bf_change})</p>
-          <p>{t("Maqsad tanaga moslik:")} <strong className="text-white">{change.match_first}% → {change.match_last}%</strong> ({change.match_change > 0 ? '+' : ''}{change.match_change})</p>
-        </div>
-      )}
-
-      {/* 2. Kunlik KBJU Halqasi (Macro Rings) */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-xs font-semibold uppercase text-slate-400 tracking-wider">{t("Bugungi Kaloriya & Oqsil")}</span>
-          <span className="text-xs font-bold text-emerald-400">{nut ? `${nut.totals.kcal} / ${nut.targets.kcal}` : '—'} {t("kkal")}</span>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-3">
-          <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style={{ width: `${nut ? Math.min(100, Math.round((nut.totals.kcal / nut.targets.kcal) * 100)) : 0}%` }}></div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
-            <span className="text-[10px] text-slate-400 block mb-0.5">{t("🥩 Oqsil (Protein)")}</span>
-            <span className="font-bold text-emerald-300">{nut?.totals.protein_g ?? 0}{t("g /")} {nut?.targets.protein_g ?? 0}{t("g")}</span>
-          </div>
-          <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
-            <span className="text-[10px] text-slate-400 block mb-0.5">{t("🍞 Uglevod (Carbs)")}</span>
-            <span className="font-bold text-sky-300">{nut?.totals.carbs_g ?? 0}{t("g /")} {nut?.targets.carbs_g ?? 0}{t("g")}</span>
-          </div>
-          <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
-            <span className="text-[10px] text-slate-400 block mb-0.5">{t("🥑 Yog' (Fats)")}</span>
-            <span className="font-bold text-yellow-300">{nut?.totals.fats_g ?? 0}{t("g /")} {nut?.targets.fats_g ?? 0}{t("g")}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. 2-Tier Difficulty Mode Selector (Easy 6 -> Survival 10) */}
-      <ModeSelector selectedMode={mode} onSelect={handleModeChange} />
-
-      {/* 4. Mushaklar Tiklanish Xaritasi (Heatmap) */}
-      <MuscleHeatmapCard
-        heatmapData={heatmapData}
-        onSelectMuscle={(m) => setSelectedMuscle(m)}
-      />
-
-      {/* 5. Tana skaneri (oxirgi Body Scan) */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-2">
-        <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t("AI Body Scan")}</span>
-        {scan ? (
-          <div className="text-xs text-slate-300 space-y-1">
-            <p>
-              {t("Yog':")} <strong className="text-white">{scan.estimated_bf_min}–{scan.estimated_bf_max}%</strong> • {scan.somatotype}
+            <p className="text-sm mt-1 opacity-70 truncate">
+              {t('Birinchisi:')} {plan.exercises[0]?.exercise_name}
             </p>
-            {scan.lagging_muscles.length > 0 && <p>{t("Orqada qolgan mushaklar:")} <strong className="text-amber-300">{scan.lagging_muscles.join(', ')}</strong></p>}
-            {scan.posture_issues.length > 0 && <p>{t("Qomat:")} {scan.posture_issues.join(', ')}</p>}
-          </div>
-        ) : (
-          <p className="text-xs text-slate-400">
-            {t("Hali skan yo'q. Botga oyna oldidagi bitta rasmingizni yuboring — AI yog' foizi, orqada qolgan mushaklar va qahramonga moslikni aytadi. Rasm serverda saqlanmaydi.")}
-          </p>
+            <Link
+              href="/workout"
+              onClick={() => triggerHaptic('medium')}
+              className="mt-4 w-full min-h-[54px] rounded-2xl bg-slate-950 text-lime-300 text-base font-black flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            >
+              {t('Mashqni boshlash')} <ChevronRight className="w-5 h-5" strokeWidth={3} />
+            </Link>
+          </>
         )}
-      </div>
+      </section>
 
-      {/* 6. Bugungi baza mashq (haqiqiy reja) */}
-      {planError ? (
-        <ErrorCard error={planError} />
-      ) : !plan ? (
-        <p className="text-center text-xs text-slate-500 py-4">{t("Reja tayyorlanmoqda…")}</p>
-      ) : (
-        <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl">
-          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t("1-Asosiy Mashq (Baza)")}</span>
-          <h3 className="font-bold text-base text-white">{plan.exercises[0]?.exercise_name}</h3>
-
-          {plan.exercises[0]?.warmup_sets.length > 0 && (
-            <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-2.5 my-2.5 space-y-1">
-              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wide block">{t("🔥 Razminka:")}</span>
-              {plan.exercises[0].warmup_sets.map((w: any) => (
-                <div key={w.set_num} className="text-[11px] text-slate-300 flex justify-between">
-                  <span>• {w.set_num}: {w.weight} {t("kg x")} {w.reps}</span>
-                  <span className="text-slate-400">{(w[`note_${lang}`] ?? w.note_uz).split(' — ')[0]}</span>
-                </div>
-              ))}
+      {/* 4. Ovqat */}
+      <section className="rounded-3xl p-4 bg-white/[0.04] border border-white/5">
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            <Ring value={kcalEaten} max={kcalTarget} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-lg font-black text-white leading-none">{Math.max(0, kcalTarget - kcalEaten)}</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">{t('kkal qoldi')}</span>
             </div>
-          )}
-
-          <div className="flex items-center justify-between text-xs pt-1">
-            <span className="text-slate-400">🎯 <strong className="text-white">{plan.exercises[0]?.working_sets_count} {t("x")} {plan.exercises[0]?.reps_range}</strong></span>
-            <span className="text-slate-400">⏱ <strong className="text-emerald-400">{plan.rest_seconds} {t("sek")}</strong></span>
-            <span className="text-slate-400">{t("RPE")} <strong className="text-yellow-400">{plan.target_rpe}</strong></span>
           </div>
+          <div className="flex-1 space-y-2.5">
+            <Macro label={t('Oqsil')} value={nut?.totals.protein_g ?? 0} max={nut?.targets.protein_g ?? u.targets.protein_g ?? 0} color="bg-lime-400" />
+            <Macro label={t('Uglevod')} value={nut?.totals.carbs_g ?? 0} max={nut?.targets.carbs_g ?? u.targets.carbs_g ?? 0} color="bg-sky-400" />
+            <Macro label={t('Yog‘')} value={nut?.totals.fats_g ?? 0} max={nut?.targets.fats_g ?? u.targets.fats_g ?? 0} color="bg-amber-400" />
+          </div>
+        </div>
+        <Link href="/nutrition" className="mt-4 w-full min-h-[48px] rounded-2xl bg-white/[0.06] border border-white/10 text-white text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
+          <Plus className="w-4 h-4" /> {t('Ovqat qo‘shish')}
+        </Link>
+      </section>
 
-          <Link
-            href="/workout"
-            onClick={() => triggerHaptic()}
-            className="w-full mt-3.5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2"
-          >
-            <Zap className="w-4 h-4 fill-slate-950" />
-            <span>{t("Mashg'ulotni Boshlash (")}{plan.total_exercises} {t("ta mashq)")}</span>
-          </Link>
+      {/* 5. Boshlash yo'li (ketma-ket qadamlar) */}
+      {journeyDone < journey.length && (
+        <section className="rounded-3xl p-4 bg-white/[0.04] border border-white/5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-black text-white">{t('Boshlash yo‘li')}</h2>
+            <span className="text-xs font-bold text-lime-300">
+              {journeyDone}/{journey.length}
+            </span>
+          </div>
+          <ol className="space-y-2">
+            {journey.map((j, i) => {
+              const firstOpen = !j.done && journey.findIndex((x) => !x.done) === i;
+              const row = (
+                <div className={`flex items-center gap-3 p-3 rounded-2xl ${firstOpen ? 'bg-lime-400/10 border border-lime-400/30' : ''}`}>
+                  <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm font-black ${j.done ? 'bg-lime-400 text-slate-950' : firstOpen ? 'border-2 border-lime-400 text-lime-300' : 'border-2 border-white/15 text-slate-500'}`}>
+                    {j.done ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-sm font-bold ${j.done ? 'text-slate-500 line-through' : 'text-white'}`}>{t(j.title)}</p>
+                    {!j.done && <p className="text-xs text-slate-400">{t(j.hint)}</p>}
+                  </div>
+                  {!j.done && j.href && <ChevronRight className="w-5 h-5 text-slate-500" />}
+                  {!j.done && !j.href && <Camera className="w-5 h-5 text-slate-500" />}
+                </div>
+              );
+              return <li key={j.title}>{!j.done && j.href ? <Link href={j.href}>{row}</Link> : row}</li>;
+            })}
+          </ol>
+        </section>
+      )}
+
+      {/* 6. Progress */}
+      <h2 className="font-black text-white pt-2 px-1">{t('Progressingiz')}</h2>
+      {profile.avatar && <AvatarCard avatar={profile.avatar} />}
+
+      {profile.transformation && (
+        <div className="rounded-3xl p-4 bg-white/[0.04] border border-white/5 text-sm text-slate-300 space-y-1">
+          <span className="text-xs font-bold text-lime-300">{t('{n} kunlik o‘zgarish', { n: profile.transformation.days })}</span>
+          <p>
+            {t("Yog' (BF%):")} <strong className="text-white">{profile.transformation.bf_first} → {profile.transformation.bf_last}</strong>
+          </p>
+          <p>
+            {t('Maqsad tanaga moslik:')} <strong className="text-white">{profile.transformation.match_first}% → {profile.transformation.match_last}%</strong>
+          </p>
         </div>
       )}
+
+      {heatmap && Object.keys(heatmap).length > 0 && <MuscleHeatmapCard heatmapData={heatmap} onSelectMuscle={() => {}} />}
+
+      {profile.last_scan && (
+        <div className="rounded-3xl p-4 bg-white/[0.04] border border-white/5 text-sm text-slate-300 space-y-1">
+          <span className="text-xs font-bold text-sky-300">{t('Oxirgi tana skani')}</span>
+          <p>
+            {t("Yog':")} <strong className="text-white">{profile.last_scan.estimated_bf_min}–{profile.last_scan.estimated_bf_max}%</strong>
+          </p>
+          {profile.last_scan.lagging_muscles.length > 0 && (
+            <p>
+              {t('Orqada qolgan mushaklar:')} <strong className="text-amber-300">{profile.last_scan.lagging_muscles.join(', ')}</strong>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 7. Arena */}
+      <Link href="/arena" className="flex items-center gap-3 p-4 rounded-3xl bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 border border-violet-400/20 active:scale-[0.99] transition">
+        <span className="w-11 h-11 rounded-2xl bg-violet-500 text-white flex items-center justify-center shrink-0">
+          <Swords className="w-5 h-5" />
+        </span>
+        <div className="flex-1">
+          <p className="font-bold text-white">{t('Do‘st bilan bellashuv')}</p>
+          <p className="text-xs text-slate-400">{t('7 kunlik duel, reyting va boss jangi')}</p>
+        </div>
+        <ChevronRight className="w-5 h-5 text-slate-500" />
+      </Link>
     </div>
   );
 }

@@ -29,7 +29,7 @@ export function AvatarCard({ avatar }: { avatar: AvatarState }) {
   const cx = 60;
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-4">
+    <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 flex items-center gap-4">
       <svg viewBox="0 0 120 150" className="w-20 h-24 shrink-0" role="img" aria-label={`Avatar: ${avatar.label}`}>
         <circle cx={cx} cy="20" r="13" fill={color} opacity="0.9" />
         <path d={`M${cx - shoulder} 42 L${cx + shoulder} 42 L${cx + waist} 100 L${cx - waist} 100 Z`} fill={color} opacity="0.85" />

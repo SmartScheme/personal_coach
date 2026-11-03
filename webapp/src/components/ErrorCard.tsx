@@ -41,13 +41,13 @@ export function ErrorCard({ error, onRetry }: { error: unknown; onRetry?: () => 
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
+    <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-6 text-center space-y-3">
       <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
       <h3 className="font-bold text-white text-sm">{t(title)}</h3>
       <p className="text-xs text-slate-400">{t(text)}</p>
       <div className="flex gap-2 justify-center">
         {status === 404 && BOT && (
-          <button onClick={openBot} className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
+          <button onClick={openBot} className="px-4 py-2 rounded-xl bg-lime-500 text-slate-950 font-bold text-xs">
             {t("Botni ochish")}
           </button>
         )}
