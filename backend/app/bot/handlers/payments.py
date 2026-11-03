@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.core.database import async_session_maker
 from app.db.models import User
 from app.services.billing import grant_pro
+from app.services.messages import msg
 
 router = Router()
 
@@ -39,5 +40,6 @@ async def handle_successful_payment(message: Message):
         if not user:
             return
         grant_pro(user)
+        lang = user.lang
         await session.commit()
-    await message.answer("⭐️ PRO faollashtirildi! Cheksiz reja ochildi.")
+    await message.answer(msg("pro_ok", lang))

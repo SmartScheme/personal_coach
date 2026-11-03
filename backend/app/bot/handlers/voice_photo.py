@@ -8,12 +8,13 @@ from sqlalchemy import select
 from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, skip_scan_keyboard, t
 from app.bot.keyboards import get_webapp_keyboard
 from app.core.config import settings
+from app.core.ratelimit import allowed
 from app.core.database import async_session_maker
 from app.db.models import Archetype, BodyScan, MealLog, User
 from app.services.ai_coach import transcribe_voice
 from app.services.ai_vision import analyze_food_dish, analyze_physique_ram_only
 from app.services.progress import add_duel_point, transformation
-from app.services.retention_engine import update_daily_streak
+from app.services.retention_engine import streak_message, update_daily_streak
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -85,6 +86,9 @@ async def handle_photo(message: Message):
 
         lang = user.lang
         hero_id = user.archetype_id or "toji_fushiguro"
+        if not await allowed("media", user.tg_id, 10, 60):
+            await message.answer(t(lang, "slow_down"))
+            return
 
         # Sozlash tugmali savollar bosqichida bo'lsa, rasm skanga ham, ovqatga ham emas
         if not user.is_onboarded and (user.ai_profile or {}).get("step"):
@@ -188,7 +192,7 @@ async def handle_photo(message: Message):
             f"🍽 <b>{nutrition.dish_name.upper()}</b>\n━━━━━━━━━━━━━━━━━━━\n"
             f"🔥 <code>{nutrition.calories} kkal</code>\n"
             f"🥩 <code>{nutrition.protein_g}g</code> • 🍞 <code>{nutrition.carbs_g}g</code> • 🥑 <code>{nutrition.fats_g}g</code>\n\n"
-            f"💡 <i>{nutrition.coach_nutrition_tip}</i>\n\n{streak['msg_uz']}",
+            f"💡 <i>{nutrition.coach_nutrition_tip}</i>\n\n{streak_message(streak, lang)}",
             reply_markup=get_webapp_keyboard(lang),
         )
 
@@ -206,6 +210,9 @@ async def handle_voice(message: Message):
             await message.answer(t(lang, "finish"))
             return
 
+        if not await allowed("media", user.tg_id, 10, 60):
+            await message.answer(t(lang, "slow_down"))
+            return
         voice = BytesIO()
         await message.bot.download(message.voice.file_id, destination=voice)
         try:

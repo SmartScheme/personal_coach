@@ -167,9 +167,23 @@ async def analyze_food_dish(
     from app.services.local_food import local_food_result  # lazy: aylana import oldini oladi
 
     if not image_bytes:
-        result = local_food_result(text_or_voice_input or "", lang)
+        result = local_food_result(text_or_voice_input or "", lang, strict=ai_configured())
         if result:
             return result
         if not ai_configured():
             raise ValueError("food not recognized")
     return await _analyze_food_ai(image_bytes, text_or_voice_input, lang, region)
+
+
+
+async def fridge_recipe_ai(ingredients: str, lang: str = "uz") -> str:
+    """Bor masalliqlardan 10 daqiqalik, yuqori oqsilli aniq retsept (oddiy matn)."""
+    names = {"uz": "O'zbek (zal slengi bilan)", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    resp = await get_openai_client().chat.completions.create(
+        model=settings.AI_CHAT_MODEL,
+        messages=[
+            {"role": "system", "content": f"You are a sports nutritionist. Reply in {names}. Give ONE practical recipe that takes at most 10 minutes, uses ONLY the listed ingredients (plus salt/oil/water), with numbered steps and a final line with approximate kcal and protein. Max 110 words."},
+            {"role": "user", "content": f"Ingredients at home: {ingredients}"},
+        ],
+    )
+    return resp.choices[0].message.content.strip()

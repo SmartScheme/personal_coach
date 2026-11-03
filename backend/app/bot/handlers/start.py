@@ -4,6 +4,7 @@ from aiogram.filters import CommandObject, CommandStart
 from sqlalchemy import select
 from app.core.database import async_session_maker
 from app.db.models import GymDuel, User
+from app.services.messages import msg
 from app.services.region_engine import detect_user_region
 from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard
 
@@ -43,6 +44,7 @@ async def handle_start(message: Message, command: CommandObject):
 
         # Do'st havolasi: /start duel_<challenger_tg_id> => 30 kunlik 1v1 avtomat ochiladi
         challenger = None
+        challenger_lang = "uz"
         arg = command.args or ""
         if arg.startswith("duel_") and arg[5:].isdigit() and int(arg[5:]) != tg_user.id:
             challenger = (await session.execute(select(User).where(User.tg_id == int(arg[5:])))).scalar_one_or_none()
@@ -59,13 +61,14 @@ async def handle_start(message: Message, command: CommandObject):
                 if busy:
                     challenger = None
                 else:
+                    challenger_lang = challenger.lang
                     session.add(GymDuel(challenger_id=challenger.id, opponent_id=user.id, duration_days=30))
         await session.commit()
 
     if challenger:
         who = f"@{tg_user.username}" if tg_user.username else tg_user.full_name
-        await message.answer(f"🥊 {challenger.full_name or 'Do‘st'} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.")
-        await message.bot.send_message(challenger.tg_id, f"🥊 {who} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!")
+        await message.answer(msg("duel_started", detected_lang, name=challenger.full_name or "—"))
+        await message.bot.send_message(challenger.tg_id, msg("duel_accepted", challenger_lang, name=who))
 
     welcome_text = {
         "uz": (

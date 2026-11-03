@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.bot.keyboards import get_webapp_keyboard
 from app.core.database import async_session_maker
+from app.core.ratelimit import allowed
 from app.core.redis import get_redis
 from app.db.models import AthleteTier, User
 from app.services.ai_coach import process_coach_conversation
@@ -56,6 +57,7 @@ TXT = {
         "finish": "Avval tez sozlashni tugatamiz — tugmalardan birini tanla 👆",
         "ai_off": "Murabbiy-AI hozir band. Birozdan keyin yana urinib ko'r. Mashq va ovqat esa Mini App'da ishlayapti: /app",
         "skip": "⏭ Skanersiz davom etish",
+        "slow_down": "Sekinroq 🙂 Bir daqiqadan keyin yana yozing.",
         "help": "<b>Buyruqlar</b>\n/app — Mini App'ni ochish\n/pro — PRO obuna (Telegram Stars)\n/scan — yangi Body Scan\n/start — qayta sozlash\n\n📸 Ovqat rasmini yuboring — KBJU hisoblayman\n🎙 Ovozli/yozma savol — murabbiyga",
     },
     "ru": {
@@ -70,6 +72,7 @@ TXT = {
         "finish": "Сначала закончим настройку — выбери вариант выше 👆",
         "ai_off": "AI-тренер сейчас занят. Попробуй позже. Тренировки и еда работают в Mini App: /app",
         "skip": "⏭ Продолжить без скана",
+        "slow_down": "Помедленнее 🙂 Напиши снова через минуту.",
         "help": "<b>Команды</b>\n/app — открыть Mini App\n/pro — PRO (Telegram Stars)\n/scan — новый Body Scan\n/start — настроить заново\n\n📸 Фото еды — посчитаю КБЖУ\n🎙 Голос/текст — вопрос тренеру",
     },
     "en": {
@@ -84,6 +87,7 @@ TXT = {
         "finish": "Let's finish the quick setup first — pick an option above 👆",
         "ai_off": "The AI coach is busy right now. Try again later. Workouts and food tracking work in the Mini App: /app",
         "skip": "⏭ Continue without scan",
+        "slow_down": "Slow down 🙂 Try again in a minute.",
         "help": "<b>Commands</b>\n/app — open the Mini App\n/pro — PRO (Telegram Stars)\n/scan — new Body Scan\n/start — redo setup\n\n📸 Send a food photo — I'll count macros\n🎙 Voice/text — ask your coach",
     },
 }
@@ -159,6 +163,8 @@ def parse_stats(text: str):
 
 async def coach_reply(user: User, text: str) -> str:
     """Erkin savol-javob: AI murabbiy, oxirgi 10 ta xabar Redis'da saqlanadi."""
+    if not await allowed("coach", user.tg_id, 15, 60):
+        return t(user.lang, "slow_down")
     key = f"coach:{user.tg_id}"
     try:
         r = get_redis()

@@ -1,5 +1,6 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring.": 'Слишком много запросов. Попробуйте через минуту.',
   "Yog' foizi (BF%):": 'Процент жира (BF%):',
   'Sizda faol duel bor': 'У вас уже есть активная дуэль',
   "O'zingiz bilan duel qilib bo'lmaydi": 'Нельзя вызвать самого себя',
@@ -181,6 +182,7 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring.": 'Too many requests. Try again in a minute.',
   "Yog' foizi (BF%):": 'Body fat (BF%):',
   'Sizda faol duel bor': 'You already have an active duel',
   "O'zingiz bilan duel qilib bo'lmaydi": "You can't duel yourself",

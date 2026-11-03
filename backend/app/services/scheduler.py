@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.redis import get_redis
 from app.db.models import User
+from app.services.messages import msg
 from app.services.progress import transformation
 from app.services.retention_engine import detect_muscle_decay_alerts
 
@@ -55,7 +56,7 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
             last = u.streak_last_date.astimezone(tz).date() if u.streak_last_date else None
             if u.current_streak_days > 0 and last != today:
                 await _send(u.tg_id, text)
-            for alert in detect_muscle_decay_alerts(u):
+            for alert in detect_muscle_decay_alerts(u, u.lang):
                 await _send(u.tg_id, alert)
         else:
             await _send(u.tg_id, text)
@@ -78,9 +79,8 @@ async def send_transformation_reports() -> None:
                 continue
             await _send(
                 u.tg_id,
-                f"📈 {ch['days']} kun natijasi: BF% {ch['bf_first']} → {ch['bf_last']} ({ch['bf_change']:+}), "
-                f"qahramon moslik {ch['match_first']}% → {ch['match_last']}% ({ch['match_change']:+}). "
-                f"PRO tugashiga 3 kun qoldi — davom etish: /pro",
+                msg("report", u.lang, days=ch["days"], bf1=ch["bf_first"], bf2=ch["bf_last"], dbf=ch["bf_change"],
+                    m1=ch["match_first"], m2=ch["match_last"], dm=ch["match_change"]),
             )
 
 

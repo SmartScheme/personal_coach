@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.ratelimit import rate_limit
 from app.db.models import MealLog, User
 from app.services.ai_client import ai_configured
-from app.services.ai_vision import analyze_food_dish
+from app.services.ai_vision import analyze_food_dish, fridge_recipe_ai
 from app.services.local_food import local_food_result
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
@@ -20,7 +21,7 @@ router = APIRouter()
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
-@router.post("/analyze-food")
+@router.post("/analyze-food", dependencies=[Depends(rate_limit("food", 12))])
 async def analyze_food(
     notes: Optional[str] = Query(None, max_length=500),
     file: Optional[UploadFile] = File(None),
@@ -110,7 +111,7 @@ async def today_meals(
     }
 
 
-@router.get("/fridge-recipe")
+@router.get("/fridge-recipe", dependencies=[Depends(rate_limit("fridge", 8))])
 async def fridge_recipe(
     ingredients: str = Query(..., min_length=2, max_length=300, description="Muzlatgichdagi bor masalliqlar (masalan: 3 tuxum, tvorog)"),
     user: User = Depends(get_current_user),
@@ -126,11 +127,8 @@ async def fridge_recipe(
         )
         return {"status": "success", "recipe": recipe, "macros": local.model_dump()}
     try:
-        nutrition = await analyze_food_dish(
-            text_or_voice_input=f"Create a quick healthy gym recipe using only: {ingredients}",
-            lang=user.lang,
-            region=user.region.value,
-        )
+        recipe = await fridge_recipe_ai(ingredients, user.lang)
     except Exception:
         raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti")
-    return {"status": "success", "recipe": nutrition.coach_nutrition_tip, "macros": nutrition.model_dump()}
+    macros = local_food_result(ingredients, user.lang)
+    return {"status": "success", "recipe": recipe, "macros": macros.model_dump() if macros else None}

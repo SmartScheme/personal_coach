@@ -53,11 +53,14 @@ async def lifespan(app: FastAPI):
         await bot.delete_webhook()
         background.append(asyncio.create_task(dp.start_polling(bot, handle_signals=False)))
     else:
-        await bot.set_webhook(
-            f"{settings.WEBAPP_URL}/webhook/telegram",
-            secret_token=settings.WEBHOOK_SECRET,
-            allowed_updates=dp.resolve_used_update_types(),
-        )
+        try:
+            await bot.set_webhook(
+                f"{settings.WEBAPP_URL}/webhook/telegram",
+                secret_token=settings.WEBHOOK_SECRET,
+                allowed_updates=dp.resolve_used_update_types(),
+            )
+        except Exception:  # Telegram vaqtincha javob bermasa API baribir ishlasin
+            logging.getLogger(__name__).exception("set_webhook failed")
     yield
     # Shutdown
     for task in background:

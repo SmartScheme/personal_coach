@@ -1,0 +1,31 @@
+"""Botdan yuboriladigan 3 tilli xabarlar (uz/ru/en). msg(key, lang, **vars)."""
+
+MESSAGES = {
+    "streak_started": {"uz": "🔥 1-kunlik oloving yoqildi!", "ru": "🔥 Твоя серия началась: 1 день!", "en": "🔥 Your streak has started: day 1!"},
+    "streak_active": {"uz": "🔥 {n}-kunlik olov yonmoqda!", "ru": "🔥 Серия: {n} дн.!", "en": "🔥 {n}-day streak is burning!"},
+    "streak_up": {"uz": "🔥 Daxshat! {n}-kunlik uzluksiz olov!", "ru": "🔥 Огонь! Серия {n} дн. подряд!", "en": "🔥 Awesome! {n} days in a row!"},
+    "streak_freeze": {"uz": "🛡 'Streak Freeze' olovingni qutqarib qoldi! ({n}-kun)", "ru": "🛡 «Streak Freeze» спас твою серию! (день {n})", "en": "🛡 Streak Freeze saved your streak! (day {n})"},
+    "streak_reset": {"uz": "🔥 Yangi olov boshlandi! Bu safar rekordni yangilaymiz!", "ru": "🔥 Новая серия началась! Побьём рекорд!", "en": "🔥 A new streak begins! Let's beat the record!"},
+    "decay": {
+        "uz": "🚨 Diqqat! {muscle} oxirgi marta {days} kun oldin ishlangan! Mushak shakli va kuchi pasayishni boshlamoqda. Bugun hech bo'lmasa 20 daqiqa qon haydab qo'y!",
+        "ru": "🚨 Внимание! {muscle}: последняя тренировка {days} дн. назад! Форма и сила начинают падать. Сегодня хотя бы 20 минут на памп!",
+        "en": "🚨 Heads up! {muscle} was last trained {days} days ago and is starting to fade. Get at least a 20-minute pump in today!",
+    },
+    "muscle_chest": {"uz": "Ko'krak mushaklaring", "ru": "Грудь", "en": "Your chest"},
+    "muscle_lats": {"uz": "Orqa qanotlaring (Lats)", "ru": "Широчайшие", "en": "Your lats"},
+    "muscle_quads": {"uz": "Oyoq mushaklaring (Quads)", "ru": "Ноги (квадрицепс)", "en": "Your quads"},
+    "muscle_abs": {"uz": "Qorin matbuoting (Press)", "ru": "Пресс", "en": "Your abs"},
+    "report": {
+        "uz": "📈 {days} kun natijasi: BF% {bf1} → {bf2} ({dbf:+}), qahramon moslik {m1}% → {m2}% ({dm:+}). PRO tugashiga 3 kun qoldi — davom etish: /pro",
+        "ru": "📈 Результат за {days} дн.: BF% {bf1} → {bf2} ({dbf:+}), совпадение с героем {m1}% → {m2}% ({dm:+}). До конца PRO 3 дня — продлить: /pro",
+        "en": "📈 {days}-day result: BF% {bf1} → {bf2} ({dbf:+}), hero match {m1}% → {m2}% ({dm:+}). PRO ends in 3 days — renew: /pro",
+    },
+    "pro_ok": {"uz": "⭐️ PRO faollashtirildi! Cheksiz reja ochildi.", "ru": "⭐️ PRO активирован! Безлимитный план открыт.", "en": "⭐️ PRO activated! Your unlimited plan is unlocked."},
+    "duel_started": {"uz": "🥊 {name} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.", "ru": "🥊 30-дневная дуэль 1v1 с {name} началась! Балл за каждый активный день.", "en": "🥊 30-day 1v1 duel with {name} has started! +1 point per active day."},
+    "duel_accepted": {"uz": "🥊 {name} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!", "ru": "🥊 {name} принял(а) вызов — 30-дневная дуэль началась!", "en": "🥊 {name} accepted your challenge — the 30-day duel has started!"},
+}
+
+
+def msg(key: str, lang: str, **vars) -> str:
+    text = MESSAGES[key].get(lang) or MESSAGES[key]["uz"]
+    return text.format(**vars) if vars else text

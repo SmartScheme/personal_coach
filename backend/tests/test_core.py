@@ -202,3 +202,22 @@ def test_local_food_uzbek_benchmarks():
     assert grams.protein_g == round(46 * 200 / 150 + 14, 1)
     assert local_food_result("bugun havo yaxshi", "uz") is None
     assert local_food_result("osh 9999 ta", "uz").calories == 820 * 20  # yuqori chegara
+
+
+def test_local_food_flags_unknown_items():
+    from app.services.local_food import local_food_result
+
+    partial = local_food_result("15 dona chuchvara va qatiq", "uz")
+    assert partial and "chuchvara" in partial.coach_nutrition_tip
+    assert local_food_result("15 dona chuchvara va qatiq", "uz", strict=True) is None  # AI ga o'tadi
+    assert local_food_result("2 ta somsa va qatiq", "uz", strict=True) is not None
+
+
+def test_localized_streak_and_decay():
+    from app.services.retention_engine import streak_message
+
+    assert "серия" in streak_message({"status": "started", "streak": 1}, "ru").lower()
+    assert "5 days in a row" in streak_message({"status": "incremented", "streak": 5}, "en")
+    old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    alerts = detect_muscle_decay_alerts(_user(last_muscle_train_dates={"chest": old}), "en")
+    assert len(alerts) == 1 and "7 days" in alerts[0]

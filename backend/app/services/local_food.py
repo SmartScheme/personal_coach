@@ -46,7 +46,9 @@ def parse_meal(text: str) -> Optional[dict]:
     """'2 ta somsa, 200g tovuq va yasmiq sho'rva' => jami KBJU. Hech narsa tanilmasa None."""
     total = {"kcal": 0.0, "p": 0.0, "c": 0.0, "f": 0.0, "g": 0.0}
     names: List[str] = []
+    unmatched: List[str] = []
     for seg in _SPLIT.split(_norm(text)):
+        matched = False
         for keys, name, portion_g, kcal, p, c, f in DISHES:
             if not any(k in seg for k in keys):
                 continue
@@ -63,10 +65,13 @@ def parse_meal(text: str) -> Optional[dict]:
             total["f"] += f * factor
             total["g"] += portion_g * factor
             names.append(name if factor == 1 else f"{name} ×{round(factor, 2):g}")
+            matched = True
             break
+        if not matched and re.search(r"[^\W\d_]{3,}", seg):
+            unmatched.append(seg.strip())
     if not names:
         return None
-    return {**total, "names": names}
+    return {**total, "names": names, "unmatched": unmatched}
 
 
 TIPS = {
@@ -76,9 +81,10 @@ TIPS = {
 }
 
 
-def local_food_result(text: str, lang: str = "uz") -> Optional[FoodNutritionResult]:
+def local_food_result(text: str, lang: str = "uz", strict: bool = False) -> Optional[FoodNutritionResult]:
+    """strict=True: biror bo'lak tanilmasa None (AI ga o'tish uchun) — jim tashlab ketib kaloriyani kam hisoblamaslik."""
     m = parse_meal(text or "")
-    if not m:
+    if not m or (strict and m["unmatched"]):
         return None
     return FoodNutritionResult(
         dish_name=", ".join(m["names"]),
@@ -87,5 +93,5 @@ def local_food_result(text: str, lang: str = "uz") -> Optional[FoodNutritionResu
         protein_g=round(m["p"], 1),
         carbs_g=round(m["c"], 1),
         fats_g=round(m["f"], 1),
-        coach_nutrition_tip=TIPS.get(lang, TIPS["uz"]),
+        coach_nutrition_tip=TIPS.get(lang, TIPS["uz"]) + (f" ⚠️ {', '.join(m['unmatched'])}" if m["unmatched"] else ""),
     )

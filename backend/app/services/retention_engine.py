@@ -1,6 +1,7 @@
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 from app.db.models import User
+from app.services.messages import msg
 
 def update_daily_streak(user: User) -> Dict[str, Any]:
     """
@@ -45,36 +46,24 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
         return {"streak": 1, "status": "reset", "msg_uz": "🔥 Yangi olov boshlandi! Bu safar rekordni yangilaymiz!"}
 
 
-def detect_muscle_decay_alerts(user: User) -> List[str]:
-    """
-    Agar biror mushak guruhi 5 kundan ortiq mashq qilinmagan bo'lsa,
-    foydalanuvchiga 'Mushaklar atrofiyaga uchrash xavfi' haqida signal beradi.
-    """
+STREAK_KEYS = {"started": "streak_started", "already_active": "streak_active", "incremented": "streak_up", "freeze_saved": "streak_freeze", "reset": "streak_reset"}
+
+
+def streak_message(info: Dict[str, Any], lang: str = "uz") -> str:
+    """update_daily_streak natijasini foydalanuvchi tilida matnga aylantiradi."""
+    return msg(STREAK_KEYS[info["status"]], lang, n=info["streak"])
+
+
+def detect_muscle_decay_alerts(user: User, lang: str = "uz") -> List[str]:
+    """Katta mushak guruhi 5 kundan ortiq ishlanmagan bo'lsa, foydalanuvchi tilida ogohlantirish qaytaradi."""
     now = datetime.now(timezone.utc).date()
     alerts = []
-    
-    # Katta mushaklar: ko'krak, orqa (lats), oyoq (quads)
-    monitored_muscles = {
-        "chest": "Ko'krak mushaklaring",
-        "lats": "Orqa qanotlaring (Lats)",
-        "quads": "Oyoq mushaklaring (Quads)",
-        "abs": "Qorin matbuoti (Press)"
-    }
-
     last_dates = user.last_muscle_train_dates or {}
-
-    for muscle_key, muscle_title in monitored_muscles.items():
+    for muscle_key in ("chest", "lats", "quads", "abs"):
         trained_at_str = last_dates.get(muscle_key)
         if not trained_at_str:
             continue
-
-        trained_date = datetime.fromisoformat(trained_at_str).date()
-        days_passed = (now - trained_date).days
-
+        days_passed = (now - datetime.fromisoformat(trained_at_str).date()).days
         if days_passed >= 5:
-            alerts.append(
-                f"🚨 Diqqat! {muscle_title} oxirgi marta {days_passed} kun oldin ishlangan! "
-                f"Mushak shakli va kuchi pasayishni boshlamoqda. Bugun hech bo'lmasa 20 daqiqa qon haydab qo'y!"
-            )
-
+            alerts.append(msg("decay", lang, muscle=msg(f"muscle_{muscle_key}", lang), days=days_passed))
     return alerts
