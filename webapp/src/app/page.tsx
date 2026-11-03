@@ -6,12 +6,18 @@ import { Flame, Dumbbell, Utensils, Award, Zap, RefreshCw } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 
 export default function Dashboard() {
   const [mode, setMode] = useState<DifficultyMode>('middle');
   const [streak, setStreak] = useState(0);
   const [heroMatch, setHeroMatch] = useState(0);
   const [heroName, setHeroName] = useState('Peak Coach');
+  const [scan, setScan] = useState<any>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [nut, setNut] = useState<any>(null);
+  const [plan, setPlan] = useState<any>(null);
+  const [planError, setPlanError] = useState<unknown>(null);
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
 
   // Namuna Heatmap ma'lumotlari
@@ -35,9 +41,27 @@ export default function Dashboard() {
         setHeroMatch(profile.archetype.match_pct);
         if (profile.archetype.name) setHeroName(profile.archetype.name);
         setHeatmapData(hm.heatmap);
+        setScan(profile.last_scan);
       })
-      .catch((e) => console.error('dashboard load failed', e));
+      .catch(setError);
   }, []);
+
+  useEffect(() => {
+    api('/nutrition/today').then(setNut).catch(() => {});
+  }, []);
+
+  // Tanlangan rejim bo'yicha bugungi birinchi (baza) mashq
+  useEffect(() => {
+    let cancelled = false;
+    setPlan(null);
+    setPlanError(null);
+    api(`/workouts/today?mode=${mode}`)
+      .then((d) => !cancelled && setPlan(d))
+      .catch((e) => !cancelled && setPlanError(e));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   // Haptic Feedback Telegram WebApp
   const triggerHaptic = () => {
@@ -50,6 +74,8 @@ export default function Dashboard() {
     triggerHaptic();
     setMode(newMode);
   };
+
+  if (error) return <ErrorCard error={error} onRetry={() => location.reload()} />;
 
   return (
     <div className="space-y-4">
@@ -81,26 +107,26 @@ export default function Dashboard() {
       <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
         <div className="flex justify-between items-center mb-3">
           <span className="text-xs font-semibold uppercase text-slate-400 tracking-wider">Bugungi Kaloriya & Oqsil</span>
-          <span className="text-xs font-bold text-emerald-400">1,850 / 2,400 kkal</span>
+          <span className="text-xs font-bold text-emerald-400">{nut ? `${nut.totals.kcal} / ${nut.targets.kcal}` : '—'} kkal</span>
         </div>
 
         {/* Progress Bar */}
         <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-3">
-          <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style={{ width: '77%' }}></div>
+          <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" style={{ width: `${nut ? Math.min(100, Math.round((nut.totals.kcal / nut.targets.kcal) * 100)) : 0}%` }}></div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
           <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
             <span className="text-[10px] text-slate-400 block mb-0.5">🥩 Oqsil (Protein)</span>
-            <span className="font-bold text-emerald-300">145g / 170g</span>
+            <span className="font-bold text-emerald-300">{nut?.totals.protein_g ?? 0}g / {nut?.targets.protein_g ?? 0}g</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
             <span className="text-[10px] text-slate-400 block mb-0.5">🍞 Uglevod (Carbs)</span>
-            <span className="font-bold text-sky-300">190g / 230g</span>
+            <span className="font-bold text-sky-300">{nut?.totals.carbs_g ?? 0}g / {nut?.targets.carbs_g ?? 0}g</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-xl border border-slate-700/50">
             <span className="text-[10px] text-slate-400 block mb-0.5">🥑 Yog' (Fats)</span>
-            <span className="font-bold text-yellow-300">55g / 70g</span>
+            <span className="font-bold text-yellow-300">{nut?.totals.fats_g ?? 0}g / {nut?.targets.fats_g ?? 0}g</span>
           </div>
         </div>
       </div>
@@ -114,60 +140,62 @@ export default function Dashboard() {
         onSelectMuscle={(m) => setSelectedMuscle(m)}
       />
 
-      {/* 5. Bugungi Bosh Baza Mashqi Kartochkasi */}
-      <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl relative overflow-hidden">
-        <div className="flex justify-between items-start mb-2">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">
-              1-Asosiy Mashq (Baza)
-            </span>
-            <h3 className="font-bold text-base text-white">Gantel bilan qiya skameykada jim</h3>
+      {/* 5. Tana skaneri (oxirgi Body Scan) */}
+      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-2">
+        <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">AI Body Scan</span>
+        {scan ? (
+          <div className="text-xs text-slate-300 space-y-1">
+            <p>
+              Yog': <strong className="text-white">{scan.estimated_bf_min}–{scan.estimated_bf_max}%</strong> • {scan.somatotype}
+            </p>
+            {scan.lagging_muscles.length > 0 && <p>Orqada qolgan mushaklar: <strong className="text-amber-300">{scan.lagging_muscles.join(', ')}</strong></p>}
+            {scan.posture_issues.length > 0 && <p>Qomat: {scan.posture_issues.join(', ')}</p>}
           </div>
-          <button
-            onClick={() => triggerHaptic()}
-            className="flex items-center gap-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700 transition"
-          >
-            <RefreshCw className="w-3 h-3 text-emerald-400" />
-            <span>1-Tap Band</span>
-          </button>
-        </div>
-
-        {/* Razminka Setlari */}
-        <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-2.5 my-2.5 space-y-1">
-          <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wide block">
-            🔥 Razminka (Warm-up Sets):
-          </span>
-          <div className="text-[11px] text-slate-300 flex justify-between">
-            <span>• W1: Bo'sh grif (20 kg)</span>
-            <span className="text-slate-400">15 rep (Bo'g'im qizdirish)</span>
-          </div>
-          <div className="text-[11px] text-slate-300 flex justify-between">
-            <span>• W2: 45 kg (55% vazn)</span>
-            <span className="text-slate-400">8 rep (Nazorat)</span>
-          </div>
-          <div className="text-[11px] text-slate-300 flex justify-between">
-            <span>• W3: 65 kg (80% vazn)</span>
-            <span className="text-slate-400">3 rep (Asab tayyorlash)</span>
-          </div>
-        </div>
-
-        {/* Ishchi Set Maqsadi */}
-        <div className="flex items-center justify-between text-xs pt-1">
-          <span className="text-slate-400">🎯 Ishchi Setlar: <strong className="text-white">4 x 8-12</strong></span>
-          <span className="text-slate-400">⏱ Dam: <strong className="text-emerald-400">90 sek</strong></span>
-          <span className="text-slate-400">RPE: <strong className="text-yellow-400">8.5</strong></span>
-        </div>
-
-        {/* Boshlash Tugmasi */}
-        <Link
-          href="/workout"
-          onClick={() => triggerHaptic()}
-          className="w-full mt-3.5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2"
-        >
-          <Zap className="w-4 h-4 fill-slate-950" />
-          <span>Mashg'ulotni Boshlash ({mode === 'easy' ? '6 ta' : mode === 'middle' ? '7 ta' : mode === 'hard' ? '8 ta' : '10 ta'} mashq)</span>
-        </Link>
+        ) : (
+          <p className="text-xs text-slate-400">
+            Hali skan yo'q. Botga oyna oldidagi bitta rasmingizni yuboring — AI yog' foizi, orqada qolgan mushaklar va qahramonga moslikni aytadi. Rasm serverda saqlanmaydi.
+          </p>
+        )}
       </div>
+
+      {/* 6. Bugungi baza mashq (haqiqiy reja) */}
+      {planError ? (
+        <ErrorCard error={planError} />
+      ) : !plan ? (
+        <p className="text-center text-xs text-slate-500 py-4">Reja tayyorlanmoqda…</p>
+      ) : (
+        <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 p-4 rounded-2xl">
+          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">1-Asosiy Mashq (Baza)</span>
+          <h3 className="font-bold text-base text-white">{plan.exercises[0]?.exercise_name}</h3>
+
+          {plan.exercises[0]?.warmup_sets.length > 0 && (
+            <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-2.5 my-2.5 space-y-1">
+              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wide block">🔥 Razminka:</span>
+              {plan.exercises[0].warmup_sets.map((w: any) => (
+                <div key={w.set_num} className="text-[11px] text-slate-300 flex justify-between">
+                  <span>• {w.set_num}: {w.weight} kg x {w.reps}</span>
+                  <span className="text-slate-400">{w.note_uz.split(' — ')[0]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <span className="text-slate-400">🎯 <strong className="text-white">{plan.exercises[0]?.working_sets_count} x {plan.exercises[0]?.reps_range}</strong></span>
+            <span className="text-slate-400">⏱ <strong className="text-emerald-400">{plan.rest_seconds} sek</strong></span>
+            <span className="text-slate-400">RPE <strong className="text-yellow-400">{plan.target_rpe}</strong></span>
+          </div>
+
+          <Link
+            href="/workout"
+            onClick={() => triggerHaptic()}
+            className="w-full mt-3.5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2"
+          >
+            <Zap className="w-4 h-4 fill-slate-950" />
+            <span>Mashg'ulotni Boshlash ({plan.total_exercises} ta mashq)</span>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

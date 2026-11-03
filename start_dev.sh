@@ -19,7 +19,7 @@ cd ..
 # 3. WebApp (Next.js Mini App)
 echo "📱 Telegram Mini App (Next.js) ishga tushirilmoqda..."
 cd webapp
-NEXT_PUBLIC_API_URL=http://localhost:8000 NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000 &
+NEXT_PUBLIC_BOT_USERNAME="${BOT_USERNAME:-}" NEXT_PUBLIC_API_URL=http://localhost:8000 NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000 &
 WEBAPP_PID=$!
 cd ..
 

@@ -19,6 +19,30 @@ export default function NutritionPage() {
   const [eatenKcal, setEatenKcal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const [mealText, setMealText] = useState('');
+
+  const handleText = async () => {
+    triggerHaptic('medium');
+    setIsAnalyzing(true);
+    setError(null);
+    try {
+      const res = await apiPost(`/nutrition/analyze-food?notes=${encodeURIComponent(mealText.trim())}`);
+      const n = res.nutrition;
+      setMeals((prev) => [
+        { id: Date.now(), name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+        ...prev,
+      ]);
+      setEatenKcal((k) => k + n.calories);
+      setMealText('');
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setError(e.message ?? 'Tahlil amalga oshmadi');
+      triggerNotificationFeedback('error');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   const toMeal = (m: any) => ({
     id: m.id, name: m.dish_name, kcal: m.kcal, p: m.protein_g, c: m.carbs_g ?? 0, f: m.fats_g ?? 0,
@@ -157,21 +181,27 @@ export default function NutritionPage() {
           </div>
           {error && <p className="text-xs text-red-400">{error}</p>}
 
-          {/* Ovozli kiritish */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs text-slate-300">
-            <span className="flex items-center gap-2">
-              <Mic className="w-4 h-4 text-emerald-400" />
-              <span>"200g tovuq to'shi va yasmiq sho'rva yedim"</span>
-            </span>
-            <button
-              onClick={() => {
-                triggerHaptic('medium');
-                alert("Groq Whisper: Ovozli xabarni botga ham bemalol tashlashingiz mumkin!");
-              }}
-              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-emerald-400 font-bold text-[10px]"
-            >
-              Yozish
-            </button>
+          {/* Matn bilan kiritish */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+            <span className="text-[11px] text-slate-400">Yoki yozing: nima va qancha yedingiz</span>
+            <div className="flex gap-2">
+              <input
+                value={mealText}
+                onChange={(e) => setMealText(e.target.value)}
+                placeholder="200g tovuq to'shi va yasmiq sho'rva"
+                className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+              />
+              <button
+                onClick={handleText}
+                disabled={isAnalyzing || mealText.trim().length < 3}
+                className="px-3 py-2 bg-emerald-500 text-slate-950 rounded-lg font-bold text-xs disabled:opacity-40"
+              >
+                Qo'shish
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500 flex items-center gap-1">
+              <Mic className="w-3 h-3" /> Ovozli xabarni botning o'ziga yuboring — avtomat matnga aylanadi.
+            </p>
           </div>
 
           {/* Oxirgi ovqatlar ro'yxati */}
@@ -243,7 +273,7 @@ export default function NutritionPage() {
             <h3 className="font-bold text-sm text-white">Choyxona & Kafe Survival</h3>
           </div>
           <p className="text-xs text-slate-400">
-            Do'stlar bilan to'yda yoki oshdami? AI sizga eng toza va xavfsiz strategiyani beradi:
+            Do'stlar bilan to'yda yoki oshdami? Eng toza tanlov uchun amaliy maslahatlar:
           </p>
 
           <div className="space-y-2 text-xs">
@@ -271,7 +301,7 @@ export default function NutritionPage() {
             <h3 className="font-bold text-sm text-white">1 Haftalik Bozorlik Savati</h3>
           </div>
           <p className="text-xs text-slate-400">
-            Toji / Baki ratsioniga mos eng arzon va eng yuqori oqsilli xaridlar:
+            Yuqori oqsilli va arzon xaridlar:
           </p>
 
           <div className="space-y-1.5 text-xs text-slate-300">

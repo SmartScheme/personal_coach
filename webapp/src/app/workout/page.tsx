@@ -9,6 +9,7 @@ import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost, ApiError } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 
 interface WorkoutSet {
   id: number;
@@ -63,6 +64,7 @@ export default function WorkoutPage() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [restSeconds, setRestSeconds] = useState(90);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'paywall' | 'error'>('loading');
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [finishedMsg, setFinishedMsg] = useState<string | null>(null);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
@@ -78,7 +80,10 @@ export default function WorkoutPage() {
         setLoadState('ready');
       })
       .catch((e) => {
-        if (!cancelled) setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
+        if (!cancelled) {
+          setLoadError(e);
+          setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
+        }
       });
     return () => {
       cancelled = true;
@@ -180,6 +185,7 @@ export default function WorkoutPage() {
       setFinishedMsg(`+${res.xp_gained} XP • ${res.streak_info.msg_uz}`);
     } catch (e) {
       triggerNotificationFeedback('error');
+      setLoadError(e);
       setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
     }
   };
@@ -188,18 +194,11 @@ export default function WorkoutPage() {
     return (
       <div className="space-y-4">
         <ModeSelector selectedMode={mode} onSelect={(m) => setMode(m)} />
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-300 space-y-3">
-          {loadState === 'loading' && <p>Reja tayyorlanmoqda…</p>}
-          {loadState === 'error' && <p>Rejani yuklab bo'lmadi. Botda /start bosganingizni tekshiring va qayta urinib ko'ring.</p>}
-          {loadState === 'paywall' && (
-            <>
-              <p>1-kungi mashq bepul edi. Cheksiz dinamik reja uchun PRO kerak.</p>
-              <Link href="/profile" className="inline-block px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">
-                PRO ni ochish
-              </Link>
-            </>
-          )}
-        </div>
+        {loadState === 'loading' ? (
+          <p className="text-center text-sm text-slate-400 py-6">Reja tayyorlanmoqda…</p>
+        ) : (
+          <ErrorCard error={loadError} onRetry={() => setMode(mode)} />
+        )}
       </div>
     );
   }

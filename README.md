@@ -72,7 +72,7 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 | Streak/Freeze, decay alert, 08:30 / 14:30 / 20:30 eslatmalar | ✅ |
 | Freemium: 1-kun bepul, keyin PRO (402 paywall), Telegram Stars | ✅ |
 | TMA sahifalari backend'ga ulangan (dashboard, workout, nutrition, profile) | ✅ |
-| TMA Arena sahifasi backend'ga ulash, Body Scan kartochkasi | ⏳ hozircha mock |
+| Arena (daraja/XP, 1v1 duel + do'st havolasi, Boss Fight, PR ulashish), dashboard Body Scan kartochkasi | ✅ haqiqiy ma'lumot |
 | Payme / Click to'lovlari | ❌ ulanmagan |
 | Alembic migratsiyalari (hozir `create_all`) | ❌ |
 | Virtual Avatar, 30-kunlik Timelapse, B2B Coach Cabinet, Cloudflare R2 videolar | ❌ |

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 
 export default function ProfilePage() {
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
   const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean } | null>(null);
   const [matchPct, setMatchPct] = useState(0);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
@@ -31,7 +33,7 @@ export default function ProfilePage() {
         setMatchPct(profile.archetype.match_pct);
         setHeroes(arch.archetypes);
       })
-      .catch((e) => console.error('profile load failed', e));
+      .catch(setLoadError);
   }, []);
 
   const payWithStars = async () => {
@@ -50,6 +52,8 @@ export default function ProfilePage() {
       console.error('invoice failed', e);
     }
   };
+
+  if (loadError) return <ErrorCard error={loadError} onRetry={() => location.reload()} />;
 
   return (
     <div className="space-y-4">

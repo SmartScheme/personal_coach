@@ -1,16 +1,16 @@
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from sqlalchemy import select
 from app.core.database import async_session_maker
-from app.db.models import User
+from app.db.models import GymDuel, User
 from app.services.region_engine import detect_user_region
 from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard
 
 router = Router()
 
 @router.message(CommandStart())
-async def handle_start(message: Message):
+async def handle_start(message: Message, command: CommandObject):
     tg_user = message.from_user
     if not tg_user:
         return
@@ -36,7 +36,36 @@ async def handle_start(message: Message):
                 region=region
             )
             session.add(user)
-            await session.commit()
+            await session.flush()
+        else:  # duel uchun @username dolzarb bo'lishi kerak
+            user.username = tg_user.username
+            user.full_name = tg_user.full_name or user.full_name
+
+        # Do'st havolasi: /start duel_<challenger_tg_id> => 30 kunlik 1v1 avtomat ochiladi
+        challenger = None
+        arg = command.args or ""
+        if arg.startswith("duel_") and arg[5:].isdigit() and int(arg[5:]) != tg_user.id:
+            challenger = (await session.execute(select(User).where(User.tg_id == int(arg[5:])))).scalar_one_or_none()
+            if challenger:
+                busy = (
+                    await session.execute(
+                        select(GymDuel.id).where(
+                            GymDuel.status == "active",
+                            GymDuel.challenger_id.in_([user.id, challenger.id])
+                            | GymDuel.opponent_id.in_([user.id, challenger.id]),
+                        ).limit(1)
+                    )
+                ).first()
+                if busy:
+                    challenger = None
+                else:
+                    session.add(GymDuel(challenger_id=challenger.id, opponent_id=user.id, duration_days=30))
+        await session.commit()
+
+    if challenger:
+        who = f"@{tg_user.username}" if tg_user.username else tg_user.full_name
+        await message.answer(f"🥊 {challenger.full_name or 'Do‘st'} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.")
+        await message.bot.send_message(challenger.tg_id, f"🥊 {who} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!")
 
     welcome_text = {
         "uz": (

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -8,17 +8,13 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.db.models import GymDuel, User
+from app.services.progress import BOSS_EXERCISES, BOSS_XP, best_pr, boss_done_this_month, rank_info
 
 router = APIRouter()
 
 
-@router.get("/status")
-async def get_arena_status(
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Foydalanuvchining faol duellari, RPG Rank va oylik Boss Fight ma'lumotlari"""
-    active_duel = (
+async def _active_duel(db: AsyncSession, user: User):
+    duel = (
         await db.execute(
             select(GymDuel)
             .where(
@@ -28,31 +24,46 @@ async def get_arena_status(
             .limit(1)
         )
     ).scalar_one_or_none()
+    if duel and datetime.now(timezone.utc) >= duel.started_at + timedelta(days=duel.duration_days):
+        duel.status = "completed"  # muddati tugagan duel yopiladi
+        return None
+    return duel
 
+
+@router.get("/status")
+async def get_arena_status(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """RPG daraja, faol duel, oylik Boss Fight va eng yaxshi PR."""
+    duel = await _active_duel(db, user)
     duel_data = None
-    if active_duel:
-        is_challenger = active_duel.challenger_id == user.id
-        elapsed = (datetime.now(timezone.utc) - active_duel.started_at).days
+    if duel:
+        is_challenger = duel.challenger_id == user.id
+        other_id = duel.opponent_id if is_challenger else duel.challenger_id
+        other = (await db.execute(select(User).where(User.id == other_id))).scalar_one()
+        elapsed = (datetime.now(timezone.utc) - duel.started_at).days
         duel_data = {
-            "duel_id": active_duel.id,
-            "my_score": active_duel.challenger_score if is_challenger else active_duel.opponent_score,
-            "opponent_score": active_duel.opponent_score if is_challenger else active_duel.challenger_score,
-            "days_left": max(0, active_duel.duration_days - elapsed),
-            "status": active_duel.status,
+            "duel_id": duel.id,
+            "my_score": duel.challenger_score if is_challenger else duel.opponent_score,
+            "opponent_score": duel.opponent_score if is_challenger else duel.challenger_score,
+            "opponent_name": f"@{other.username}" if other.username else other.full_name or "Raqib",
+            "days_left": max(0, duel.duration_days - elapsed),
         }
 
     return {
         "status": "success",
-        "rpg_rank": user.rpg_rank,
-        "xp_points": user.xp_points,
+        "rank": rank_info(user.xp_points),
         "current_streak": user.current_streak_days,
         "active_duel": duel_data,
+        "invite_link": f"https://t.me/{settings.BOT_USERNAME}?start=duel_{user.tg_id}",
         "boss_fight": {
-            "boss_name": f"{user.archetype_id.upper() if user.archetype_id else 'TITAN'} PROVING GROUND",
-            "required_challenge": "Survival rejimida 10 ta mashqni 60 daqiqada yakunlash + Jim leja shaxsiy rekord",
-            "reward_xp": 500,
-            "unlock_title": "Titan Beast (Rank A)",
+            "title": "Oylik Boss Fight",
+            "challenge": f"Survival rejimida {BOSS_EXERCISES} ta mashqni to'liq yakunlang (har mashqda kamida 1 set).",
+            "reward_xp": BOSS_XP,
+            "done": await boss_done_this_month(db, user),
         },
+        "best_pr": await best_pr(db, user),
     }
 
 
@@ -62,44 +73,21 @@ async def create_gym_duel(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Do'sti bilan 30 kunlik 1v1 Gym Bro duel ochish"""
+    """Do'sti bilan 30 kunlik 1v1 Gym Bro duel ochish (bir vaqtda bitta faol duel)"""
+    if await _active_duel(db, user):
+        raise HTTPException(status_code=409, detail="Sizda faol duel bor")
+
     clean_user = opponent_username.replace("@", "").strip()
     opponent = (await db.execute(select(User).where(User.username == clean_user))).scalar_one_or_none()
+    link = f"https://t.me/{settings.BOT_USERNAME}?start=duel_{user.tg_id}"
 
     if not opponent:
-        # Do'st hali botga kirmagan bo'lsa, unga yuboriladigan taklif ssilkasi
-        return {
-            "status": "pending_invite",
-            "message_uz": f"Do'stingiz @{clean_user} hali botga kirmagan. Unga ushbu ssilkani yuboring:",
-            "invite_link": f"https://t.me/{settings.BOT_USERNAME}?start=duel_{user.tg_id}",
-        }
+        # Do'st hali botga kirmagan: havola orqali kirsa duel avtomat ochiladi
+        return {"status": "pending_invite", "invite_link": link}
     if opponent.id == user.id:
-        raise HTTPException(status_code=422, detail="Cannot duel yourself")
+        raise HTTPException(status_code=422, detail="O'zingiz bilan duel qilib bo'lmaydi")
+    if await _active_duel(db, opponent):
+        raise HTTPException(status_code=409, detail="Raqibning faol dueli bor")
 
     db.add(GymDuel(challenger_id=user.id, opponent_id=opponent.id, duration_days=30, status="active"))
-    return {
-        "status": "active",
-        "message_uz": f"30 kunlik 1v1 Duel ochildi! @{clean_user} bilan bellashuv boshlandi!",
-    }
-
-
-@router.get("/story-card")
-async def generate_pr_story_card(
-    exercise_name: str = Query("Jim Leja", max_length=80),
-    pr_weight: float = Query(100.0, gt=0, le=1000),
-    user: User = Depends(get_current_user),
-):
-    """Instagram / Telegram Story uchun Qora-Oltin rangli PR (Shaxsiy Rekord) kartochka ma'lumotlari."""
-    return {
-        "status": "success",
-        "card_data": {
-            "title": "NEW PERSONAL RECORD (PR)",
-            "user_name": user.full_name or "Iron Warrior",
-            "archetype": user.archetype_id.upper() if user.archetype_id else "TITAN",
-            "exercise": exercise_name,
-            "weight": f"{pr_weight} kg",
-            "achievement_badge": "🔥 TITAN CLUB",
-            "streak": f"{user.current_streak_days} Days Active",
-            "branding": "Peak AI Fitness Coach • TMA",
-        },
-    }
+    return {"status": "active", "opponent": f"@{clean_user}"}

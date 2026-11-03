@@ -145,3 +145,13 @@ def test_muscle_decay_alert_after_5_days():
     fresh = datetime.now(timezone.utc).isoformat()
     alerts = detect_muscle_decay_alerts(_user(last_muscle_train_dates={"chest": old, "lats": fresh}))
     assert len(alerts) == 1 and "6 kun" in alerts[0]
+
+
+# --- RPG daraja ---
+def test_rank_thresholds():
+    from app.services.progress import rank_info
+
+    assert rank_info(0)["rank"] == "Novice" and rank_info(0)["next_rank_xp"] == 100
+    assert rank_info(100)["rank"] == "Warrior"
+    assert rank_info(1500)["rank"] == "Titan"
+    assert rank_info(99999) == {"rank": "Legend", "xp": 99999, "next_rank": None, "next_rank_xp": None}

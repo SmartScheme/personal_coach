@@ -37,7 +37,10 @@ services:
       redis: { condition: service_healthy }
 
   webapp:
-    build: ./webapp
+    build:
+      context: ./webapp
+      args:
+        NEXT_PUBLIC_BOT_USERNAME: ${NEXT_PUBLIC_BOT_USERNAME}
     restart: always
 
   caddy:

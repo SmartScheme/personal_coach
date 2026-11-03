@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.db.models import MealLog, User
 from app.services.ai_vision import analyze_food_dish
+from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 
 router = APIRouter()
@@ -61,6 +62,8 @@ async def analyze_food(
         )
     )
     streak_info = update_daily_streak(user)
+    if streak_info["status"] != "already_active":  # duelda kuniga 1 ball
+        await add_duel_point(db, user)
 
     return {"status": "success", "nutrition": result.model_dump(), "streak_info": streak_info}
 

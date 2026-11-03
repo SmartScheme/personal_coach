@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, pro_active
 from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
+from app.services.progress import BOSS_EXERCISES, BOSS_XP, add_duel_point, boss_done_this_month, rank_info
 from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
     TIER_DIFFICULTY_MATRIX,
@@ -174,20 +175,30 @@ async def complete_workout(
 
     user.muscle_fatigue_state = state  # JSONB: yangi dict biriktiriladi, aks holda o'zgarish saqlanmaydi
     user.last_muscle_train_dates = last_dates
-    user.xp_points += XP_PER_WORKOUT
+    done_exercises = sum(1 for e in body.exercises if any(s.done for s in e.working_sets))
+    boss_cleared = (
+        body.mode == DifficultyMode.SURVIVAL
+        and done_exercises >= BOSS_EXERCISES
+        and not await boss_done_this_month(db, user)
+    )
+    xp_gained = XP_PER_WORKOUT + (BOSS_XP if boss_cleared else 0)
+    user.xp_points += xp_gained
+    user.rpg_rank = rank_info(user.xp_points)["rank"]
     streak = update_daily_streak(user)
+    if streak["status"] != "already_active":  # duelda kuniga 1 ball
+        await add_duel_point(db, user)
 
     db.add(
         WorkoutSession(
             user_id=user.id,
             mode_used=body.mode,
-            total_exercises=len(body.exercises),
+            total_exercises=done_exercises,
             is_completed=True,
             duration_minutes=body.duration_minutes,
             exercises_log=[e.model_dump() for e in body.exercises],
         )
     )
-    return {"status": "success", "xp_gained": XP_PER_WORKOUT, "streak_info": streak}
+    return {"status": "success", "xp_gained": xp_gained, "boss_cleared": boss_cleared, "streak_info": streak}
 
 
 @router.get("/heatmap")

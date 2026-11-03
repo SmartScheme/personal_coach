@@ -1,0 +1,79 @@
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import DifficultyMode, Exercise, GymDuel, User, WorkoutSession
+
+RANKS = [(0, "Novice"), (100, "Warrior"), (500, "Elite"), (1500, "Titan"), (4000, "Legend")]
+BOSS_XP = 500
+BOSS_EXERCISES = 10  # Survival rejimidagi to'liq seans
+
+
+def rank_info(xp: int) -> dict:
+    idx = max(i for i, (need, _) in enumerate(RANKS) if xp >= need)
+    nxt = RANKS[idx + 1] if idx + 1 < len(RANKS) else None
+    return {
+        "rank": RANKS[idx][1],
+        "xp": xp,
+        "next_rank": nxt[1] if nxt else None,
+        "next_rank_xp": nxt[0] if nxt else None,
+    }
+
+
+async def boss_done_this_month(db: AsyncSession, user: User) -> bool:
+    """Boss Fight: shu oyda Survival rejimida 10 ta mashqli to'liq seans bajarilganmi."""
+    month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    stmt = select(func.count()).select_from(WorkoutSession).where(
+        WorkoutSession.user_id == user.id,
+        WorkoutSession.is_completed.is_(True),
+        WorkoutSession.mode_used == DifficultyMode.SURVIVAL,
+        WorkoutSession.total_exercises >= BOSS_EXERCISES,
+        WorkoutSession.created_at >= month_start,
+    )
+    return (await db.execute(stmt)).scalar_one() > 0
+
+
+async def best_pr(db: AsyncSession, user: User) -> Optional[dict]:
+    """Bajarilgan setlar ichidan eng og'ir vazn (oxirgi 200 seans)."""
+    logs = (
+        await db.execute(
+            select(WorkoutSession.exercises_log)
+            .where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True))
+            .order_by(WorkoutSession.created_at.desc())
+            .limit(200)
+        )
+    ).scalars().all()
+    best: dict = {}
+    for log in logs:
+        for item in log or []:
+            for s in item.get("working_sets", []):
+                if s.get("done") and s.get("reps", 0) > 0 and s.get("weight", 0) > 0:
+                    best[item["exercise_id"]] = max(best.get(item["exercise_id"], 0), s["weight"])
+    if not best:
+        return None
+    ex_id = max(best, key=best.get)
+    ex = (await db.execute(select(Exercise).where(Exercise.id == ex_id))).scalar_one_or_none()
+    name = getattr(ex, f"name_{user.lang}", ex.name_uz) if ex else ex_id
+    return {"exercise_id": ex_id, "exercise": name, "weight": best[ex_id]}
+
+
+async def add_duel_point(db: AsyncSession, user: User) -> None:
+    """Faol duel bo'lsa, bugungi birinchi faollik uchun +1 ball."""
+    duel = (
+        await db.execute(
+            select(GymDuel)
+            .where(
+                ((GymDuel.challenger_id == user.id) | (GymDuel.opponent_id == user.id)) & (GymDuel.status == "active")
+            )
+            .order_by(GymDuel.started_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if not duel:
+        return
+    if duel.challenger_id == user.id:
+        duel.challenger_score += 1
+    else:
+        duel.opponent_score += 1
