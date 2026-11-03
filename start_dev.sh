@@ -39,7 +39,14 @@ source .venv/bin/activate
 [ -d webapp/node_modules ] || (cd webapp && npm install)
 (cd backend && ENVIRONMENT=development python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --reload) &
 BACKEND_PID=$!
-(cd webapp && BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" NEXT_PUBLIC_BOT_USERNAME="${BOT_USERNAME:-}" NEXT_PUBLIC_API_URL="$API_URL" NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000) &
+if [ "${TUNNEL:-0}" = "1" ]; then
+    # Telegram ichida: dev rejim ~7.6 MB JS yuklaydi va ngrok orqali juda sekin — production build (~0.9 MB) ishlatamiz
+    echo "🏗  Mini App production build qilinmoqda (~1 daqiqa)..."
+    (cd webapp && export BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" NEXT_PUBLIC_BOT_USERNAME="${BOT_USERNAME:-}" NEXT_PUBLIC_API_URL="" \
+        && npm run build > /tmp/peak_build.log 2>&1 && npm run start -- -p 3000) || { echo "❌ build xato: /tmp/peak_build.log"; } &
+else
+    (cd webapp && BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" NEXT_PUBLIC_BOT_USERNAME="${BOT_USERNAME:-}" NEXT_PUBLIC_API_URL="$API_URL" NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000) &
+fi
 WEBAPP_PID=$!
 
 echo "=================================================="
