@@ -95,6 +95,7 @@ async def get_today_workout(
     profile = user.ai_profile or {}
     allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
     safe_spine = profile.get("injury") == "spine"
+    focus = set((profile.get("inspiration") or {}).get("focus_muscles") or [])
     exercises = [
         e for e in exercises
         if (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
@@ -102,6 +103,7 @@ async def get_today_workout(
     def sort_key(e: Exercise):
         return (
             0 if day and e.primary_muscle in day.muscles else 1,  # qahramon dasturining bugungi kuni mushaklari birinchi
+            0 if e.primary_muscle in focus else 1,  # ilhom maqsadidan olingan urg'u mushaklari
             0 if program and e.id in program.boost_ids else 1,
             0 if program and e.equipment in program.prefer_equipment else 1,
             -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"],

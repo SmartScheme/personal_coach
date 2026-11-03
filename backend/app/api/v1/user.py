@@ -1,11 +1,16 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from io import BytesIO
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, lock_user
+from app.core.ratelimit import rate_limit
+from app.api.v1.nutrition import MAX_IMAGE_BYTES
+from app.services.ai_goal import apply_goal, infer_goal
 from datetime import datetime, timezone
 
 from sqlalchemy import func
@@ -55,6 +60,7 @@ async def get_user_profile(
         "status": "success",
         "avatar": avatar,
         "transformation": await transformation(db, user),
+        "inspiration": (user.ai_profile or {}).get("inspiration"),
         "user": {
             "tg_id": user.tg_id,
             "full_name": user.full_name,
@@ -135,6 +141,44 @@ async def update_settings(
     if archetype_id:
         if not (await db.execute(select(Archetype.id).where(Archetype.id == archetype_id))).scalar_one_or_none():
             raise HTTPException(status_code=422, detail="Unknown archetype_id")
+        if archetype_id != user.archetype_id:
+            user.ai_profile = {k: v for k, v in (user.ai_profile or {}).items() if k != "inspiration"}
         user.archetype_id = archetype_id
 
     return {"status": "success", "message": "Settings updated"}
+
+
+@router.post("/inspiration", dependencies=[Depends(rate_limit("inspiration", 6))])
+async def set_inspiration(
+    text: Optional[str] = Form(None, max_length=500),
+    file: Optional[UploadFile] = File(None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Maqsadni ilhomdan aniqlash: personaj/sportchi nomi yoki namuna rasm -> eng yaqin tana turi + urg'u mushaklari."""
+    user = await lock_user(db, user)
+    text = (text or "").strip()
+    if not text and not file:
+        raise HTTPException(status_code=422, detail="Write who you want to look like or upload a reference photo")
+    image_io = None
+    if file:
+        if not (file.content_type or "").startswith("image/"):
+            raise HTTPException(status_code=415, detail="Only images are accepted")
+        content = await file.read(MAX_IMAGE_BYTES + 1)
+        if len(content) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="Image too large (max 5MB)")
+        if not (content[:3] == b"\xff\xd8\xff" or content[:8] == b"\x89PNG\r\n\x1a\n" or (content[:4] == b"RIFF" and content[8:12] == b"WEBP")):
+            raise HTTPException(status_code=415, detail="Only JPEG, PNG or WebP images are accepted")
+        image_io = BytesIO(content)
+    try:
+        goal = await infer_goal(text, image_io, user.lang)
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Tayyor tana turlaridan birini tanlang.")
+    finally:
+        if image_io:
+            image_io.close()
+    if not (await db.execute(select(Archetype.id).where(Archetype.id == goal.archetype_id))).scalar_one_or_none():
+        raise HTTPException(status_code=503, detail="Goal could not be matched")
+    apply_goal(user, goal, text, bool(file))
+    await db.commit()
+    return {"archetype_id": goal.archetype_id, "focus_muscles": goal.focus_muscles, "summary": goal.summary}

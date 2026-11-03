@@ -1,0 +1,32 @@
+import json
+from typing import List
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from app.bot.handlers.onboarding import coach_reply
+from app.core.deps import get_current_user
+from app.core.ratelimit import rate_limit
+from app.core.redis import get_redis
+from app.db.models import User
+
+router = APIRouter()
+
+
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.get("/history")
+async def history(user: User = Depends(get_current_user)):
+    """Bot bilan umumiy suhbat tarixi (Redis, oxirgi 20 xabar)."""
+    try:
+        rows: List[dict] = [json.loads(x) for x in await get_redis().lrange(f"coach:{user.tg_id}", -20, -1)]
+    except Exception:
+        rows = []
+    return {"messages": rows}
+
+
+@router.post("/send", dependencies=[Depends(rate_limit("coach_chat", 15))])
+async def send(body: ChatIn, user: User = Depends(get_current_user)):
+    return {"reply": await coach_reply(user, body.text.strip())}

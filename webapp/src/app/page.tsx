@@ -8,6 +8,7 @@ import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { PhysiquePicker, PhysiqueOption } from '@/components/PhysiquePicker';
+import { InspirationCard } from '@/components/InspirationCard';
 import { AvatarCard, AvatarState } from '@/components/AvatarCard';
 import { useI18n } from '@/lib/i18n';
 
@@ -111,6 +112,7 @@ export default function Dashboard() {
             <p className="text-xs text-slate-400">{t("Mashg'ulot va ovqat rejasi shunga moslashadi. Keyin profilda o'zgartirish mumkin.")}</p>
           </div>
           <PhysiquePicker items={pickOptions} selected={null} onSelect={pickPhysique} />
+          <InspirationCard onDone={(r) => { const c = pickOptions?.find((o) => o.id === r.archetype_id); if (c) setHeroName(c.name); setPickOptions(null); setHeroMatch(0); }} />
         </div>
       )}
       {/* 1. Header & Hero Bar */}

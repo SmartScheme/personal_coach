@@ -10,6 +10,7 @@ import { api, apiPost } from '@/lib/api';
 import Link from 'next/link';
 import { ErrorCard } from '@/components/ErrorCard';
 import { PhysiquePicker } from '@/components/PhysiquePicker';
+import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
 
@@ -142,6 +143,8 @@ export default function ProfilePage() {
           badge={(id) => (id === selectedHero && matchPct !== null ? `${matchPct}% ${t('moslik')}` : null)}
         />
       </div>
+
+      <InspirationCard onDone={(r) => { setSelectedHero(r.archetype_id); setMatchPct(null); }} />
 
       {/* 3. Tana diagnostikasi (oxirgi haqiqiy Body Scan) */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">

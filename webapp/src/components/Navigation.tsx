@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Dumbbell, UtensilsCrossed, Swords, User } from 'lucide-react';
+import { LayoutDashboard, Dumbbell, UtensilsCrossed, Swords, User, MessageCircle } from 'lucide-react';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -16,6 +16,7 @@ export const Navigation: React.FC = () => {
     { href: '/workout', label: 'Zal Rejimi', icon: Dumbbell },
     { href: '/nutrition', label: 'Oshxona', icon: UtensilsCrossed },
     { href: '/arena', label: 'Arena 1v1', icon: Swords },
+    { href: '/chat', label: 'Murabbiy', icon: MessageCircle },
     { href: '/profile', label: 'Profil', icon: User },
   ];
 

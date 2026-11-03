@@ -7,7 +7,7 @@ from aiogram.types import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach
+from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach, chat
 from app.bot.bot_instance import bot, dp
 from app.bot.handlers import coach as coach_bot, onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
@@ -25,6 +25,7 @@ async def setup_bot_ui() -> None:
             BotCommand(command="trial", description="3-day free PRO"),
             BotCommand(command="pro", description="PRO (Stars)"),
             BotCommand(command="scan", description="Body Scan"),
+            BotCommand(command="goal", description="Set goal from inspiration"),
             BotCommand(command="coach", description="Coach cabinet"),
             BotCommand(command="help", description="Help"),
             BotCommand(command="start", description="Start / setup"),
@@ -96,6 +97,7 @@ app.include_router(nutrition.router, prefix="/api/v1/nutrition", tags=["Nutritio
 app.include_router(payments.router, prefix="/api/v1/payments", tags=["Payments"])
 app.include_router(payme.router, prefix="/api/v1/payments", tags=["Payme"])
 app.include_router(coach.router, prefix="/api/v1/coach", tags=["Coach"])
+app.include_router(chat.router, prefix="/api/v1/chat", tags=["Coach chat"])
 app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
 app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
 

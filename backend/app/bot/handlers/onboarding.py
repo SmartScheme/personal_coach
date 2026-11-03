@@ -15,6 +15,7 @@ from app.core.ratelimit import allowed
 from app.core.redis import get_redis
 from app.db.models import AthleteTier, User
 from app.services.ai_coach import process_coach_conversation
+from app.services.ai_goal import apply_goal, infer_goal
 from app.services.nutrition_targets import GOAL_ADJUST, compute_targets
 
 log = logging.getLogger(__name__)
@@ -258,6 +259,39 @@ async def handle_app(message: Message):
 @router.message(Command("help"))
 async def handle_help(message: Message):
     await message.answer(t(await _lang_of(message.from_user.id), "help"))
+
+
+GOAL_USAGE = {
+    "uz": "🎯 Kimga o'xshamoqchisiz? Masalan: /goal Baki Hanma\nRasm bilan maqsad qo'yish Mini App → Profil bo'limida.",
+    "ru": "🎯 На кого хотите быть похожим? Например: /goal Баки Ханма\nЦель по фото — в Mini App → Профиль.",
+    "en": "🎯 Who do you want to look like? E.g. /goal Chris Bumstead\nGoal from a photo: Mini App → Profile.",
+}
+
+
+@router.message(Command("goal"))
+async def handle_goal(message: Message):
+    query = (message.text or "").partition(" ")[2].strip()[:500]
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
+        if not user or not user.is_onboarded:
+            await message.answer("/start")
+            return
+        if not query:
+            await message.answer(GOAL_USAGE.get(user.lang, GOAL_USAGE["uz"]))
+            return
+        if not await allowed("inspiration", user.id, 6, 60):
+            await message.answer(t(user.lang, "slow_down"))
+            return
+        try:
+            goal = await infer_goal(query, None, user.lang)
+        except Exception:
+            log.exception("goal inference failed")
+            await message.answer(t(user.lang, "ai_off"))
+            return
+        apply_goal(user, goal, query, False)
+        await session.commit()
+        lang = user.lang
+    await message.answer(html.escape(goal.summary), reply_markup=get_webapp_keyboard(lang))
 
 
 RESCAN = {
