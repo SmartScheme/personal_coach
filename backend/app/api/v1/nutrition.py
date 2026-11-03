@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.db.models import MealLog, User
+from app.services.ai_client import ai_configured
 from app.services.ai_vision import analyze_food_dish
+from app.services.local_food import local_food_result
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 
@@ -45,6 +47,10 @@ async def analyze_food(
             lang=user.lang,
             region=user.region.value,
         )
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Taomni tanimadim. Nomini va gramm/sonini yozing, masalan: 200g tovuq, 2 ta somsa")
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Matn bilan yozib ko'ring (masalan: 200g tovuq)")
     finally:
         if image_io:
             image_io.close()
@@ -110,9 +116,21 @@ async def fridge_recipe(
     user: User = Depends(get_current_user),
 ):
     """Xolodilnik Rejimi: Bor mahsulotlardan 10 daqiqalik yuqori oqsilli retsept"""
-    nutrition = await analyze_food_dish(
-        text_or_voice_input=f"Create a quick healthy gym recipe using only: {ingredients}",
-        lang=user.lang,
-        region=user.region.value,
-    )
+    if not ai_configured():  # AI'siz: mahalliy baza + tayyor andoza
+        local = local_food_result(ingredients, user.lang)
+        if not local:
+            raise HTTPException(status_code=422, detail="Masalliqlarni tanimadim. Masalan: 4 ta tuxum, tvorog, guruch")
+        recipe = (
+            f"🍳 10 daqiqalik retsept ({local.dish_name}): hammasini tavada o'rta olovda 8–10 daqiqa pishiring "
+            f"(tuxumni oxirida qo'shing), tuz va ko'kat bilan. Jami: ~{local.protein_g} g oqsil, ~{local.calories} kkal."
+        )
+        return {"status": "success", "recipe": recipe, "macros": local.model_dump()}
+    try:
+        nutrition = await analyze_food_dish(
+            text_or_voice_input=f"Create a quick healthy gym recipe using only: {ingredients}",
+            lang=user.lang,
+            region=user.region.value,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti")
     return {"status": "success", "recipe": nutrition.coach_nutrition_tip, "macros": nutrition.model_dump()}

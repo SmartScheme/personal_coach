@@ -5,9 +5,7 @@ import httpx
 
 from app.core.config import settings
 
-def get_openai_client() -> AsyncOpenAI:
-    api_key = settings.OPENAI_API_KEY if settings.OPENAI_API_KEY != "YOUR_OPENAI_KEY" else "dummy-key-for-init"
-    return AsyncOpenAI(api_key=api_key)
+from app.services.ai_client import get_ai_client as get_openai_client  # noqa: E402
 
 # --- 1. PROFIL YIG'ISH PYDANTIC MODELI ---
 class CollectedCoachProfile(BaseModel):
@@ -100,7 +98,7 @@ async def process_coach_conversation(
 
     client = get_openai_client()
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model=settings.AI_CHAT_MODEL,
         messages=messages,
         response_format=CoachChatResponse,
         temperature=0.6

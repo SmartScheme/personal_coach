@@ -188,3 +188,17 @@ def test_avatar_levels():
     mid = avatar_for(7, 50, 2)
     assert 2 <= mid["level"] <= 4
     assert avatar_for(14, 100, 10)["level"] < avatar_for(14, 100, 0)["level"]  # mashqni qoldirsa so'liydi
+
+
+# --- Mahalliy KBJU (AI'siz) ---
+def test_local_food_uzbek_benchmarks():
+    from app.services.local_food import local_food_result
+
+    plov = local_food_result("1 osh", "uz")
+    assert (plov.calories, plov.protein_g) == (820, 24)
+    two = local_food_result("2 ta somsa", "uz")
+    assert two.calories == 840 and two.protein_g == 28
+    grams = local_food_result("200g tovuq va yasmiq sho'rva", "uz")
+    assert grams.protein_g == round(46 * 200 / 150 + 14, 1)
+    assert local_food_result("bugun havo yaxshi", "uz") is None
+    assert local_food_result("osh 9999 ta", "uz").calories == 820 * 20  # yuqori chegara

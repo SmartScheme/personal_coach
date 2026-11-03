@@ -6,9 +6,7 @@ from openai import AsyncOpenAI
 
 from app.core.config import settings
 
-def get_openai_client() -> AsyncOpenAI:
-    api_key = settings.OPENAI_API_KEY if settings.OPENAI_API_KEY != "YOUR_OPENAI_KEY" else "dummy-key-for-init"
-    return AsyncOpenAI(api_key=api_key)
+from app.services.ai_client import ai_configured, get_ai_client as get_openai_client  # noqa: E402
 
 # --- 1. PYDANTIC SCHEMAS FOR STRUCTURED OUTPUTS ---
 class BodyScanResult(BaseModel):
@@ -66,7 +64,7 @@ STRICT LANGUAGE RULE: Respond strictly in language: '{lang}'.
 
     client = get_openai_client()
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o",
+        model=settings.AI_VISION_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {
@@ -90,7 +88,7 @@ STRICT LANGUAGE RULE: Respond strictly in language: '{lang}'.
     return response.choices[0].message.parsed
 
 # --- 3. VISION & VOICE CALORIE TRACKER (Mahalliy O'zbek Oshxonasi + Global Menyu) ---
-async def analyze_food_dish(
+async def _analyze_food_ai(
     image_bytes: Optional[BytesIO] = None,
     text_or_voice_input: Optional[str] = None,
     lang: str = "uz",
@@ -149,10 +147,29 @@ LANGUAGE: Respond in '{lang}'. If 'uz', write in native Uzbek gym slang. If 'ru'
 
     client = get_openai_client()
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model=settings.AI_CHAT_MODEL,
         messages=messages,
         response_format=FoodNutritionResult,
         temperature=0.3
     )
 
     return response.choices[0].message.parsed
+
+
+
+async def analyze_food_dish(
+    image_bytes: Optional[BytesIO] = None,
+    text_or_voice_input: Optional[str] = None,
+    lang: str = "uz",
+    region: str = "UZ",
+) -> FoodNutritionResult:
+    """Matn: avval mahalliy baza (aniq, bepul), tanimasa AI. Rasm: faqat AI."""
+    from app.services.local_food import local_food_result  # lazy: aylana import oldini oladi
+
+    if not image_bytes:
+        result = local_food_result(text_or_voice_input or "", lang)
+        if result:
+            return result
+        if not ai_configured():
+            raise ValueError("food not recognized")
+    return await _analyze_food_ai(image_bytes, text_or_voice_input, lang, region)

@@ -86,3 +86,12 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 1. merchant.paycom.uz da kassa oching, "Endpoint URL" = `https://<DOMAIN>/api/v1/payments/payme`.
 2. `.env`: `PAYME_MERCHANT_ID`, `PAYME_SECRET_KEY` (Payme bergan kalit), `PRO_PRICE_UZS`.
 3. Test rejimda (`ENVIRONMENT` != production) checkout `checkout.test.paycom.uz` ga yo'naltiradi.
+
+### 🤖 Qaysi funksiya AI kalitisiz ishlaydi
+| Kalitsiz ✅ | Kalit kerak 🔑 |
+| :--- | :--- |
+| Onboarding (tugmali), KBJU hisobi, reja, heatmap, arena, duel, Payme/Stars | Rasmdan Body Scan |
+| Matn bilan ovqat kiritish (30 ga yaqin o'zbek/global taom, mahalliy baza) va "Xolodilnik" | Ovqat **rasmi** tahlili |
+| | Erkin AI suhbat (murabbiy) va ovozli xabar (Groq Whisper `GROQ_API_KEY`) |
+
+Provayder `.env` dagi `AI_BASE_URL` / `AI_API_KEY` orqali almashtiriladi (OpenAI, GitHub Models, Groq, Ollama). Lokal 1B model o'zbek tilida yaroqsiz javob beradi — tavsiya etilmaydi.

@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     PRO_STARS_PRICE: int = 250  # PRO / oy (Telegram Stars)
     PRO_DAYS: int = 30
 
+    # AI: OpenAI-mos har qanday provayder. Bo'sh qoldirsangiz OpenAI ishlatiladi.
+    # Misollar: Ollama http://localhost:11434/v1 | GitHub Models https://models.github.ai/inference | Groq https://api.groq.com/openai/v1
+    AI_BASE_URL: Optional[str] = None
+    AI_API_KEY: Optional[str] = None  # bo'sh bo'lsa OPENAI_API_KEY ishlatiladi
+    AI_VISION_MODEL: str = "gpt-4o"  # rasm tahlili (skan) uchun vision-model
+    AI_CHAT_MODEL: str = "gpt-4o-mini"  # suhbat va ovqat matni
+
     # AI Keys
     OPENAI_API_KEY: str = "YOUR_OPENAI_KEY"
     GROQ_API_KEY: str = "YOUR_GROQ_KEY"
