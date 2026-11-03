@@ -1,5 +1,9 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Mushaklar holati": "Состояние мышц",
+  "Tayyor": "Готовы",
+  "Tiklanmoqda": "Восстанавливаются",
+  "Charchagan": "Устали",
   "Bugun nima yesam bo‘ladi?": "Что мне сегодня съесть?",
   "Yangi boshlovchiman, haftasiga necha kun mashq qilay?": "Я новичок, сколько дней в неделю тренироваться?",
   "Belim og‘riyapti, qaysi mashqlarni qilmasligim kerak?": "Болит поясница, каких упражнений избегать?",
@@ -360,6 +364,10 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Mushaklar holati": "Muscle status",
+  "Tayyor": "Ready",
+  "Tiklanmoqda": "Recovering",
+  "Charchagan": "Fatigued",
   "Bugun nima yesam bo‘ladi?": "What should I eat today?",
   "Yangi boshlovchiman, haftasiga necha kun mashq qilay?": "I am a beginner, how many days a week should I train?",
   "Belim og‘riyapti, qaysi mashqlarni qilmasligim kerak?": "My lower back hurts, which exercises should I avoid?",

@@ -122,7 +122,7 @@ export default function Dashboard() {
       {/* 2. Maqsad */}
       {arch.id && (
         <Link href="/profile" className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.04] border border-white/5 active:scale-[0.99] transition">
-          <PhysiqueArt id={arch.id} className="w-11 h-14 shrink-0" />
+          <PhysiqueArt id={arch.id} className="w-16 h-16 shrink-0" />
           <div className="flex-1 min-w-0">
             <span className="text-[11px] text-slate-400">{t('Maqsadingiz')}</span>
             <p className="font-bold text-white truncate">{arch.name}</p>

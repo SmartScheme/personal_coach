@@ -1,7 +1,12 @@
 'use client';
 
 import React from 'react';
+import type { Slug } from 'react-muscle-highlighter';
 import { useI18n } from '@/lib/i18n';
+import { BodyModel } from '@/components/BodyModel';
+
+// Daraja oshgan sari ko'proq mushak "yonadi" (1-daraja: 4 ta, 5-daraja: hammasi)
+const AVATAR_MUSCLES: Slug[] = ['chest', 'abs', 'biceps', 'deltoids', 'quadriceps', 'obliques', 'forearm', 'triceps', 'calves', 'trapezius', 'adductors', 'tibialis'];
 
 export interface AvatarState {
   level: number; // 1-5
@@ -23,21 +28,15 @@ const HINTS = [
 export function AvatarCard({ avatar }: { avatar: AvatarState }) {
   const { t } = useI18n();
   const lvl = Math.max(1, Math.min(5, avatar.level));
-  const shoulder = 22 + lvl * 7; // yelka kengligi
-  const waist = 24 - lvl;
   const color = COLORS[lvl - 1];
-  const cx = 60;
 
   return (
     <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 flex items-center gap-4">
-      <svg viewBox="0 0 120 150" className="w-20 h-24 shrink-0" role="img" aria-label={`Avatar: ${avatar.label}`}>
-        <circle cx={cx} cy="20" r="13" fill={color} opacity="0.9" />
-        <path d={`M${cx - shoulder} 42 L${cx + shoulder} 42 L${cx + waist} 100 L${cx - waist} 100 Z`} fill={color} opacity="0.85" />
-        <rect x={cx - shoulder - 11} y="44" width="10" height="46" rx="5" fill={color} opacity="0.7" />
-        <rect x={cx + shoulder + 1} y="44" width="10" height="46" rx="5" fill={color} opacity="0.7" />
-        <rect x={cx - waist + 2} y="100" width="11" height="44" rx="5" fill={color} opacity="0.7" />
-        <rect x={cx + waist - 13} y="100" width="11" height="44" rx="5" fill={color} opacity="0.7" />
-      </svg>
+      <BodyModel
+        colors={Object.fromEntries(AVATAR_MUSCLES.slice(0, 2 + lvl * 2).map((s) => [s, color]))}
+        side="front"
+        className="w-14 h-28 shrink-0"
+      />
       <div className="flex-1 space-y-1">
         <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">{t("Virtual avatar")}</span>
         <h3 className="font-extrabold text-white text-base">
