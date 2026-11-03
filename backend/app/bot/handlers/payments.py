@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.db.models import PaymentOrder, User
-from app.services.billing import grant_pro
+from app.services.billing import grant_pro, start_trial
 from app.services.messages import msg
 
 log = logging.getLogger(__name__)
@@ -27,6 +27,19 @@ async def handle_pro(message: Message):
         currency="XTR",
         prices=[LabeledPrice(label="PRO", amount=settings.PRO_STARS_PRICE)],
     )
+
+
+@router.message(Command("trial"))
+async def handle_trial(message: Message):
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id).with_for_update())).scalar_one_or_none()
+        if not user:
+            await message.answer("/start")
+            return
+        ok = start_trial(user)
+        lang = user.lang
+        await session.commit()
+    await message.answer(msg("trial_ok" if ok else "trial_used", lang))
 
 
 @router.pre_checkout_query()

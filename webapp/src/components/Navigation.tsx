@@ -16,7 +16,7 @@ export const Navigation: React.FC = () => {
     { href: '/workout', label: 'Zal Rejimi', icon: Dumbbell },
     { href: '/nutrition', label: 'Oshxona', icon: UtensilsCrossed },
     { href: '/arena', label: 'Arena 1v1', icon: Swords },
-    { href: '/profile', label: 'Profil / Hero', icon: User },
+    { href: '/profile', label: 'Profil', icon: User },
   ];
 
   return (

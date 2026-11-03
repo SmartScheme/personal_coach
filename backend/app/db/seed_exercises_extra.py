@@ -143,18 +143,44 @@ def _build() -> list:
 
 EXTRA_EXERCISES = _build()
 
-# Spetsifikatsiya 4-bo'lim: 5-qahramon
+# Universal "tana maqsadlari" (ayol va erkaklar uchun). id'lar o'zgarmaydi (mavjud ma'lumotlar buzilmasin), nomlar yangilanadi.
+ARCHETYPE_RENAMES = {
+    "toji_fushiguro": {"name_uz": "Atletik V-shakl", "name_ru": "Атлетический V-силуэт", "name_en": "Lean Athlete", "title_uz": "Keng yelka, ingichka bel, quruq kuch (10-12% yog')"},
+    "guts_berserk": {"name_uz": "Kuch va massa", "name_ru": "Сила и масса", "name_en": "Strength & Mass", "title_uz": "Og'ir bazaviy mashqlar, qalin orqa va kuchli oyoqlar"},
+    "baki_hanma": {"name_uz": "Funksional jangchi", "name_ru": "Функциональный боец", "name_en": "Functional Fighter", "title_uz": "Funksional kuch, chidamlilik va kesilgan press"},
+    "cbum_classic": {"name_uz": "Klassik estetika", "name_ru": "Классическая эстетика", "name_en": "Classic Aesthetic", "title_uz": "Klassik proporsiya: keng yelka, ko'krak, yuqori hajm"},
+    "fight_club": {"name_uz": "Quruq relyef", "name_ru": "Сухой рельеф", "name_en": "Shredded Lean", "title_uz": "Yog'ni kamaytirish, kesilgan relyef va 12 000 qadam"},
+}
+
 EXTRA_ARCHETYPES = [
     {
         "id": "fight_club",
-        "name_uz": "Fight Club (Brad Pitt)",
-        "name_ru": "Бойцовский клуб (Брэд Питт)",
-        "name_en": "Fight Club (Brad Pitt)",
-        "title_uz": "Quruq relyef (9-11% yog'), kesilgan press va 12,000 qadam",
-        "avatar_url": "/archetypes/fight_club.png",
+        "name_uz": "Quruq relyef", "name_ru": "Сухой рельеф", "name_en": "Shredded Lean",
+        "title_uz": "Yog'ni kamaytirish, kesilgan relyef va 12 000 qadam",
+        "avatar_url": "/physiques/fight_club.svg",
         "target_body_fat_pct": 10.0,
         "focus_muscles": ["abs", "upper_chest", "side_delts", "lats"],
         "training_style": "high_intensity_circuit",
         "diet_strategy": "aggressive_cut",
-    }
+    },
+    {
+        "id": "athletic_hourglass",
+        "name_uz": "Atletik qum soati", "name_ru": "Атлетические песочные часы", "name_en": "Athletic Hourglass",
+        "title_uz": "Yelka–bel–son nisbati: kuchli oyoqlar va dumba, tor bel",
+        "avatar_url": "/physiques/athletic_hourglass.svg",
+        "target_body_fat_pct": 22.0,
+        "focus_muscles": ["quads", "hamstrings", "side_delts", "abs"],
+        "training_style": "lower_body_emphasis",
+        "diet_strategy": "balanced_recomp",
+    },
+    {
+        "id": "toned_lean",
+        "name_uz": "Tonusli va ozg'in", "name_ru": "Подтянутая и стройная", "name_en": "Toned & Lean",
+        "title_uz": "Yengil relyef, kuchli core, energiya va chidamlilik",
+        "avatar_url": "/physiques/toned_lean.svg",
+        "target_body_fat_pct": 20.0,
+        "focus_muscles": ["abs", "quads", "lats", "front_delts"],
+        "training_style": "full_body_high_reps",
+        "diet_strategy": "mild_deficit",
+    },
 ]

@@ -37,7 +37,7 @@ Ushbu loyiha O'zbekiston va Xalqaro bozor uchun mo'ljallangan, Telegram ichidan 
 ---
 
 ### 💎 Asosiy Funksiyalar:
-- **Hero / Archetype Mode:** Toji Fushiguro, Baki Hanma, Guts, CBum proporsiyalari.
+- **Maqsad tana turi:** 7 ta universal tur (erkak va ayollar uchun): Atletik V-shakl, Kuch va massa, Funksional jangchi, Klassik estetika, Quruq relyef, Atletik qum soati, Tonusli va ozg'in — har biriga o'z mashg'ulot va ovqat strategiyasi.
 - **Titan Standarti (Intensivlik):** Easy (6 ta) $\rightarrow$ Survival (10 ta mashq + Drop-set + Superset).
 - **Avtomat Razminka:** Og'ir toshlar uchun 20kg bo'sh grif, 55% va 80% ishchi vaznli warm-up setlar.
 - **RAM-Only AI Body Scanner:** 100% maxfiy tana yog' foizi va posture diagnostikasi.
@@ -104,3 +104,13 @@ Provayder `.env` dagi `AI_BASE_URL` / `AI_API_KEY` orqali almashtiriladi (OpenAI
 
 ### 🚢 Serverga chiqarish
 To'liq qadamma-qadam qo'llanma: [DEPLOY.md](DEPLOY.md) (BotFather, `.env`, Docker Compose + SSL, Payme, backup).
+
+### 📲 Mini App'ni Telegram ichida sinash (lokalda)
+Telegram faqat **ochiq HTTPS** manzilni ochadi, shuning uchun `WEBAPP_URL=https://your-domain.com` (soxta) bo'lsa, tugma hech narsa ochmaydi.
+Lokal sinash uchun:
+```bash
+brew install ngrok && ngrok config add-authtoken <sizning token>   # bir marta
+TUNNEL=1 ./start_dev.sh
+```
+Skript ngrok manzilini o'zi `WEBAPP_URL` ga qo'yadi, backend va Mini App'ni ishga tushiradi (`/api` bitta domen orqali ishlaydi).
+Ochiq manzilda `?tg_id=` bilan kirish avtomat o'chiriladi (faqat Telegram imzosi o'tadi).

@@ -16,13 +16,20 @@ MESSAGES = {
     "muscle_quads": {"uz": "Oyoq mushaklaring (Quads)", "ru": "Ноги (квадрицепс)", "en": "Your quads"},
     "muscle_abs": {"uz": "Qorin matbuoting (Press)", "ru": "Пресс", "en": "Your abs"},
     "report": {
-        "uz": "📈 {days} kun natijasi: BF% {bf1} → {bf2} ({dbf:+}), qahramon moslik {m1}% → {m2}% ({dm:+}). PRO tugashiga 3 kun qoldi — davom etish: /pro",
-        "ru": "📈 Результат за {days} дн.: BF% {bf1} → {bf2} ({dbf:+}), совпадение с героем {m1}% → {m2}% ({dm:+}). До конца PRO 3 дня — продлить: /pro",
-        "en": "📈 {days}-day result: BF% {bf1} → {bf2} ({dbf:+}), hero match {m1}% → {m2}% ({dm:+}). PRO ends in 3 days — renew: /pro",
+        "uz": "📈 {days} kun natijasi: BF% {bf1} → {bf2} ({dbf:+}), maqsad tana bilan moslik {m1}% → {m2}% ({dm:+}). PRO tugashiga 3 kun qoldi — davom etish: /pro",
+        "ru": "📈 Результат за {days} дн.: BF% {bf1} → {bf2} ({dbf:+}), совпадение с целевой формой {m1}% → {m2}% ({dm:+}). До конца PRO 3 дня — продлить: /pro",
+        "en": "📈 {days}-day result: BF% {bf1} → {bf2} ({dbf:+}), target-physique match {m1}% → {m2}% ({dm:+}). PRO ends in 3 days — renew: /pro",
     },
     "pro_ok": {"uz": "⭐️ PRO faollashtirildi! Cheksiz reja ochildi.", "ru": "⭐️ PRO активирован! Безлимитный план открыт.", "en": "⭐️ PRO activated! Your unlimited plan is unlocked."},
     "duel_started": {"uz": "🥊 {name} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.", "ru": "🥊 30-дневная дуэль 1v1 с {name} началась! Балл за каждый активный день.", "en": "🥊 30-day 1v1 duel with {name} has started! +1 point per active day."},
     "duel_accepted": {"uz": "🥊 {name} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!", "ru": "🥊 {name} принял(а) вызов — 30-дневная дуэль началась!", "en": "🥊 {name} accepted your challenge — the 30-day duel has started!"},
+    "creatine": {
+        "uz": "💊 Kreatin vaqti: 5 g — bugun ham unutma! (Kuch va massa rejimi)",
+        "ru": "💊 Время креатина: 5 г — не забудь сегодня! (режим «Сила и масса»)",
+        "en": "💊 Creatine time: 5 g — don't skip it today! (Strength & Mass mode)",
+    },
+    "trial_ok": {"uz": "🎁 3 kunlik bepul PRO yoqildi! Cheksiz reja va ovqat tahlili ochiq.", "ru": "🎁 Бесплатный PRO на 3 дня включён! Безлимитный план и анализ еды открыты.", "en": "🎁 3-day free PRO is on! Unlimited plans and food analysis unlocked."},
+    "trial_used": {"uz": "Siz bepul trialdan allaqachon foydalangansiz yoki PRO faol. PRO: /pro", "ru": "Вы уже использовали пробный период или PRO активен. PRO: /pro", "en": "You've already used the trial or PRO is active. PRO: /pro"},
     "welcome_back": {
         "uz": "👋 Qaytganingiz bilan! Mashq, ovqat va arena Mini App'da. Yangi skan: /scan • Yordam: /help",
         "ru": "👋 С возвращением! Тренировки, питание и арена — в Mini App. Новый скан: /scan • Помощь: /help",

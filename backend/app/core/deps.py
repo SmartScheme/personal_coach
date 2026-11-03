@@ -44,7 +44,7 @@ async def get_current_user(
             raise HTTPException(status_code=401, detail="Malformed initData")
         if not fresh:
             raise HTTPException(status_code=401, detail="initData expired")
-    elif settings.ENVIRONMENT == "development" and tg_id is not None:
+    elif settings.ENVIRONMENT == "development" and settings.DEV_AUTH_BYPASS and tg_id is not None:
         uid = tg_id
     else:
         raise HTTPException(status_code=401, detail="Missing X-Telegram-Init-Data")

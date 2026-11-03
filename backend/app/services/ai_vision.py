@@ -16,7 +16,7 @@ class BodyScanResult(BaseModel):
     strong_muscles: List[str] = Field(description="Yaxshi rivojlangan mushak guruhlari: biceps, quads, front_delts")
     lagging_muscles: List[str] = Field(description="Orqada qolgan mushaklar: upper_chest, rear_delts, lats, core")
     posture_issues: List[str] = Field(description="Qomat nuqsonlari: rounded_shoulders, anterior_pelvic_tilt, none")
-    hero_match_score: int = Field(description="Tanlangan qahramon (masalan Toji, Baki) bilan foizdagi moslik (0-100)")
+    hero_match_score: int = Field(description="Tanlangan maqsad tana turi bilan foizdagi moslik (0-100)")
     gap_analysis: str = Field(description="Qahramon formasiga yetish uchun qaysi mushakka urg'u berish kerakligi")
     coach_diagnosis_message: str = Field(description="Tanlangan tilda (uz/ru/en) xuddi haqiqiy zal murabbiyi kabi yozilgan tahlil")
     first_coach_question: str = Field(description="Suhbatni davom ettirish uchun 1-aniq savol (jarohat va maqsad haqida)")

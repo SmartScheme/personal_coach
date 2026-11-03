@@ -218,7 +218,7 @@ async def handle_text(message: Message):
                 return
             h, w, age = stats
             goal = profile.get("goal") if profile.get("goal") in GOAL_ADJUST else "recomp"
-            targets = compute_targets(profile.get("sex", "male"), h, w, age, goal)
+            targets = compute_targets(profile.get("sex", "male"), h, w, age, goal, user.archetype_id)
             user.height_cm, user.weight_kg, user.age = h, w, age
             for field, val in targets.items():
                 setattr(user, field, val)

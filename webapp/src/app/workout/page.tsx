@@ -77,6 +77,7 @@ export default function WorkoutPage() {
   const [finishing, setFinishing] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [program, setProgram] = useState<{ style: string; day: string; finisher: string | null; daily_steps: number | null } | null>(null);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
   useEffect(() => {
@@ -91,6 +92,7 @@ export default function WorkoutPage() {
         setExercises(data.exercises.map(toExercise));
         setRestSeconds(data.rest_seconds);
         setTargetRpe(data.target_rpe);
+        setProgram(data.program ?? null);
         setLoadState('ready');
       })
       .catch((e) => {
@@ -273,6 +275,21 @@ export default function WorkoutPage() {
       </div>
 
       <ModeSelector selectedMode={mode} onSelect={changeMode} />
+
+      {program && (
+        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3 space-y-1 text-xs">
+          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t(program.style)}</span>
+          <p className="text-white font-bold">
+            {t('Bugungi kun:')} {t(program.day)}
+          </p>
+          {program.finisher && <p className="text-slate-400">🏁 {t(program.finisher)}</p>}
+          {program.daily_steps && (
+            <p className="text-slate-400">
+              👟 {program.daily_steps.toLocaleString()} {t('qadam')}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 2. Mashqlar Tabs (1 dan N gacha) */}
       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">

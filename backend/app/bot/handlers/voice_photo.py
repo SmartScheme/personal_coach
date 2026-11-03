@@ -40,19 +40,19 @@ SCAN_REQUEST = {
         "<b>📸 2-QADAM: 'AI BODY SCAN' — BEPUL VIZUAL DIAGNOSTIKA</b>\n\n"
         "Oyna oldida tushilgan 1 ta rasmingni (old tomondan) yubor.\n\n"
         "🔒 <i>Maxfiylik: rasm diskka yozilmaydi, faqat RAM orqali tahlil qilinadi va darhol o'chiriladi. Yuzingni berkitishing mumkin.</i>\n\n"
-        "AI yog' foizi, oqsoq mushaklar va qahramon bilan moslik % ni hisoblaydi! 👇"
+        "AI yog' foizi, oqsoq mushaklar va maqsad tana turi bilan moslik % ni hisoblaydi! 👇"
     ),
     "ru": (
         "<b>📸 ШАГ 2: 'AI BODY SCAN' — БЕСПЛАТНАЯ ВИЗУАЛЬНАЯ ДИАГНОСТИКА</b>\n\n"
         "Отправь 1 фото перед зеркалом (спереди в полный рост).\n\n"
         "🔒 <i>Конфиденциально: фото не сохраняется на диск, обрабатывается в RAM и сразу удаляется. Лицо можно закрыть.</i>\n\n"
-        "AI определит процент жира, отстающие мышцы и % совпадения с героем! 👇"
+        "AI определит процент жира, отстающие мышцы и % совпадения с целевой формой! 👇"
     ),
     "en": (
         "<b>📸 STEP 2: 'AI BODY SCAN' — FREE VISUAL DIAGNOSIS</b>\n\n"
         "Send 1 front-facing mirror photo.\n\n"
         "🔒 <i>Private: the photo is never saved to disk — analyzed in RAM and discarded immediately. You may blur your face.</i>\n\n"
-        "AI will estimate body fat, lagging muscles and your hero match %! 👇"
+        "AI will estimate body fat, lagging muscles and your target-physique match %! 👇"
     ),
 }
 
@@ -107,7 +107,7 @@ async def handle_photo(message: Message):
             try:
                 scan = await analyze_physique_ram_only(
                     image_bytes=file_io,
-                    archetype_id=hero_id,
+                    archetype_id=(getattr(arch, f"name_{lang}", None) or hero_id) if arch else hero_id,
                     archetype_focus_muscles=arch.focus_muscles if arch else ["lats", "upper_chest", "abs"],
                     lang=lang,
                     height_cm=user.height_cm,
@@ -144,7 +144,7 @@ async def handle_photo(message: Message):
             await wait_msg.delete()
             await message.answer(
                 f"🧬 <b>AI BODY SCAN</b>\n━━━━━━━━━━━━━━━━━━━\n"
-                f"🔥 <b>{hero_id.upper()}:</b> <code>{scan.hero_match_score}%</code>\n"
+                f"🔥 <b>{html.escape((getattr(arch, f'name_{lang}', None) or hero_id) if arch else hero_id)}:</b> <code>{scan.hero_match_score}%</code>\n"
                 f"📊 <b>BF%:</b> <code>{scan.estimated_bf_min}–{scan.estimated_bf_max}%</code>\n"
                 f"🦴 <code>{html.escape(scan.somatotype)}</code>\n"
                 f"💪 {html.escape(', '.join(scan.strong_muscles))}\n"

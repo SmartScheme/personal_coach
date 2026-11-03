@@ -45,7 +45,7 @@ export const ModeSelector: React.FC<Props> = ({ selectedMode, onSelect }) => {
       id: 'survival',
       label: 'Survival',
       badge: '',
-      desc: '💀 Berserk: Drop-set + Superset + Beyond Failure',
+      desc: '💀 Survival: Drop-set + Superset + Beyond Failure',
       icon: '⚡️'
     }
   ];

@@ -14,6 +14,7 @@ from app.db.models import MealLog, User
 from app.services.ai_client import ai_configured
 from app.services.ai_vision import analyze_food_dish, fridge_recipe_ai
 from app.services.local_food import local_food_result
+from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 
@@ -94,14 +95,17 @@ async def today_meals(
         )
     ).scalars().all()
 
+    trained_today = any(datetime.fromisoformat(v) >= start for v in (user.last_muscle_train_dates or {}).values())
+    plan = daily_targets(
+        {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g},
+        user.archetype_id,
+        trained_today,
+    )
     return {
         "status": "success",
-        "targets": {
-            "kcal": user.target_kcal,
-            "protein_g": user.target_protein_g,
-            "carbs_g": user.target_carbs_g,
-            "fats_g": user.target_fats_g,
-        },
+        "targets": plan["targets"],
+        "strategy": plan["strategy"],
+        "region": user.region.value,
         "totals": {
             "kcal": sum(m.kcal for m in meals),
             "protein_g": round(sum(m.protein_g for m in meals), 1),

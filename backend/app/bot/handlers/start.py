@@ -143,20 +143,20 @@ async def handle_language_choice(callback: CallbackQuery):
 
     hero_intro = {
         "uz": (
-            "<b>🎯 1-QADAM: IDEAL ARXETIPINGNI TANLA!</b>\n\n"
-            "Zalda shunchaki 'harakat qilish' emas, aniq qomat proporsiyasiga ishlash kerak.\n"
-            "Qaysi qahramonning qomatiga moslashamiz?"
+            "<b>🎯 1-QADAM: TANA MAQSADINGNI TANLA</b>\n\n"
+            "Qaysi shakl sizga yaqin? Mashg'ulot va ovqat rejasi shunga moslanadi.\n"
+            "💡 Rasmli ko'rinish Mini App ichida (Profil bo'limida)."
         ),
         "ru": (
-            "<b>🎯 ШАГ 1: ВЫБЕРИ СВОЙ АРХЕТИП!</b>\n\n"
-            "В зале важна четкая цель и пропорции тела.\n"
-            "К какой форме будем стремиться?"
+            "<b>🎯 ШАГ 1: ВЫБЕРИ ЦЕЛЕВУЮ ФОРМУ ТЕЛА</b>\n\n"
+            "Какой силуэт тебе ближе? Тренировки и питание подстроятся.\n"
+            "💡 С картинками — в Mini App (раздел «Профиль»)."
         ),
         "en": (
-            "<b>🎯 STEP 1: CHOOSE YOUR HERO ARCHETYPE!</b>\n\n"
-            "Every champion builds around specific aesthetic proportions.\n"
-            "Which physique target do you choose?"
-        )
+            "<b>🎯 STEP 1: PICK YOUR TARGET PHYSIQUE</b>\n\n"
+            "Which shape fits you best? Your training and nutrition adapt to it.\n"
+            "💡 See illustrated cards in the Mini App (Profile)."
+        ),
     }
 
     await callback.message.edit_text(

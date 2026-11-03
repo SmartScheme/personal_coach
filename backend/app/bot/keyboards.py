@@ -14,41 +14,18 @@ def get_language_keyboard() -> InlineKeyboardMarkup:
     )
 
 def get_archetype_keyboard(lang: str = "uz") -> InlineKeyboardMarkup:
-    """Anime va kino qahramonlarini tanlash klaviaturasi"""
+    """Tana maqsadi tanlash (erkak va ayollar uchun). Rasmli tanlash — Mini App'da."""
     titles = {
-        "uz": {
-            "toji": "⚡️ Toji Fushiguro (V-Taper)",
-            "baki": "🥋 Baki Hanma (Jangovar Relyef)",
-            "guts": "🗡 Guts — Berserk (Massiv Kuch)",
-            "cbum": "🏆 CBum (Oltin Proporsiya)",
-            "fight": "🥊 Fight Club (Quruq Relyef)"
-        },
-        "ru": {
-            "toji": "⚡️ Тоджи Фушигуро (V-Taper)",
-            "baki": "🥋 Баки Ханма (Боевой Рельеф)",
-            "guts": "🗡 Гатс — Берсерк (Массивная Сила)",
-            "cbum": "🏆 Крис Бамстед (Золотая Эра)",
-            "fight": "🥊 Бойцовский клуб (Сушка)"
-        },
-        "en": {
-            "toji": "⚡️ Toji Fushiguro (V-Taper)",
-            "baki": "🥋 Baki Hanma (Fighter Shred)",
-            "guts": "🗡 Guts — Berserk (Raw Mass)",
-            "cbum": "🏆 CBum (Classic Physique)",
-            "fight": "🥊 Fight Club (Shredded)"
-        }
+        "uz": {"toji_fushiguro": "⚡️ Atletik V-shakl", "guts_berserk": "🏋️ Kuch va massa", "baki_hanma": "🥋 Funksional jangchi",
+               "cbum_classic": "🏆 Klassik estetika", "fight_club": "🔥 Quruq relyef", "athletic_hourglass": "⏳ Atletik qum soati", "toned_lean": "🌿 Tonusli va ozg'in"},
+        "ru": {"toji_fushiguro": "⚡️ Атлетический V-силуэт", "guts_berserk": "🏋️ Сила и масса", "baki_hanma": "🥋 Функциональный боец",
+               "cbum_classic": "🏆 Классическая эстетика", "fight_club": "🔥 Сухой рельеф", "athletic_hourglass": "⏳ Атлетические песочные часы", "toned_lean": "🌿 Подтянутая и стройная"},
+        "en": {"toji_fushiguro": "⚡️ Lean Athlete", "guts_berserk": "🏋️ Strength & Mass", "baki_hanma": "🥋 Functional Fighter",
+               "cbum_classic": "🏆 Classic Aesthetic", "fight_club": "🔥 Shredded Lean", "athletic_hourglass": "⏳ Athletic Hourglass", "toned_lean": "🌿 Toned & Lean"},
     }
     t = titles.get(lang, titles["uz"])
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=label, callback_data=f"hero_{key}")] for key, label in t.items()])
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=t["toji"], callback_data="hero_toji_fushiguro")],
-            [InlineKeyboardButton(text=t["baki"], callback_data="hero_baki_hanma")],
-            [InlineKeyboardButton(text=t["guts"], callback_data="hero_guts_berserk")],
-            [InlineKeyboardButton(text=t["cbum"], callback_data="hero_cbum_classic")],
-            [InlineKeyboardButton(text=t["fight"], callback_data="hero_fight_club")]
-        ]
-    )
 
 def get_webapp_keyboard(lang: str = "uz", path: str = "") -> InlineKeyboardMarkup:
     """Telegram Mini App'ni ochuvchi WebApp tugmasi"""

@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
+from app.services.programs import program_for, todays_day
 from app.services.progress import BOSS_XP, add_duel_point, boss_done_this_month, boss_target, rank_info
 from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
@@ -79,10 +80,13 @@ async def get_today_workout(
     Bugungi mashg'ulot (Titan standarti): Easy 6 / Middle 7 / Hard 8 / Survival 10 ta mashq.
     Eng yaxshi tiklangan mushaklar tanlanadi. FREE foydalanuvchiga faqat 1-kun ochiq.
     """
-    if not pro_active(user) and await _completed_count(db, user) >= 1:
+    completed = await _completed_count(db, user)
+    if not pro_active(user) and completed >= 1:
         raise HTTPException(status_code=402, detail="paywall: PRO required")
 
     tier, lang = user.athlete_tier, user.lang
+    program = program_for(user.archetype_id)
+    day = todays_day(program, completed) if program else None
     matrix = TIER_DIFFICULTY_MATRIX[tier][mode]
     recovery = get_current_recovery_heatmap(user.muscle_fatigue_state or {})
 
@@ -95,18 +99,29 @@ async def get_today_workout(
         e for e in exercises
         if (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
     ]
-    exercises.sort(key=lambda e: -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"])
+    def sort_key(e: Exercise):
+        return (
+            0 if day and e.primary_muscle in day.muscles else 1,  # qahramon dasturining bugungi kuni mushaklari birinchi
+            0 if program and e.id in program.boost_ids else 1,
+            0 if program and e.equipment in program.prefer_equipment else 1,
+            -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"],
+        )
+
+    exercises.sort(key=sort_key)
 
     def pick(is_compound: bool, n: int) -> List[Exercise]:
         chosen, seen = [], set()
-        for ex in exercises:
+        pool = [e for e in exercises if day and e.primary_muscle in day.muscles]
+        if sum(1 for e in pool if e.is_compound == is_compound) < n:
+            pool = exercises  # kun mushaklari yetmasa (jihoz/jarohat filtri) umumiy ro'yxat
+        for ex in pool:
             if ex.is_compound == is_compound and ex.primary_muscle not in seen:
                 chosen.append(ex)
                 seen.add(ex.primary_muscle)
             if len(chosen) == n:
                 break
         # Yetarli turli mushak bo'lmasa (filtr/jihoz), qolganlarni shu turdagi boshqa mashqlar bilan to'ldiramiz
-        for ex in exercises:
+        for ex in pool:
             if len(chosen) >= n:
                 break
             if ex.is_compound == is_compound and ex not in chosen:
@@ -127,6 +142,14 @@ async def get_today_workout(
             lang=lang,
         )
         item = scaled.model_dump()
+        if program:  # qahramon dasturining set/rep/dam qoidalari
+            if (ex.is_compound and program.compound_sets) or program.force_reps or (ex.is_compound and program.compound_reps):
+                sets = program.compound_sets if (ex.is_compound and program.compound_sets) else item["working_sets_count"]
+                reps = program.force_reps or (program.compound_reps if ex.is_compound and program.compound_reps else item["reps_range"])
+                item["working_sets_count"], item["reps_range"] = sets, reps
+            if program.rest_seconds:
+                item["rest_seconds"] = program.rest_seconds
+            item["short_badge"] = f"{item['working_sets_count']} x {item['reps_range']} | RPE {item['target_rpe']} | ⏱ {item['rest_seconds']}s"
         item["working_weight"] = weight
         item["primary_muscle"] = ex.primary_muscle
         item["video_webm_url"] = ex.video_webm_url
@@ -146,7 +169,7 @@ async def get_today_workout(
         ]
         scaled_list.append(item)
 
-    if matrix["superset"]:  # Survival: ketma-ket juftliklar superset qilinadi
+    if matrix["superset"] or (program and program.all_superset):  # Survival / aylanma: ketma-ket juftliklar superset
         for i in range(0, len(scaled_list) - 1, 2):
             scaled_list[i]["superset_partner_id"] = scaled_list[i + 1]["exercise_id"]
             scaled_list[i + 1]["superset_partner_id"] = scaled_list[i]["exercise_id"]
@@ -157,7 +180,16 @@ async def get_today_workout(
         "mode_used": mode.value,
         "total_exercises": len(scaled_list),
         "target_rpe": matrix["rpe"],
-        "rest_seconds": matrix["rest"],
+        "rest_seconds": (program.rest_seconds if program and program.rest_seconds else matrix["rest"]),
+        "program": {
+            "archetype": user.archetype_id,
+            "style": program.style,
+            "day": day.name,
+            "finisher": program.finisher,
+            "daily_steps": program.daily_steps,
+        }
+        if program
+        else None,
         "exercises": scaled_list,
     }
 

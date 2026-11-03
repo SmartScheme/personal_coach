@@ -23,3 +23,18 @@ def revoke_pro(user: User, days: int = 0) -> None:
     if user.pro_expires_at <= datetime.now(timezone.utc):
         user.is_pro = False
         user.subscription_tier = SubscriptionTier.FREE
+
+
+TRIAL_DAYS = 3
+
+
+def start_trial(user: User) -> bool:
+    """3 kunlik bepul PRO (bir marta). Qaytadi: berilgan bo'lsa True."""
+    from app.core.deps import pro_active
+
+    if user.trial_used or pro_active(user):
+        return False
+    grant_pro(user, TRIAL_DAYS)
+    user.subscription_tier = SubscriptionTier.TRIAL
+    user.trial_used = True
+    return True

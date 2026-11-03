@@ -109,9 +109,9 @@ def scale_exercise(
             "en": "Heavy Overload + Slow Eccentric"
         },
         DifficultyMode.SURVIVAL: {
-            "uz": "💀 Berserk: Drop-set + Rest-Pause",
-            "ru": "💀 Режим Выживания: Дроп-сет",
-            "en": "💀 Berserk: Drop-set + Rest-Pause"
+            "uz": "💀 Survival: Drop-set + Rest-Pause",
+            "ru": "💀 Survival: дроп-сет",
+            "en": "💀 Survival: Drop-set + Rest-Pause"
         }
     }
     

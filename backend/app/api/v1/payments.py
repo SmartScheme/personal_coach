@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.bot_instance import bot
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import get_current_user, pro_active
+from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
+from app.services.billing import start_trial
 from app.services.region_engine import REGION_CONFIGS
 
 router = APIRouter()
@@ -31,7 +32,17 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "pricing": REGION_CONFIGS[user.region]["pricing"].model_dump(),
         "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
         "price_uzs": settings.PRO_PRICE_UZS,
+        "trial_available": (not user.trial_used) and not pro_active(user),
     }
+
+
+@router.post("/trial", dependencies=[Depends(rate_limit("trial", 5))])
+async def start_free_trial(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """3 kunlik bepul PRO (bir marta)."""
+    user = await lock_user(db, user)
+    if not start_trial(user):
+        raise HTTPException(status_code=409, detail="Trial already used or PRO active")
+    return {"status": "success", "pro_expires_at": user.pro_expires_at.isoformat()}
 
 
 @router.post("/stars/invoice", dependencies=[Depends(rate_limit("checkout", 10))])

@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { Flame, Dumbbell, Utensils, Award, Zap, RefreshCw } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
-import { api } from '@/lib/api';
+import { api, apiPost } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PhysiquePicker, PhysiqueOption } from '@/components/PhysiquePicker';
 import { AvatarCard, AvatarState } from '@/components/AvatarCard';
 import { useI18n } from '@/lib/i18n';
 
@@ -20,6 +21,7 @@ export default function Dashboard() {
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
   const [change, setChange] = useState<any>(null);
   const [tier, setTier] = useState('');
+  const [pickOptions, setPickOptions] = useState<PhysiqueOption[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [nut, setNut] = useState<any>(null);
   const [plan, setPlan] = useState<any>(null);
@@ -46,6 +48,7 @@ export default function Dashboard() {
         setStreak(profile.user.streak_days);
         setHeroMatch(profile.archetype.match_pct);
         if (profile.archetype.name) setHeroName(profile.archetype.name);
+        if (!profile.archetype.id) api('/users/archetypes').then((a) => setPickOptions(a.archetypes)).catch(() => {});
         setHeatmapData(hm.heatmap);
         setScan(profile.last_scan);
         setAvatar(profile.avatar);
@@ -86,8 +89,30 @@ export default function Dashboard() {
 
   if (error) return <ErrorCard error={error} onRetry={() => location.reload()} />;
 
+  const pickPhysique = async (id: string) => {
+    triggerHaptic();
+    try {
+      await apiPost(`/users/update-settings?archetype_id=${id}`);
+      const chosen = pickOptions?.find((o) => o.id === id);
+      if (chosen) setHeroName(chosen.name);
+      setPickOptions(null);
+      setHeroMatch(0);
+    } catch (e) {
+      console.error('pick failed', e);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {pickOptions && (
+        <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 className="font-extrabold text-white text-base">{t('Maqsad tana turini tanlang')}</h2>
+            <p className="text-xs text-slate-400">{t("Mashg'ulot va ovqat rejasi shunga moslashadi. Keyin profilda o'zgartirish mumkin.")}</p>
+          </div>
+          <PhysiquePicker items={pickOptions} selected={null} onSelect={pickPhysique} />
+        </div>
+      )}
       {/* 1. Header & Hero Bar */}
       <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl backdrop-blur-md">
         <div className="flex items-center gap-3">
@@ -118,7 +143,7 @@ export default function Dashboard() {
         <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 text-xs text-slate-300 space-y-1">
           <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{change.days} {t("kunlik o'zgarish")}</span>
           <p>{t("Yog' (BF%):")} <strong className="text-white">{change.bf_first} → {change.bf_last}</strong> ({change.bf_change > 0 ? '+' : ''}{change.bf_change})</p>
-          <p>{t("Qahramonga moslik:")} <strong className="text-white">{change.match_first}% → {change.match_last}%</strong> ({change.match_change > 0 ? '+' : ''}{change.match_change})</p>
+          <p>{t("Maqsad tanaga moslik:")} <strong className="text-white">{change.match_first}% → {change.match_last}%</strong> ({change.match_change > 0 ? '+' : ''}{change.match_change})</p>
         </div>
       )}
 

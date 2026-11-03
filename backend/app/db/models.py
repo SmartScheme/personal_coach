@@ -112,7 +112,7 @@ class User(Base):
     meal_logs: Mapped[List["MealLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
-# --- 2. QAHRAMONLAR ARXETIPI (Toji, Baki, Guts, CBum, Musashi) ---
+# --- 2. TANA MAQSADLARI (archetype): atletik V-shakl, kuch va massa, funksional jangchi, klassik estetika, quruq relyef, qum soati, tonusli ---
 class Archetype(Base):
     __tablename__ = "archetypes"
 

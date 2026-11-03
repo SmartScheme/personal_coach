@@ -22,6 +22,7 @@ async def setup_bot_ui() -> None:
     try:
         await bot.set_my_commands([
             BotCommand(command="app", description="Mini App"),
+            BotCommand(command="trial", description="3-day free PRO"),
             BotCommand(command="pro", description="PRO (Stars)"),
             BotCommand(command="scan", description="Body Scan"),
             BotCommand(command="coach", description="Coach cabinet"),

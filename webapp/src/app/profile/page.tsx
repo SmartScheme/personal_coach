@@ -9,6 +9,7 @@ import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@
 import { api, apiPost } from '@/lib/api';
 import Link from 'next/link';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PhysiquePicker } from '@/components/PhysiquePicker';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
 
@@ -24,7 +25,7 @@ export default function ProfilePage() {
   const [matchPct, setMatchPct] = useState<number | null>(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [payme, setPayme] = useState<{ enabled: boolean; price: number; stars: number; headline: string }>({ enabled: false, price: 0, stars: 0, headline: '' });
+  const [payme, setPayme] = useState<{ enabled: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, price: 0, stars: 0, headline: '', trial: false });
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
@@ -32,7 +33,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
       .then(([profile, arch, cfg]) => {
-        setPayme({ enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
+        setPayme({ trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
@@ -54,6 +55,20 @@ export default function ProfilePage() {
     } catch (e) {
       triggerNotificationFeedback('error');
       console.error('payme checkout failed', e);
+    }
+  };
+
+  const startTrial = async () => {
+    triggerHaptic('heavy');
+    try {
+      await apiPost('/payments/trial');
+      triggerNotificationFeedback('success');
+      setMe((m) => (m ? { ...m, is_pro: true } : m));
+      setPayme((p) => ({ ...p, trial: false }));
+      setShowPaywall(false);
+    } catch (e) {
+      triggerNotificationFeedback('error');
+      console.error('trial failed', e);
     }
   };
 
@@ -112,42 +127,20 @@ export default function ProfilePage() {
         </Link>
       )}
 
-      {/* 2. Tanlangan Archetype (Hero) */}
+      {/* 2. Maqsad tana turi (rasmli tanlash) */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
-          {t("Tanlangan Arxetip (Hero Mode)")}
-        </span>
-
-        <div className="space-y-2">
-          {heroes.map((h) => {
-            const isSelected = selectedHero === h.id;
-            return (
-              <div
-                key={h.id}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setSelectedHero(h.id);
-                  save({ archetype_id: h.id });
-                  setMatchPct(null); // foiz oldingi qahramon skaniga tegishli edi
-                }}
-                className={`p-3 rounded-xl border cursor-pointer flex justify-between items-center transition ${
-                  isSelected
-                    ? 'bg-emerald-950/30 border-emerald-500 text-white'
-                    : 'bg-slate-800/50 border-slate-700/60 text-slate-300 hover:border-slate-600'
-                }`}
-              >
-                <div>
-                  <h4 className="font-bold text-xs">{h.name}</h4>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{h.title}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-black text-emerald-400">{isSelected && matchPct !== null ? `${matchPct}%` : ''}</span>
-                  {isSelected && matchPct !== null && <span className="text-[9px] text-slate-500 block">{t("moslik")}</span>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">{t("Maqsad tana turi")}</span>
+        <PhysiquePicker
+          items={heroes}
+          selected={selectedHero}
+          onSelect={(id) => {
+            triggerHaptic('light');
+            setSelectedHero(id);
+            save({ archetype_id: id });
+            setMatchPct(null); // foiz oldingi tanlov skaniga tegishli edi
+          }}
+          badge={(id) => (id === selectedHero && matchPct !== null ? `${matchPct}% ${t('moslik')}` : null)}
+        />
       </div>
 
       {/* 3. Tana diagnostikasi (oxirgi haqiqiy Body Scan) */}
@@ -281,6 +274,14 @@ export default function ProfilePage() {
 
             {/* To'lov tugmalari */}
             <div className="space-y-2">
+              {payme.trial && (
+                <button
+                  onClick={startTrial}
+                  className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
+                >
+                  🎁 {t('3 kunlik bepul PRO ni boshlash')}
+                </button>
+              )}
               {payme.enabled && (
                 <button
                   onClick={payWithPayme}

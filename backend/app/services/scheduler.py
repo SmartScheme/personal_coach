@@ -47,6 +47,12 @@ async def _send(tg_id: int, text: str) -> None:
 
 async def _run_slot(slot: str, tz: ZoneInfo) -> None:
     today = datetime.now(tz).date()
+    if slot == "09:00":  # Kuch va massa: kreatin eslatmasi
+        async with async_session_maker() as session:
+            lifters = (await session.execute(select(User).where(User.is_onboarded.is_(True), User.archetype_id == "guts_berserk"))).scalars().all()
+        for u in lifters:
+            await _send(u.tg_id, msg("creatine", u.lang))
+        return
     async with async_session_maker() as session:
         users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
     for u in users:
@@ -93,7 +99,7 @@ async def run_scheduler() -> None:
             slot = now.strftime("%H:%M")
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
-            if slot in NUDGES:
+            if slot in NUDGES or slot == "09:00":
                 key = f"nudge:{now.date()}:{slot}"
                 if await get_redis().set(key, "1", nx=True, ex=7200):
                     await _run_slot(slot, tz)

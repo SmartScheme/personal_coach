@@ -15,23 +15,15 @@ from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
 
-# Qahramon tavsiflari (uz, ru, en) — bazadagi title_uz o'rniga tilga mos
+# Maqsad tana tavsiflari (uz, ru, en) — bazadagi title_uz o'rniga tilga mos
 ARCHETYPE_TITLES = {
- "toji_fushiguro": ("V-Taper & Mutlaq Quruq Kuch (10-12% Yog')",
-  "V-образный торс и сухая сила (10–12% жира)",
-  "V-taper & lean strength (10–12% fat)"),
- "guts_berserk": ("Massiv Kuch & Qalin Orqa (Powerbuilding)",
-  "Массивная сила и толстая спина (пауэрбилдинг)",
-  "Massive strength & thick back (powerbuilding)"),
- "baki_hanma": ("Funksional Relyef & Jangovar Chidamlilik (8-10% Yog')",
-  "Функциональный рельеф и боевая выносливость (8–10% жира)",
-  "Functional shred & fighter endurance (8–10% fat)"),
- "cbum_classic": ("Oltin Era Proporsiyasi & Keng Ko'krak",
-  "Пропорции золотой эры и широкая грудь",
-  "Golden-era proportions & wide chest"),
- "fight_club": ("Quruq relyef (9-11% yog'), kesilgan press va 12,000 qadam",
-  "Сухой рельеф (9–11% жира), кубики пресса и 12 000 шагов",
-  "Shredded (9–11% fat), cut abs and 12,000 steps")
+ "toji_fushiguro": ("Keng yelka, ingichka bel, quruq kuch (10-12% yog')", "Широкие плечи, узкая талия, сухая сила (10–12% жира)", "Broad shoulders, narrow waist, lean strength (10–12% fat)"),
+ "guts_berserk": ("Og'ir bazaviy mashqlar, qalin orqa va kuchli oyoqlar", "Тяжёлая база, мощная спина и сильные ноги", "Heavy compounds, a thick back and strong legs"),
+ "baki_hanma": ("Funksional kuch, chidamlilik va kesilgan press", "Функциональная сила, выносливость и рельефный пресс", "Functional strength, endurance and a cut core"),
+ "cbum_classic": ("Klassik proporsiya: keng yelka, ko'krak, yuqori hajm", "Классические пропорции: плечи, грудь, большой объём", "Classic proportions: wide shoulders, chest, high volume"),
+ "fight_club": ("Yog'ni kamaytirish, kesilgan relyef va 12 000 qadam", "Снижение жира, рельеф и 12 000 шагов", "Fat loss, sharp definition and 12,000 steps"),
+ "athletic_hourglass": ("Yelka–bel–son nisbati: kuchli oyoqlar va dumba, tor bel", "Баланс плеч, талии и бёдер: сильные ноги и ягодицы", "Shoulder–waist–hip balance: strong legs & glutes, defined waist"),
+ "toned_lean": ("Yengil relyef, kuchli core, energiya va chidamlilik", "Лёгкий рельеф, сильный кор, энергия и выносливость", "Light definition, strong core, energy and endurance")
 }
 
 

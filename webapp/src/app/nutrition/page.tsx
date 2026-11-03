@@ -19,7 +19,10 @@ export default function NutritionPage() {
   const [meals, setMeals] = useState<{ id: number; name: string; kcal: number; p: number; c: number; f: number; time: string }[]>([]);
   const [targetKcal, setTargetKcal] = useState(0);
   const [eatenKcal, setEatenKcal] = useState(0);
+  const [region, setRegion] = useState('UZ');
+  const [strategy, setStrategy] = useState<{ tip: string | null; carb_cycle: 'high' | 'low' | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isLocal = region === 'UZ' || region === 'CIS';
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [mealText, setMealText] = useState('');
 
@@ -56,6 +59,8 @@ export default function NutritionPage() {
       .then((d) => {
         setMeals(d.meals.map(toMeal).reverse());
         setTargetKcal(d.targets.kcal);
+        setStrategy(d.strategy);
+        setRegion(d.region);
         setEatenKcal(d.totals.kcal);
       })
       .catch((e) => console.error('nutrition load failed', e));
@@ -118,6 +123,18 @@ export default function NutritionPage() {
         </div>
       </div>
 
+      {strategy?.tip && (
+        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3 text-xs space-y-1">
+          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{t('Ratsion strategiyasi')}</span>
+          <p className="text-slate-300">{t(strategy.tip)}</p>
+          {strategy.carb_cycle && (
+            <p className="text-amber-300 font-semibold">
+              {strategy.carb_cycle === 'high' ? t('Bugun: yuqori uglevod kuni (mashq qildingiz)') : t('Bugun: past uglevod kuni (dam)')}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* 2. Kichik Tabs */}
       <div className="grid grid-cols-4 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold text-center">
         <button
@@ -136,13 +153,13 @@ export default function NutritionPage() {
           onClick={() => { triggerHaptic('light'); setActiveTab('street'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'street' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {t("Choyxona")}
+          {isLocal ? t('Choyxona') : t('Restoran')}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('shopping'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'shopping' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          {t("Bozorlik")}
+          {isLocal ? t('Bozorlik') : t("Do'kon")}
         </button>
       </div>
 
@@ -268,7 +285,17 @@ export default function NutritionPage() {
       )}
 
       {/* 5. Choyxona & Kafe Survival Filtri */}
-      {activeTab === 'street' && (
+      {activeTab === 'street' && !isLocal && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 className="font-bold text-sm text-white">{t('Restoran va fast-food: aqlli tanlov')}</h3>
+          <div className="space-y-2 text-[11px] text-slate-300">
+            {[t("🍔 Burger: ikkita kotlet oling, nonni salat bargiga almashtiring, kartoshka fri o'rniga salat."), t("🌯 Burrito bowl: qo'sh tovuq, guruch va loviya; kremli sous kam."), t("🍕 Pitsa: 2 bo'lak va salat; tovuq va sabzavotli turini tanlang.")].map((tip, i) => (
+              <p key={i} className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">{tip}</p>
+            ))}
+          </div>
+        </div>
+      )}
+      {activeTab === 'street' && isLocal && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-400">
             <Coffee className="w-5 h-5" />
@@ -296,7 +323,17 @@ export default function NutritionPage() {
       )}
 
       {/* 6. Bozorlik Ro'yxati */}
-      {activeTab === 'shopping' && (
+      {activeTab === 'shopping' && !isLocal && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 className="font-bold text-sm text-white">{t('Haftalik savat (oqsilga boy, hamyonbop)')}</h3>
+          <div className="space-y-1.5 text-xs text-slate-300">
+            {[t('30 dona tuxum'), t("Tovuq yoki indeyka ko'kragi (2 kg)"), t('Yunon yogurti (1 kg)'), t('Suli yormasi va guruch (1 kg)'), t("Dukkaklilar: loviya, no'xat (1 kg)"), t('Muzlatilgan sabzavotlar (1 kg)')].map((x, i) => (
+              <div key={i} className="p-2 bg-slate-800/40 rounded-lg">✓ {x}</div>
+            ))}
+          </div>
+        </div>
+      )}
+      {activeTab === 'shopping' && isLocal && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-emerald-400">
             <ShoppingCart className="w-5 h-5" />
