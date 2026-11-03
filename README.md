@@ -101,3 +101,6 @@ Provayder `.env` dagi `AI_BASE_URL` / `AI_API_KEY` orqali almashtiriladi (OpenAI
 1. Trener botga `/coach` yozadi → shogirdlar uchun havola oladi (`https://t.me/<bot>?start=coach_<kod>`).
 2. Shogird havolani bosadi → trenerga biriktiriladi, trenerga xabar boradi.
 3. Trener `/students` yoki Mini App'dagi `/coach` sahifasida shogirdlar olovi va faolligini ko'radi (🟢 ≤1 kun, 🟡 ≤3, 🔴 undan ko'p).
+
+### 🚢 Serverga chiqarish
+To'liq qadamma-qadam qo'llanma: [DEPLOY.md](DEPLOY.md) (BotFather, `.env`, Docker Compose + SSL, Payme, backup).
