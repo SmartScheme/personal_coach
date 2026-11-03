@@ -1,218 +1,223 @@
+import logging
 from io import BytesIO
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
-from sqlalchemy import select
-from app.core.database import async_session_maker
-from app.core.config import settings
-from app.db.models import User, Archetype, BodyScan
-from app.services.ai_vision import analyze_physique_ram_only, analyze_food_dish
-from app.services.ai_coach import transcribe_voice_groq, process_coach_conversation
-from app.services.retention_engine import update_daily_streak
-from app.bot.keyboards import get_webapp_keyboard
 
+from aiogram import F, Router
+from aiogram.types import CallbackQuery, Message
+from sqlalchemy import select
+
+from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, skip_scan_keyboard, t
+from app.bot.keyboards import get_webapp_keyboard
+from app.core.config import settings
+from app.core.database import async_session_maker
+from app.db.models import Archetype, BodyScan, MealLog, User
+from app.services.ai_coach import transcribe_voice_groq
+from app.services.ai_vision import analyze_food_dish, analyze_physique_ram_only
+from app.services.progress import add_duel_point, transformation
+from app.services.retention_engine import update_daily_streak
+
+log = logging.getLogger(__name__)
 router = Router()
 
-# 1. Qahramon tanlanganda Body Scan so'rash
+SCAN_FAIL = {
+    "uz": "😕 Hozir rasmni tahlil qila olmadim (AI xizmati band). Muammo yo'q — sozlashni davom ettiramiz, skanni keyinroq qayta yuborasan.",
+    "ru": "😕 Сейчас не удалось проанализировать фото (AI занят). Ничего страшного — продолжим настройку, скан отправишь позже.",
+    "en": "😕 I couldn't analyze the photo right now (AI busy). No problem — let's continue setup, you can resend the scan later.",
+}
+FOOD_FAIL = {
+    "uz": "😕 Taomni tahlil qilib bo'lmadi. Mini App'da nomini yozib kiritib ko'r: /app",
+    "ru": "😕 Не удалось разобрать блюдо. Попробуй ввести текстом в Mini App: /app",
+    "en": "😕 Couldn't analyze the dish. Try typing it in the Mini App: /app",
+}
+VOICE_FAIL = {
+    "uz": "😕 Ovozni tushuna olmadim. Matn bilan yozib ko'r.",
+    "ru": "😕 Не удалось распознать голос. Напиши текстом.",
+    "en": "😕 Couldn't understand the voice note. Please type it.",
+}
+SCAN_REQUEST = {
+    "uz": (
+        "<b>📸 2-QADAM: 'AI BODY SCAN' — BEPUL VIZUAL DIAGNOSTIKA</b>\n\n"
+        "Oyna oldida tushilgan 1 ta rasmingni (old tomondan) yubor.\n\n"
+        "🔒 <i>Maxfiylik: rasm diskka yozilmaydi, faqat RAM orqali tahlil qilinadi va darhol o'chiriladi. Yuzingni berkitishing mumkin.</i>\n\n"
+        "AI yog' foizi, oqsoq mushaklar va qahramon bilan moslik % ni hisoblaydi! 👇"
+    ),
+    "ru": (
+        "<b>📸 ШАГ 2: 'AI BODY SCAN' — БЕСПЛАТНАЯ ВИЗУАЛЬНАЯ ДИАГНОСТИКА</b>\n\n"
+        "Отправь 1 фото перед зеркалом (спереди в полный рост).\n\n"
+        "🔒 <i>Конфиденциально: фото не сохраняется на диск, обрабатывается в RAM и сразу удаляется. Лицо можно закрыть.</i>\n\n"
+        "AI определит процент жира, отстающие мышцы и % совпадения с героем! 👇"
+    ),
+    "en": (
+        "<b>📸 STEP 2: 'AI BODY SCAN' — FREE VISUAL DIAGNOSIS</b>\n\n"
+        "Send 1 front-facing mirror photo.\n\n"
+        "🔒 <i>Private: the photo is never saved to disk — analyzed in RAM and discarded immediately. You may blur your face.</i>\n\n"
+        "AI will estimate body fat, lagging muscles and your hero match %! 👇"
+    ),
+}
+
+
+# 1. Qahramon tanlanganda Body Scan so'rash (o'tkazib yuborish mumkin)
 @router.callback_query(F.data.startswith("hero_"))
 async def handle_hero_selection(callback: CallbackQuery):
-    hero_id = callback.data.replace("hero_", "")
-    tg_id = callback.from_user.id
+    hero_id = callback.data.replace("hero_", "", 1)
 
     async with async_session_maker() as session:
-        stmt = select(User).where(User.tg_id == tg_id)
-        res = await session.execute(stmt)
-        user = res.scalar_one_or_none()
-        if user:
-            user.archetype_id = hero_id
-            await session.commit()
-            lang = user.lang
-        else:
-            lang = "uz"
+        user = (await session.execute(select(User).where(User.tg_id == callback.from_user.id))).scalar_one_or_none()
+        hero = (await session.execute(select(Archetype.id).where(Archetype.id == hero_id))).scalar_one_or_none()
+        if not user or not hero:
+            await callback.answer()
+            return
+        user.archetype_id = hero_id
+        lang = user.lang
+        await session.commit()
 
-    scan_requests = {
-        "uz": (
-            "<b>📸 2-QADAM: 'AI BODY SCAN' — BEPUL VIZUAL DIAGNOSTIKA</b>\n\n"
-            "Oyna oldida tushilgan 1 ta rasmingni (old tomondan) yubor.\n\n"
-            "🔒 <i>Maxfiylik 100% kafolatlangan: Rasm diskka yozilmaydi, "
-            "RAM xotira orqali AI tahlil qilishi bilan 5 soniyada butunlay o'chiriladi. "
-            "Yuzingni berkitib tashlashing mumkin.</i>\n\n"
-            "AI rasmdan yog' foizi, oqsoq mushaklar va tanlangan qahramon bilan moslik % ni hisoblab beradi! 👇"
-        ),
-        "ru": (
-            "<b>📸 ШАГ 2: 'AI BODY SCAN' — БЕСПЛАТНАЯ ВИЗУАЛЬНАЯ ДИАГНОСТИКА</b>\n\n"
-            "Отправь 1 фото перед зеркалом (спереди в полный рост).\n\n"
-            "🔒 <i>100% Конфиденциально: Фото не сохраняется на диск, "
-            "обрабатывается в оперативной памяти (RAM) и удаляется за 5 секунд. "
-            "Лицо можно закрыть.</i>\n\n"
-            "AI определит процент жира, отстающие мышцы и % совпадения с героем! 👇"
-        ),
-        "en": (
-            "<b>📸 STEP 2: 'AI BODY SCAN' — FREE VISUAL PHYSIQUE DIAGNOSIS</b>\n\n"
-            "Send 1 photo in front of a mirror (front posture).\n\n"
-            "🔒 <i>100% Private: Photos are never stored on disk. "
-            "Analyzed purely in RAM and destroyed within 5 seconds. "
-            "You may blur your face.</i>\n\n"
-            "AI will calculate body fat, lagging muscles, and Archetype Match %! 👇"
-        )
-    }
-
-    await callback.message.edit_text(scan_requests.get(lang, scan_requests["uz"]))
+    await callback.message.edit_text(SCAN_REQUEST.get(lang, SCAN_REQUEST["uz"]), reply_markup=skip_scan_keyboard(lang))
     await callback.answer()
 
 
 # 2. Rasm kelganda (Body Scan yoki Taom)
 @router.message(F.photo)
 async def handle_photo(message: Message):
-    tg_id = message.from_user.id
-    caption = message.caption or ""
-
     async with async_session_maker() as session:
-        stmt = select(User).where(User.tg_id == tg_id)
-        res = await session.execute(stmt)
-        user = res.scalar_one_or_none()
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
         if not user:
+            await message.answer("/start")
             return
 
         lang = user.lang
         hero_id = user.archetype_id or "toji_fushiguro"
 
-        # Rasmni RAM xotiraga yuklab olish
-        photo = message.photo[-1]
-        file_io = BytesIO()
-        await message.bot.download(photo.file_id, destination=file_io)
-        file_io.seek(0)
-
-        # Agar foydalanuvchi hali onboarding qilmagan bo'lsa -> Body Scan
-        if not user.is_onboarded:
-            wait_msg = await message.answer(
-                "🔍 <i>AI formangizni skaner qilmoqda va proporsiyalarni solishtirmoqda... (3-5 soniya)</i>"
-                if lang == "uz" else "🔍 <i>AI сканирует форму и вычисляет пропорции...</i>"
-            )
-
-            # Archetype mushaklarini aniqlash
-            archetype_stmt = select(Archetype).where(Archetype.id == hero_id)
-            arch_res = await session.execute(archetype_stmt)
-            arch = arch_res.scalar_one_or_none()
-            focus_muscles = arch.focus_muscles if arch else ["lats", "upper_chest", "abs"]
-
-            scan_result = await analyze_physique_ram_only(
-                image_bytes=file_io,
-                archetype_id=hero_id,
-                archetype_focus_muscles=focus_muscles,
-                lang=lang,
-                height_cm=user.height_cm,
-                weight_kg=user.weight_kg
-            )
-
-            # Bazaga tahlilni saqlash
-            new_scan = BodyScan(
-                user_id=user.id,
-                estimated_bf_min=scan_result.estimated_bf_min,
-                estimated_bf_max=scan_result.estimated_bf_max,
-                somatotype=scan_result.somatotype,
-                strong_muscles=scan_result.strong_muscles,
-                lagging_muscles=scan_result.lagging_muscles,
-                posture_issues=scan_result.posture_issues,
-                hero_match_pct=scan_result.hero_match_score,
-                ai_feedback_uz=scan_result.coach_diagnosis_message
-            )
-            user.hero_match_pct = scan_result.hero_match_score
-            session.add(new_scan)
-            await session.commit()
-
-            report = (
-                f"🧬 <b>AI VIZUAL TAHLIL NATIJASI</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━\n"
-                f"🔥 <b>{hero_id.upper()} Moslik:</b> <code>{scan_result.hero_match_score}%</code>\n"
-                f"📊 <b>Yog' foizi (BF%):</b> <code>{scan_result.estimated_bf_min}% - {scan_result.estimated_bf_max}%</code>\n"
-                f"🦴 <b>Tana turi:</b> <code>{scan_result.somatotype}</code>\n"
-                f"💪 <b>Yetakchi mushaklar:</b> <code>{', '.join(scan_result.strong_muscles)}</code>\n"
-                f"⚠️ <b>Orqada qolgan (Lagging):</b> <code>{', '.join(scan_result.lagging_muscles)}</code>\n\n"
-                f"💬 <b>Murabbiy fikri:</b>\n<i>{scan_result.coach_diagnosis_message}</i>\n\n"
-                f"❓ <b>Navbatdagi qadam:</b>\n{scan_result.first_coach_question}"
-            )
-
-            await wait_msg.delete()
-            await message.answer(report)
-
-        else:
-            # Agar foydalanuvchi allaqachon ro'yxatdan o'tgan bo'lsa -> Ovqat tahlili (Vision Calorie Tracker)
-            wait_msg = await message.answer("🍲 <i>Taom tahlil qilinmoqda...</i>")
-            nutrition = await analyze_food_dish(
-                image_bytes=file_io,
-                text_or_voice_input=caption,
-                lang=lang,
-                region=user.region.value
-            )
-
-            # Strikni yangilash
-            streak_info = update_daily_streak(user)
-            await session.commit()
-
-            food_report = (
-                f"🍽 <b>{nutrition.dish_name.upper()}</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━\n"
-                f"🔥 <b>Kaloriya:</b> <code>{nutrition.calories} kkal</code>\n"
-                f"🥩 <b>Oqsil (Protein):</b> <code>{nutrition.protein_g}g</code>\n"
-                f"🍞 <b>Uglevod (Carbs):</b> <code>{nutrition.carbs_g}g</code>\n"
-                f"🥑 <b>Yog' (Fats):</b> <code>{nutrition.fats_g}g</code>\n\n"
-                f"💡 <i>{nutrition.coach_nutrition_tip}</i>\n\n"
-                f"{streak_info['msg_uz']}"
-            )
-
-            await wait_msg.delete()
-            await message.answer(food_report, reply_markup=get_webapp_keyboard(lang))
-
-
-# 3. Ovozli xabar (Voice-to-Text va Jonli Murabbiy Suhbat)
-@router.message(F.voice)
-async def handle_voice(message: Message):
-    tg_id = message.from_user.id
-
-    async with async_session_maker() as session:
-        stmt = select(User).where(User.tg_id == tg_id)
-        res = await session.execute(stmt)
-        user = res.scalar_one_or_none()
-        if not user:
+        # Sozlash tugmali savollar bosqichida bo'lsa, rasm skanga ham, ovqatga ham emas
+        if not user.is_onboarded and (user.ai_profile or {}).get("step"):
+            await message.answer(t(lang, "finish"))
             return
 
-        lang = user.lang
-        voice_bytes = BytesIO()
-        await message.bot.download(message.voice.file_id, destination=voice_bytes)
+        file_io = BytesIO()  # rasm faqat RAM'da
+        await message.bot.download(message.photo[-1].file_id, destination=file_io)
+        file_io.seek(0)
 
-        # Groq Whisper orqali matnga o'girish
-        text = await transcribe_voice_groq(voice_bytes.getvalue(), settings.GROQ_API_KEY)
+        rescan = bool((user.ai_profile or {}).get("rescan"))
+        if not user.is_onboarded or rescan:
+            wait_msg = await message.answer("🔍 <i>AI scanning…</i>")
+            arch = (await session.execute(select(Archetype).where(Archetype.id == hero_id))).scalar_one_or_none()
+            try:
+                scan = await analyze_physique_ram_only(
+                    image_bytes=file_io,
+                    archetype_id=hero_id,
+                    archetype_focus_muscles=arch.focus_muscles if arch else ["lats", "upper_chest", "abs"],
+                    lang=lang,
+                    height_cm=user.height_cm,
+                    weight_kg=user.weight_kg,
+                )
+            except Exception:
+                log.exception("body scan failed")
+                await wait_msg.delete()
+                await message.answer(SCAN_FAIL.get(lang, SCAN_FAIL["uz"]))
+                if not rescan:
+                    await begin_questionnaire(message, user.tg_id, lang)
+                return
+            finally:
+                file_io.close()
 
-        # Matnli suhbat AI murabbiyiga uzatiladi
-        chat_resp = await process_coach_conversation(
-            user_lang=lang,
-            body_scan_summary=f"Hero: {user.archetype_id}, Match: {user.hero_match_pct}%",
-            archetype_name=user.archetype_id or "Champion",
-            chat_history=[{"role": "user", "content": text}]
-        )
-
-        if chat_resp.is_onboarding_complete:
-            user.is_onboarded = True
+            session.add(
+                BodyScan(
+                    user_id=user.id,
+                    estimated_bf_min=scan.estimated_bf_min,
+                    estimated_bf_max=scan.estimated_bf_max,
+                    somatotype=scan.somatotype,
+                    strong_muscles=scan.strong_muscles,
+                    lagging_muscles=scan.lagging_muscles,
+                    posture_issues=scan.posture_issues,
+                    hero_match_pct=scan.hero_match_score,
+                    ai_feedback_uz=scan.coach_diagnosis_message,
+                )
+            )
+            user.hero_match_pct = scan.hero_match_score
+            if rescan:
+                user.ai_profile = {k: v for k, v in user.ai_profile.items() if k != "rescan"}
             await session.commit()
 
-            congrats = {
-                "uz": (
-                    f"<i>«{text}»</i>\n\n"
-                    f"{chat_resp.reply_message}\n\n"
-                    "🎉 <b>SHAXSIY MASHQ VA OVQATLANISH PROTOKOLING TAYYOR!</b>\n"
-                    "Titan standartidagi 6–10 talik mashg'ulotlar, mushaklar tiklanishi xaritasi va "
-                    "progressiv yuklamang Mini App ichida kutmoqda! 👇"
-                ),
-                "ru": (
-                    f"<i>«{text}»</i>\n\n"
-                    f"{chat_resp.reply_message}\n\n"
-                    "🎉 <b>ТВОЙ ИНДИВИДУАЛЬНЫЙ ПЛАН ПОЛНОСТЬЮ ГОТОВ!</b>\n"
-                    "Заходи в Mini App, чтобы увидеть сегодняшнюю тренировку и карту восстановления! 👇"
-                )
-            }
+            await wait_msg.delete()
             await message.answer(
-                congrats.get(lang, congrats["uz"]),
-                reply_markup=get_webapp_keyboard(lang)
+                f"🧬 <b>AI BODY SCAN</b>\n━━━━━━━━━━━━━━━━━━━\n"
+                f"🔥 <b>{hero_id.upper()}:</b> <code>{scan.hero_match_score}%</code>\n"
+                f"📊 <b>BF%:</b> <code>{scan.estimated_bf_min}–{scan.estimated_bf_max}%</code>\n"
+                f"🦴 <code>{scan.somatotype}</code>\n"
+                f"💪 {', '.join(scan.strong_muscles)}\n"
+                f"⚠️ {', '.join(scan.lagging_muscles)}\n\n"
+                f"💬 <i>{scan.coach_diagnosis_message}</i>"
             )
-        else:
-            await message.answer(f"<i>«{text}»</i>\n\n{chat_resp.reply_message}")
+            if rescan:
+                change = await transformation(session, user)
+                if change:
+                    await message.answer(
+                        f"📈 <b>{change['days']} kun</b>: BF% <b>{change['bf_first']} → {change['bf_last']}</b> ({change['bf_change']:+}) • "
+                        f"match <b>{change['match_first']}% → {change['match_last']}%</b> ({change['match_change']:+})"
+                    )
+                return
+            await begin_questionnaire(message, user.tg_id, lang)
+            return
+
+        # Allaqachon sozlangan => ovqat rasmi (Vision Calorie Tracker)
+        wait_msg = await message.answer("🍲 <i>…</i>")
+        try:
+            nutrition = await analyze_food_dish(
+                image_bytes=file_io, text_or_voice_input=message.caption or "", lang=lang, region=user.region.value
+            )
+        except Exception:
+            log.exception("food analysis failed")
+            await wait_msg.delete()
+            await message.answer(FOOD_FAIL.get(lang, FOOD_FAIL["uz"]))
+            return
+        finally:
+            file_io.close()
+
+        session.add(
+            MealLog(
+                user_id=user.id, dish_name=nutrition.dish_name, source_type="photo_ai", kcal=nutrition.calories,
+                protein_g=nutrition.protein_g, carbs_g=nutrition.carbs_g, fats_g=nutrition.fats_g,
+                ai_comment=nutrition.coach_nutrition_tip,
+            )
+        )
+        streak = update_daily_streak(user)
+        if streak["status"] != "already_active":
+            await add_duel_point(session, user)
+        await session.commit()
+
+        await wait_msg.delete()
+        await message.answer(
+            f"🍽 <b>{nutrition.dish_name.upper()}</b>\n━━━━━━━━━━━━━━━━━━━\n"
+            f"🔥 <code>{nutrition.calories} kkal</code>\n"
+            f"🥩 <code>{nutrition.protein_g}g</code> • 🍞 <code>{nutrition.carbs_g}g</code> • 🥑 <code>{nutrition.fats_g}g</code>\n\n"
+            f"💡 <i>{nutrition.coach_nutrition_tip}</i>\n\n{streak['msg_uz']}",
+            reply_markup=get_webapp_keyboard(lang),
+        )
+
+
+# 3. Ovozli xabar: Groq Whisper -> murabbiy suhbati
+@router.message(F.voice)
+async def handle_voice(message: Message):
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
+        if not user:
+            await message.answer("/start")
+            return
+        lang = user.lang
+        if not user.is_onboarded:
+            await message.answer(t(lang, "finish"))
+            return
+
+        voice = BytesIO()
+        await message.bot.download(message.voice.file_id, destination=voice)
+        try:
+            text = await transcribe_voice_groq(voice.getvalue(), settings.GROQ_API_KEY)
+        except Exception:
+            log.exception("transcription failed")
+            await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
+            return
+        finally:
+            voice.close()
+        if not text.strip():
+            await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
+            return
+        reply = await coach_reply(user, text)
+    await message.answer(f"<i>«{text}»</i>\n\n{reply}")

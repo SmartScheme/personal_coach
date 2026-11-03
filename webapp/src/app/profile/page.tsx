@@ -8,6 +8,7 @@ import {
 import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { muscleLabel } from '@/lib/muscles';
 
 export default function ProfilePage() {
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
@@ -16,25 +17,42 @@ export default function ProfilePage() {
   const [showPaywall, setShowPaywall] = useState(false);
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
-  const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean } | null>(null);
+  const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean; athlete_tier: string } | null>(null);
   const [matchPct, setMatchPct] = useState(0);
+  const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [payme, setPayme] = useState<{ enabled: boolean; price: number; stars: number; headline: string }>({ enabled: false, price: 0, stars: 0, headline: '' });
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
 
   useEffect(() => {
-    Promise.all([api('/users/profile'), api('/users/archetypes')])
-      .then(([profile, arch]) => {
+    Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
+      .then(([profile, arch, cfg]) => {
+        setPayme({ enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
         if (profile.archetype.id) setSelectedHero(profile.archetype.id);
         setMatchPct(profile.archetype.match_pct);
+        setScan(profile.last_scan);
         setHeroes(arch.archetypes);
       })
       .catch(setLoadError);
   }, []);
+
+  const payWithPayme = async () => {
+    triggerHaptic('heavy');
+    try {
+      const { checkout_url } = await apiPost('/payments/payme/checkout');
+      const tg = getTelegramWebApp();
+      if (tg?.openLink) tg.openLink(checkout_url);
+      else window.open(checkout_url, '_blank');
+    } catch (e) {
+      triggerNotificationFeedback('error');
+      console.error('payme checkout failed', e);
+    }
+  };
 
   const payWithStars = async () => {
     triggerHaptic('heavy');
@@ -67,7 +85,7 @@ export default function ProfilePage() {
             <h2 className="font-extrabold text-base text-white">{me?.full_name || 'Athlete'}{me?.is_pro ? ' 👑' : ''}</h2>
             <p className="text-xs text-slate-400">@{me?.username ?? '—'} • {me?.region ?? ''}</p>
             <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-              Titan Darajasi
+              <span className="capitalize">{me?.athlete_tier ?? '—'}</span> darajasi
             </span>
           </div>
         </div>
@@ -114,7 +132,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-black text-emerald-400">{isSelected ? `${matchPct}%` : ''}</span>
-                  <span className="text-[9px] text-slate-500 block">moslik</span>
+                  {isSelected && <span className="text-[9px] text-slate-500 block">moslik</span>}
                 </div>
               </div>
             );
@@ -122,30 +140,38 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* 3. Tana Diagnostikasi (AI Body Scan Tarixi) */}
+      {/* 3. Tana diagnostikasi (oxirgi haqiqiy Body Scan) */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
         <div className="flex justify-between items-center">
-          <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">
-            AI Body Scan Xulosasi
-          </span>
-          <span className="text-[10px] text-slate-400">14 kun oldin</span>
+          <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">AI Body Scan</span>
+          {scan && (
+            <span className="text-[10px] text-slate-400">
+              {Math.max(0, Math.floor((Date.now() - new Date(scan.created_at).getTime()) / 86400000))} kun oldin
+            </span>
+          )}
         </div>
-
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
-            <span className="text-[10px] text-slate-400 block">Yog' foizi (BF%):</span>
-            <span className="font-bold text-white text-sm">17.5% – 19%</span>
-          </div>
-          <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
-            <span className="text-[10px] text-slate-400 block">Tana turi:</span>
-            <span className="font-bold text-white text-sm">Athletic Base</span>
-          </div>
-        </div>
-
-        <div className="bg-slate-800/30 p-2.5 rounded-xl border border-slate-700/40 text-[11px] text-slate-300">
-          <span className="text-amber-400 font-bold block mb-0.5">⚠️ Asosiy vazifa:</span>
-          Upper Chest (Ko'krak yuqorisi) va orqa yelkaga urg'u berib, beldagi yog'ni 12% ga tushirish.
-        </div>
+        {scan ? (
+          <>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
+                <span className="text-[10px] text-slate-400 block">Yog' foizi (BF%):</span>
+                <span className="font-bold text-white text-sm">{scan.estimated_bf_min}% – {scan.estimated_bf_max}%</span>
+              </div>
+              <div className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
+                <span className="text-[10px] text-slate-400 block">Tana turi:</span>
+                <span className="font-bold text-white text-sm">{scan.somatotype}</span>
+              </div>
+            </div>
+            {scan.lagging_muscles.length > 0 && (
+              <p className="text-[11px] text-slate-300">
+                Orqada qolgan: <strong className="text-amber-300">{scan.lagging_muscles.map(muscleLabel).join(', ')}</strong>
+              </p>
+            )}
+            {scan.feedback && <p className="text-[11px] text-slate-400 italic">{scan.feedback}</p>}
+          </>
+        ) : (
+          <p className="text-xs text-slate-400">Hali skan yo'q. Botga /scan yozing va oyna oldidagi rasmingizni yuboring.</p>
+        )}
       </div>
 
       {/* 4. Sozlamalar: Birliklar & Til */}
@@ -233,11 +259,11 @@ export default function ProfilePage() {
             <div className="bg-slate-950 border border-slate-800 p-3 rounded-2xl flex justify-between items-center">
               <div>
                 <span className="text-xs text-slate-400 block">Oylik obuna narxi:</span>
-                <span className="text-lg font-black text-white">69,000 so'm</span>
+                <span className="text-lg font-black text-white">{payme.headline}</span>
               </div>
               <div className="text-right">
                 <span className="text-xs text-amber-400 font-bold flex items-center gap-1 justify-end">
-                  <Star className="w-3.5 h-3.5 fill-amber-400" /> 250 Stars
+                  <Star className="w-3.5 h-3.5 fill-amber-400" /> {payme.stars} Stars
                 </span>
                 <span className="text-[10px] text-slate-500">Apple/Google Pay</span>
               </div>
@@ -245,18 +271,20 @@ export default function ProfilePage() {
 
             {/* To'lov tugmalari */}
             <div className="space-y-2">
-              <button
-                disabled
-                className="w-full py-3 bg-slate-800 text-slate-500 font-extrabold rounded-xl text-xs opacity-60"
-              >
-                Payme / Click — tez orada
-              </button>
+              {payme.enabled && (
+                <button
+                  onClick={payWithPayme}
+                  className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
+                >
+                  Payme bilan to'lash ({payme.price.toLocaleString()} so'm)
+                </button>
+              )}
               <button
                 onClick={payWithStars}
                 className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
               >
                 <Star className="w-4 h-4 fill-amber-300" />
-                <span>Telegram Stars Bilan To'lash (250 ⭐️)</span>
+                <span>Telegram Stars Bilan To'lash ({payme.stars} ⭐️)</span>
               </button>
               <button
                 onClick={() => {

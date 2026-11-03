@@ -1,10 +1,14 @@
 from aiogram.types import LabeledPrice
-from fastapi import APIRouter, Depends
+import base64
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.bot_instance import bot
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.deps import get_current_user, pro_active
-from app.db.models import User
+from app.db.models import PaymentOrder, User
 from app.services.region_engine import REGION_CONFIGS
 
 router = APIRouter()
@@ -24,6 +28,8 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "pro_expires_at": user.pro_expires_at.isoformat() if user.pro_expires_at else None,
         "subscription_tier": user.subscription_tier.value,
         "pricing": REGION_CONFIGS[user.region]["pricing"].model_dump(),
+        "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
+        "price_uzs": settings.PRO_PRICE_UZS,
     }
 
 
@@ -39,3 +45,16 @@ async def create_stars_invoice(user: User = Depends(get_current_user)):
         prices=[LabeledPrice(label="PRO", amount=settings.PRO_STARS_PRICE)],
     )
     return {"invoice_link": link}
+
+
+@router.post("/payme/checkout")
+async def create_payme_checkout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Buyurtma yaratadi va Payme to'lov sahifasi havolasini qaytaradi. PRO Payme callback (PerformTransaction) da yoqiladi."""
+    if not (settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY):
+        raise HTTPException(status_code=503, detail="Payme hali sozlanmagan")
+    order = PaymentOrder(user_id=user.id, provider="payme", amount_tiyin=settings.PRO_PRICE_UZS * 100)
+    db.add(order)
+    await db.flush()  # order.id kerak
+    params = f"m={settings.PAYME_MERCHANT_ID};ac.order_id={order.id};a={order.amount_tiyin};l={user.lang}"
+    host = "checkout.paycom.uz" if settings.ENVIRONMENT == "production" else "checkout.test.paycom.uz"
+    return {"checkout_url": f"https://{host}/{base64.b64encode(params.encode()).decode()}", "order_id": order.id}

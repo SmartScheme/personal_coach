@@ -65,14 +65,24 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 ### ✅ Spetsifikatsiya holati (`PEAK_AI_FITNESS_COACH_MASTER_SYSTEM.md`)
 | Bo'lim | Holat |
 | :--- | :--- |
-| 5 qahramon (Fight Club bilan), 80 mashq seed (ishga tushganda avtomat) | ✅ |
-| Titan 4 rejim (6/7/8/10), razminka, superset juftlik, 1-Tap almashtirish | ✅ |
-| Heatmap (0–40 / 41–80 / 81–100) va mashq yakunida charchoq yozilishi | ✅ |
-| RAM-only Body Scan, Groq ovoz, ovqat Vision, Xolodilnik | ✅ (OpenAI/Groq kalitlari bilan) |
-| Streak/Freeze, decay alert, 08:30 / 14:30 / 20:30 eslatmalar | ✅ |
-| Freemium: 1-kun bepul, keyin PRO (402 paywall), Telegram Stars | ✅ |
-| TMA sahifalari backend'ga ulangan (dashboard, workout, nutrition, profile) | ✅ |
-| Arena (daraja/XP, 1v1 duel + do'st havolasi, Boss Fight, PR ulashish), dashboard Body Scan kartochkasi | ✅ haqiqiy ma'lumot |
-| Payme / Click to'lovlari | ❌ ulanmagan |
-| Alembic migratsiyalari (hozir `create_all`) | ❌ |
-| Virtual Avatar, 30-kunlik Timelapse, B2B Coach Cabinet, Cloudflare R2 videolar | ❌ |
+| 5 qahramon, 80 mashq seed (ishga tushganda avtomat) | ✅ |
+| Onboarding: til → qahramon → (ixtiyoriy) AI skan → maqsad/daraja/jihoz/bel/jins → bo'y-vazn-yosh → KBJU | ✅ AI kalitisiz ham ishlaydi |
+| Titan 4 rejim (darajaga mos 4–10 mashq), razminka, superset, 1-Tap almashtirish, bel/jihoz filtri | ✅ |
+| Heatmap (0–40 / 41–80 / 81–100), mashq yakunida charchoq | ✅ |
+| RAM-only Body Scan, `/scan` bilan qayta skan va o'zgarishni solishtirish | ✅ (OpenAI kaliti bilan) |
+| Ovqat Vision, matn bilan kiritish, Xolodilnik, ovozli xabar → murabbiy (Groq + OpenAI) | ✅ (kalitlar bilan) |
+| Streak/Freeze, decay alert, 08:30/14:30/20:30 eslatmalar, obuna tugashiga 3 kun qolganda natija hisoboti | ✅ |
+| Virtual Avatar (olov + oqsil + mashq muntazamligi) | ✅ |
+| Arena: daraja/XP, 1v1 duel (havola orqali), Boss Fight, PR ulashish | ✅ |
+| Freemium: 1-kun bepul, keyin PRO (402), Telegram Stars | ✅ |
+| Payme Merchant API (JSON-RPC) + checkout | ✅ protokol bo'yicha sinalgan; jonli uchun Payme merchant akkaunti kerak |
+| Alembic migratsiyalari (`alembic upgrade head` konteynerda avtomat) | ✅ |
+| Click to'lovi | ❌ |
+| B2B Coach Cabinet | ❌ |
+| WebM mashq videolari (Cloudflare R2) | ⏳ video fayllar yo'q: bo'lsa avtomat ko'rinadi, bo'lmasa fokus mushak ko'rsatiladi |
+| Mini App ko'p tilliligi (hozir UI o'zbekcha; bot 3 tilli) | ⏳ |
+
+### 💳 Payme ulash
+1. merchant.paycom.uz da kassa oching, "Endpoint URL" = `https://<DOMAIN>/api/v1/payments/payme`.
+2. `.env`: `PAYME_MERCHANT_ID`, `PAYME_SECRET_KEY` (Payme bergan kalit), `PRO_PRICE_UZS`.
+3. Test rejimda (`ENVIRONMENT` != production) checkout `checkout.test.paycom.uz` ga yo'naltiradi.

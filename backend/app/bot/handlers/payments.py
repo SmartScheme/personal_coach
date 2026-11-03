@@ -1,5 +1,3 @@
-from datetime import datetime, timedelta, timezone
-
 from aiogram import F, Router
 from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 from aiogram.filters import Command
@@ -7,7 +5,8 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.database import async_session_maker
-from app.db.models import SubscriptionTier, User
+from app.db.models import User
+from app.services.billing import grant_pro
 
 router = Router()
 
@@ -39,10 +38,6 @@ async def handle_successful_payment(message: Message):
         user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
         if not user:
             return
-        now = datetime.now(timezone.utc)
-        base = user.pro_expires_at if user.pro_expires_at and user.pro_expires_at > now else now
-        user.pro_expires_at = base + timedelta(days=settings.PRO_DAYS)
-        user.is_pro = True
-        user.subscription_tier = SubscriptionTier.PRO
+        grant_pro(user)
         await session.commit()
     await message.answer("⭐️ PRO faollashtirildi! Cheksiz reja ochildi.")

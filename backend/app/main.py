@@ -1,14 +1,15 @@
 import asyncio
 import hmac
+import logging
 from contextlib import asynccontextmanager
 
-from aiogram.types import Update
+from aiogram.types import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import workout, nutrition, payments, arena, user
+from app.api.v1 import workout, nutrition, payments, payme, arena, user
 from app.bot.bot_instance import bot, dp
-from app.bot.handlers import start, voice_photo, payments as payments_bot
+from app.bot.handlers import onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.redis import close_redis
@@ -16,16 +17,35 @@ from app.db.seed import seed_reference_data
 from app.services.scheduler import run_scheduler
 
 
+async def setup_bot_ui() -> None:
+    """Buyruqlar ro'yxati va Mini App menyu tugmasi (tarmoq xatosi ilovani to'xtatmasin)."""
+    try:
+        await bot.set_my_commands([
+            BotCommand(command="app", description="Mini App"),
+            BotCommand(command="pro", description="PRO (Stars)"),
+            BotCommand(command="scan", description="Body Scan"),
+            BotCommand(command="help", description="Help"),
+            BotCommand(command="start", description="Start / setup"),
+        ])
+        if settings.WEBAPP_URL.startswith("https://"):
+            await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Open", web_app=WebAppInfo(url=settings.WEBAPP_URL)))
+    except Exception:
+        logging.getLogger(__name__).exception("bot UI setup failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: jadvallar, qahramon/mashqlar bazasi, bot routerlari, proaktiv eslatmalar
     if settings.ENVIRONMENT != "development" and settings.WEBHOOK_SECRET == "change-me-in-production":
         raise RuntimeError("Production'da WEBHOOK_SECRET ni o'zgartiring (.env)")
-    await init_db()
+    if settings.ENVIRONMENT == "development":
+        await init_db()  # prod'da sxemani `alembic upgrade head` yaratadi
     await seed_reference_data()
     dp.include_router(start.router)
     dp.include_router(voice_photo.router)
     dp.include_router(payments_bot.router)
+    dp.include_router(onboarding.router)  # matnli catch-all oxirida bo'lishi shart
+    await setup_bot_ui()
 
     background = [asyncio.create_task(run_scheduler())]
     if settings.ENVIRONMENT == "development":
@@ -61,6 +81,7 @@ app.add_middleware(
 app.include_router(workout.router, prefix="/api/v1/workouts", tags=["Workouts"])
 app.include_router(nutrition.router, prefix="/api/v1/nutrition", tags=["Nutrition"])
 app.include_router(payments.router, prefix="/api/v1/payments", tags=["Payments"])
+app.include_router(payme.router, prefix="/api/v1/payments", tags=["Payme"])
 app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
 app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
 

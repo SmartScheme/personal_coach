@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.redis import get_redis
 from app.db.models import User
+from app.services.progress import transformation
 from app.services.retention_engine import detect_muscle_decay_alerts
 
 log = logging.getLogger(__name__)
@@ -60,6 +61,29 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
             await _send(u.tg_id, text)
 
 
+async def send_transformation_reports() -> None:
+    """Obuna tugashiga ~3 kun qolganda: birinchi va oxirgi skan o'rtasidagi o'zgarish."""
+    from datetime import timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    async with async_session_maker() as session:
+        users = (
+            await session.execute(
+                select(User).where(User.is_pro.is_(True), User.pro_expires_at >= now + timedelta(days=2), User.pro_expires_at < now + timedelta(days=3))
+            )
+        ).scalars().all()
+        for u in users:
+            ch = await transformation(session, u)
+            if not ch:
+                continue
+            await _send(
+                u.tg_id,
+                f"📈 {ch['days']} kun natijasi: BF% {ch['bf_first']} → {ch['bf_last']} ({ch['bf_change']:+}), "
+                f"qahramon moslik {ch['match_first']}% → {ch['match_last']}% ({ch['match_change']:+}). "
+                f"PRO tugashiga 3 kun qoldi — davom etish: /pro",
+            )
+
+
 async def run_scheduler() -> None:
     """Har daqiqada tekshiradi; Redis NX kaliti bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
     tz = ZoneInfo(settings.TIMEZONE)
@@ -67,6 +91,8 @@ async def run_scheduler() -> None:
         try:
             now = datetime.now(tz)
             slot = now.strftime("%H:%M")
+            if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
+                await send_transformation_reports()
             if slot in NUDGES:
                 key = f"nudge:{now.date()}:{slot}"
                 if await get_redis().set(key, "1", nx=True, ex=7200):

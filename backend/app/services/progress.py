@@ -77,3 +77,37 @@ async def add_duel_point(db: AsyncSession, user: User) -> None:
         duel.challenger_score += 1
     else:
         duel.opponent_score += 1
+
+
+AVATAR_LABELS = ["Dehydrated", "Skinny", "Fit", "Pumped", "Titan"]
+
+
+def avatar_for(streak_days: int, protein_pct_today: float, days_since_workout: Optional[int]) -> dict:
+    """Virtual Avatar (Tamagotchi): olov, oqsil va mashq muntazamligi bo'yicha 1-5 daraja."""
+    score = min(streak_days, 14) / 14 * 40 + min(protein_pct_today, 100) / 100 * 30
+    if days_since_workout is not None:
+        score += 30 if days_since_workout <= 1 else 20 if days_since_workout <= 2 else 10 if days_since_workout <= 4 else 0
+    level = max(1, min(5, -(-round(score) // 20)))  # ceil(score/20)
+    return {"level": level, "label": AVATAR_LABELS[level - 1], "score": round(score)}
+
+
+async def transformation(db: AsyncSession, user: User) -> Optional[dict]:
+    """Birinchi va oxirgi Body Scan farqi (rasm saqlanmaydi, faqat o'lchovlar)."""
+    from app.db.models import BodyScan
+
+    scans = (
+        await db.execute(select(BodyScan).where(BodyScan.user_id == user.id).order_by(BodyScan.created_at))
+    ).scalars().all()
+    if len(scans) < 2:
+        return None
+    first, last = scans[0], scans[-1]
+    mid = lambda s: round((s.estimated_bf_min + s.estimated_bf_max) / 2, 1)
+    return {
+        "days": (last.created_at - first.created_at).days,
+        "bf_first": mid(first),
+        "bf_last": mid(last),
+        "bf_change": round(mid(last) - mid(first), 1),
+        "match_first": first.hero_match_pct,
+        "match_last": last.hero_match_pct,
+        "match_change": last.hero_match_pct - first.hero_match_pct,
+    }

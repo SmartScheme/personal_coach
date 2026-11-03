@@ -6,7 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.db.models import User, Archetype, BodyScan, UnitSystem
+from datetime import datetime, timezone
+
+from sqlalchemy import func
+
+from app.db.models import User, Archetype, BodyScan, MealLog, UnitSystem
+from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
 
@@ -27,8 +32,18 @@ async def get_user_profile(
         )
     ).scalar_one_or_none()
 
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    protein = (
+        await db.execute(select(func.coalesce(func.sum(MealLog.protein_g), 0.0)).where(MealLog.user_id == user.id, MealLog.logged_at >= today))
+    ).scalar_one()
+    trained = [datetime.fromisoformat(v) for v in (user.last_muscle_train_dates or {}).values()]
+    days_since = (datetime.now(timezone.utc) - max(trained)).days if trained else None
+    avatar = avatar_for(user.current_streak_days, protein / user.target_protein_g * 100 if user.target_protein_g else 0, days_since)
+
     return {
         "status": "success",
+        "avatar": avatar,
+        "transformation": await transformation(db, user),
         "user": {
             "tg_id": user.tg_id,
             "full_name": user.full_name,
@@ -60,6 +75,9 @@ async def get_user_profile(
             "estimated_bf_min": last_scan.estimated_bf_min,
             "estimated_bf_max": last_scan.estimated_bf_max,
             "somatotype": last_scan.somatotype,
+            "created_at": last_scan.created_at.isoformat(),
+            "hero_match_pct": last_scan.hero_match_pct,
+            "feedback": last_scan.ai_feedback_uz,
             "lagging_muscles": last_scan.lagging_muscles,
             "posture_issues": last_scan.posture_issues,
         }

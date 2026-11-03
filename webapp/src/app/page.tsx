@@ -7,6 +7,7 @@ import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { AvatarCard, AvatarState } from '@/components/AvatarCard';
 
 export default function Dashboard() {
   const [mode, setMode] = useState<DifficultyMode>('middle');
@@ -14,6 +15,9 @@ export default function Dashboard() {
   const [heroMatch, setHeroMatch] = useState(0);
   const [heroName, setHeroName] = useState('Peak Coach');
   const [scan, setScan] = useState<any>(null);
+  const [avatar, setAvatar] = useState<AvatarState | null>(null);
+  const [change, setChange] = useState<any>(null);
+  const [tier, setTier] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [nut, setNut] = useState<any>(null);
   const [plan, setPlan] = useState<any>(null);
@@ -42,6 +46,9 @@ export default function Dashboard() {
         if (profile.archetype.name) setHeroName(profile.archetype.name);
         setHeatmapData(hm.heatmap);
         setScan(profile.last_scan);
+        setAvatar(profile.avatar);
+        setChange(profile.transformation);
+        setTier(profile.user.athlete_tier);
       })
       .catch(setError);
   }, []);
@@ -92,7 +99,7 @@ export default function Dashboard() {
                 {heroMatch}% Match
               </span>
             </div>
-            <p className="text-xs text-slate-400">Titan Standarti • V-Taper</p>
+            <p className="text-xs text-slate-400 capitalize">{tier || '—'} darajasi</p>
           </div>
         </div>
 
@@ -102,6 +109,16 @@ export default function Dashboard() {
           <span className="font-extrabold text-sm">{streak} kun</span>
         </div>
       </div>
+
+      {avatar && <AvatarCard avatar={avatar} />}
+
+      {change && (
+        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 text-xs text-slate-300 space-y-1">
+          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">{change.days} kunlik o'zgarish</span>
+          <p>Yog' (BF%): <strong className="text-white">{change.bf_first} → {change.bf_last}</strong> ({change.bf_change > 0 ? '+' : ''}{change.bf_change})</p>
+          <p>Qahramonga moslik: <strong className="text-white">{change.match_first}% → {change.match_last}%</strong> ({change.match_change > 0 ? '+' : ''}{change.match_change})</p>
+        </div>
+      )}
 
       {/* 2. Kunlik KBJU Halqasi (Macro Rings) */}
       <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">

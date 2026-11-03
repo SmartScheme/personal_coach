@@ -228,3 +228,23 @@ class GymDuel(Base):
     opponent_score: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active, completed
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+# --- 8. TO'LOV BUYURTMALARI (Payme Merchant API tranzaksiyalari bilan) ---
+class PaymentOrder(Base):
+    __tablename__ = "payment_orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(16), default="payme")
+    amount_tiyin: Mapped[int] = mapped_column(BigInteger)  # 1 so'm = 100 tiyin
+    state: Mapped[str] = mapped_column(String(16), default="pending")  # pending, paid, cancelled
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+    # Payme tranzaksiyasi (vaqtlar: millisekund, Payme protokoli bo'yicha)
+    payme_id: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True)
+    payme_state: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # 1, 2, -1, -2
+    payme_create_time: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    payme_perform_time: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    payme_cancel_time: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    payme_reason: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)

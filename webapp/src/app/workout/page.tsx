@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { muscleLabel } from '@/lib/muscles';
 
 interface WorkoutSet {
   id: number;
@@ -37,6 +38,7 @@ interface Exercise {
   warmups: WorkoutSet[];
   workingSets: WorkoutSet[];
   swaps: SwapOption[];
+  video?: string;
 }
 
 // Backend /workouts/today javobini sahifa modeliga o'giradi
@@ -53,6 +55,7 @@ const toExercise = (x: any, idx: number): Exercise => ({
     id: i + 1, weight: x.working_weight, reps: parseInt(x.reps_range, 10) || 8, rpe: x.target_rpe, isDone: false,
   })),
   swaps: x.swap_options ?? [],
+  video: x.video_webm_url,
 });
 
 export default function WorkoutPage() {
@@ -63,7 +66,9 @@ export default function WorkoutPage() {
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [restSeconds, setRestSeconds] = useState(90);
+  const [targetRpe, setTargetRpe] = useState(8.5);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'paywall' | 'error'>('loading');
+  const [videoFailed, setVideoFailed] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [finishedMsg, setFinishedMsg] = useState<string | null>(null);
 
@@ -77,6 +82,7 @@ export default function WorkoutPage() {
         if (cancelled) return;
         setExercises(data.exercises.map(toExercise));
         setRestSeconds(data.rest_seconds);
+        setTargetRpe(data.target_rpe);
         setLoadState('ready');
       })
       .catch((e) => {
@@ -211,7 +217,7 @@ export default function WorkoutPage() {
           <span className="text-xs uppercase tracking-wider font-bold text-emerald-400">
             Zal Sessiyasi • Jonli Rejim
           </span>
-          <h1 className="text-xl font-extrabold text-white">Toji Protocol</h1>
+          <h1 className="text-xl font-extrabold text-white">Bugungi mashg'ulot</h1>
         </div>
 
         {/* Taymer Pill */}
@@ -234,6 +240,7 @@ export default function WorkoutPage() {
             key={ex.id}
             onClick={() => {
               triggerHaptic('light');
+              setVideoFailed(false);
               setActiveExIndex(idx);
             }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
@@ -250,12 +257,22 @@ export default function WorkoutPage() {
       {/* 3. Mashq Kartochkasi & Video Mock */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
         <div className="h-44 bg-slate-950 flex flex-col items-center justify-center relative p-4 text-center border-b border-slate-800/80">
-          <Dumbbell className="w-12 h-12 text-emerald-500/40 mb-2 animate-bounce" />
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-            3D / WebM Anatomik Animatsiya
-          </span>
+          {currentExercise.video && !videoFailed ? (
+            <video
+              key={currentExercise.id}
+              src={currentExercise.video}
+              autoPlay
+              loop
+              muted
+              playsInline
+              onError={() => setVideoFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover opacity-80"
+            />
+          ) : (
+            <Dumbbell className="w-12 h-12 text-emerald-500/40 mb-2" />
+          )}
           <span className="text-[11px] text-emerald-400 font-semibold mt-1">
-            Fokus: {currentExercise.muscle}
+            Fokus: {muscleLabel(currentExercise.muscle)}
           </span>
 
           {/* 1-Tap Equipment Swap */}
@@ -308,21 +325,21 @@ export default function WorkoutPage() {
               <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wide">
                 ⚔️ Ishchi Setlar (Working Sets)
               </span>
-              <span className="text-[10px] text-slate-400">RPE 8.5–9.5</span>
+              <span className="text-[10px] text-slate-400">RPE {targetRpe}</span>
             </div>
 
             {currentExercise.workingSets.map((s, idx) => (
               <div
                 key={s.id}
-                className={`p-3 rounded-xl border transition-all ${
+                className={`p-2 rounded-xl border transition-all ${
                   s.isDone
                     ? 'bg-emerald-950/30 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.15)]'
                     : 'bg-slate-800/70 border-slate-700'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-slate-700 text-xs font-bold flex items-center justify-center text-slate-300">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-5 h-5 shrink-0 rounded-full bg-slate-700 text-xs font-bold flex items-center justify-center text-slate-300">
                       {idx + 1}
                     </span>
 
@@ -330,16 +347,16 @@ export default function WorkoutPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => updateWeight(idx, -2.5)}
-                        className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
+                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
                       >
                         -
                       </button>
-                      <span className="font-extrabold text-sm text-white w-14 text-center">
+                      <span className="font-extrabold text-sm text-white w-12 text-center">
                         {s.weight} <span className="text-[10px] font-normal text-slate-400">kg</span>
                       </span>
                       <button
                         onClick={() => updateWeight(idx, 2.5)}
-                        className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
+                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
                       >
                         +
                       </button>
@@ -349,16 +366,16 @@ export default function WorkoutPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => updateReps(idx, -1)}
-                        className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
+                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
                       >
                         -
                       </button>
-                      <span className="font-extrabold text-sm text-white w-10 text-center">
+                      <span className="font-extrabold text-sm text-white w-9 text-center">
                         {s.reps} <span className="text-[10px] font-normal text-slate-400">rep</span>
                       </span>
                       <button
                         onClick={() => updateReps(idx, 1)}
-                        className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
+                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
                       >
                         +
                       </button>
@@ -368,7 +385,7 @@ export default function WorkoutPage() {
                   {/* Set Bajarildi Checkbox */}
                   <button
                     onClick={() => toggleSetDone(idx)}
-                    className={`p-2 rounded-xl transition active:scale-95 ${
+                    className={`p-1.5 shrink-0 rounded-xl transition active:scale-95 ${
                       s.isDone
                         ? 'bg-emerald-500 text-slate-950 font-bold'
                         : 'bg-slate-700 text-slate-400 hover:text-white'
@@ -415,6 +432,9 @@ export default function WorkoutPage() {
             >
               Mashg'ulotni yakunlash
             </button>
+          )}
+          {!finishedMsg && !anySetDone && (
+            <p className="text-[10px] text-slate-500 text-center">Avval kamida bitta setni ✓ bilan belgilang</p>
           )}
         </div>
       </div>

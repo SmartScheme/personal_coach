@@ -23,6 +23,12 @@ router = APIRouter()
 DEFAULT_COMPOUND_KG = 60.0
 DEFAULT_ISOLATION_KG = 20.0
 XP_PER_WORKOUT = 50
+# Onboarding "equipment" javobi => ruxsat etilgan uskunalar (None = hammasi)
+EQUIPMENT_ALLOWED = {
+    "full_gym": None,
+    "dumbbells_only": {"dumbbell", "bodyweight"},
+    "home_calisthenics": {"bodyweight"},
+}
 
 
 async def _completed_count(db: AsyncSession, user: User) -> int:
@@ -49,6 +55,19 @@ async def _last_weights(db: AsyncSession, user: User) -> dict:
     return weights
 
 
+@router.get("/modes")
+async def get_modes(user: User = Depends(get_current_user)):
+    """Foydalanuvchi darajasi (Rookie/Warrior/Titan) uchun 4 rejimning haqiqiy mashq/set soni."""
+    matrix = TIER_DIFFICULTY_MATRIX[user.athlete_tier]
+    return {
+        "tier": user.athlete_tier.value,
+        "modes": {
+            mode.value: {"total": v["total"], "sets": v["total"] * v["working_sets"], "reps": v["reps"], "rest": v["rest"], "rpe": v["rpe"]}
+            for mode, v in matrix.items()
+        },
+    }
+
+
 @router.get("/today")
 async def get_today_workout(
     mode: DifficultyMode = Query(DifficultyMode.MIDDLE, description="Bugungi tanlangan rejim"),
@@ -68,6 +87,13 @@ async def get_today_workout(
 
     exercises = list((await db.execute(select(Exercise))).scalars().all())
     by_id = {e.id: e for e in exercises}
+    profile = user.ai_profile or {}
+    allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
+    safe_spine = profile.get("injury") == "spine"
+    exercises = [
+        e for e in exercises
+        if (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
+    ]
     exercises.sort(key=lambda e: -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"])
 
     def pick(is_compound: bool, n: int) -> List[Exercise]:

@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
 
 export type DifficultyMode = 'easy' | 'middle' | 'hard' | 'survival';
 
@@ -10,33 +11,39 @@ interface Props {
 }
 
 export const ModeSelector: React.FC<Props> = ({ selectedMode, onSelect }) => {
+  // Mashq/set sonlari foydalanuvchi darajasiga qarab backenddan keladi
+  const [info, setInfo] = useState<{ tier: string; modes: Record<string, { total: number; sets: number }> } | null>(null);
+  useEffect(() => {
+    api('/workouts/modes').then(setInfo).catch(() => {});
+  }, []);
+
   const modes: { id: DifficultyMode; label: string; badge: string; desc: string; icon: string }[] = [
     {
       id: 'easy',
       label: 'Easy',
-      badge: '6 ta mashq',
-      desc: 'Faol Pamp & Bo\'g\'imlar tiklanishi (18 set)',
+      badge: '',
+      desc: 'Faol Pamp & Bo\'g\'imlar tiklanishi',
       icon: '🟢'
     },
     {
       id: 'middle',
       label: 'Middle',
-      badge: '7 ta mashq',
-      desc: 'Klassik Gipertrofiya va Mushak o\'stirish (28 set)',
+      badge: '',
+      desc: 'Klassik Gipertrofiya va Mushak o\'stirish',
       icon: '🟡'
     },
     {
       id: 'hard',
       label: 'Hard',
-      badge: '8 ta mashq',
-      desc: 'Og\'ir Yuklama + 3s Negativ Faza (34 set)',
+      badge: '',
+      desc: 'Og\'ir Yuklama + 3s Negativ Faza',
       icon: '🔴'
     },
     {
       id: 'survival',
       label: 'Survival',
-      badge: '10 ta mashq',
-      desc: '💀 Berserk: Drop-set + Superset + Beyond Failure (45+ set)',
+      badge: '',
+      desc: '💀 Berserk: Drop-set + Superset + Beyond Failure',
       icon: '⚡️'
     }
   ];
@@ -47,7 +54,7 @@ export const ModeSelector: React.FC<Props> = ({ selectedMode, onSelect }) => {
         <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Zal Intensivlik Rejimi
         </span>
-        <span className="text-[11px] font-bold text-emerald-400">Titan Standarti</span>
+        <span className="text-[11px] font-bold text-emerald-400 capitalize">{info ? `${info.tier} darajasi` : ""}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -68,11 +75,11 @@ export const ModeSelector: React.FC<Props> = ({ selectedMode, onSelect }) => {
                   <span>{m.icon}</span> {m.label}
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-semibold">
-                  {m.badge}
+                  {info ? `${info.modes[m.id].total} ta mashq` : '…'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
-                {m.desc}
+                {m.desc}{info ? ` (~${info.modes[m.id].sets} set)` : ''}
               </p>
             </button>
           );

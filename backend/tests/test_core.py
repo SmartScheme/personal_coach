@@ -155,3 +155,36 @@ def test_rank_thresholds():
     assert rank_info(100)["rank"] == "Warrior"
     assert rank_info(1500)["rank"] == "Titan"
     assert rank_info(99999) == {"rank": "Legend", "xp": 99999, "next_rank": None, "next_rank_xp": None}
+
+
+# --- Onboarding ---
+def test_targets_math():
+    from app.services.nutrition_targets import compute_targets
+
+    t = compute_targets("male", 180, 85, 25, "recomp")
+    # BMR 1855 -> TDEE 2875 * 0.95 = 2731 -> 2730 kkal; oqsil 2.0 g/kg
+    assert t["target_kcal"] == 2730 and t["target_protein_g"] == 170
+    assert abs(t["target_protein_g"] * 4 + t["target_carbs_g"] * 4 + t["target_fats_g"] * 9 - t["target_kcal"]) < 25
+    cut = compute_targets("female", 165, 70, 30, "fat_loss")
+    assert cut["target_kcal"] < compute_targets("female", 165, 70, 30, "muscle_gain")["target_kcal"]
+
+
+def test_parse_stats():
+    from app.bot.handlers.onboarding import parse_stats
+
+    assert parse_stats("180 85 25") == (180.0, 85.0, 25)
+    assert parse_stats("bo'y 181,5 vazn 82.5 yosh 30") == (181.5, 82.5, 30)
+    assert parse_stats("180 85") is None
+    assert parse_stats("80 85 25") is None  # bo'y juda kichik
+    assert parse_stats("180 5 25") is None  # vazn juda kichik
+
+
+# --- Avatar ---
+def test_avatar_levels():
+    from app.services.progress import avatar_for
+
+    assert avatar_for(0, 0, None)["level"] == 1
+    assert avatar_for(14, 100, 0)["level"] == 5
+    mid = avatar_for(7, 50, 2)
+    assert 2 <= mid["level"] <= 4
+    assert avatar_for(14, 100, 10)["level"] < avatar_for(14, 100, 0)["level"]  # mashqni qoldirsa so'liydi
