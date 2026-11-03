@@ -15,6 +15,7 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
   const initData = getTelegramWebApp()?.initData as string | undefined;
   const headers = new Headers(init.headers);
   if (initData) headers.set('X-Telegram-Init-Data', initData);
+  headers.set('ngrok-skip-browser-warning', '1'); // faqat ngrok sinov tunnelida ahamiyatli, boshqa joyda e'tiborsiz
 
   let url = `${API_BASE}/api/v1${path}`;
   if (!initData && DEV_TG_ID) url += `${url.includes('?') ? '&' : '?'}tg_id=${encodeURIComponent(DEV_TG_ID)}`;
