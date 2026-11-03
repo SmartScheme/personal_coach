@@ -1,6 +1,8 @@
 from typing import List, Optional, Literal, Dict, Any
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
+import json
+
 import httpx
 
 from app.core.config import settings
@@ -105,3 +107,29 @@ async def process_coach_conversation(
     )
 
     return response.choices[0].message.parsed
+
+
+
+async def transcribe_azure_speech(voice_file_bytes: bytes) -> str:
+    """Azure AI Speech Fast Transcription: bitta so'rov, tilni nomzodlar (uz/ru/en) orasidan o'zi tanlaydi."""
+    url = f"{settings.AZURE_SPEECH_ENDPOINT.rstrip('/')}/speechtotext/transcriptions:transcribe?api-version=2024-11-15"
+    locales = [x.strip() for x in settings.AZURE_SPEECH_LOCALES.split(",") if x.strip()]
+    async with httpx.AsyncClient(timeout=30.0) as http_client:
+        res = await http_client.post(
+            url,
+            headers={"Ocp-Apim-Subscription-Key": settings.AZURE_SPEECH_API_KEY},
+            files={
+                "definition": (None, json.dumps({"locales": locales}), "application/json"),
+                "audio": ("voice.ogg", voice_file_bytes, "audio/ogg"),
+            },
+        )
+        res.raise_for_status()
+        phrases = res.json().get("phrases", [])
+    return " ".join(p.get("text", "") for p in phrases).strip()
+
+
+async def transcribe_voice(voice_file_bytes: bytes) -> str:
+    """Azure Speech sozlangan bo'lsa shu, aks holda Groq Whisper."""
+    if settings.AZURE_SPEECH_API_KEY and settings.AZURE_SPEECH_ENDPOINT:
+        return await transcribe_azure_speech(voice_file_bytes)
+    return await transcribe_voice_groq(voice_file_bytes, settings.GROQ_API_KEY)

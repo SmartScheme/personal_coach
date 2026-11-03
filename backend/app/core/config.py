@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     AI_VISION_MODEL: str = "gpt-4o"  # rasm tahlili (skan) uchun vision-model
     AI_CHAT_MODEL: str = "gpt-4o-mini"  # suhbat va ovqat matni
 
+    # Ovoz -> matn: Azure AI Speech (Fast Transcription) ustuvor, bo'lmasa Groq Whisper
+    AZURE_SPEECH_API_KEY: Optional[str] = None
+    AZURE_SPEECH_ENDPOINT: Optional[str] = None  # https://<resurs>.cognitiveservices.azure.com
+    AZURE_SPEECH_LOCALES: str = "uz-UZ,ru-RU,en-US"  # avto-aniqlash nomzodlari
+
     # AI Keys
     OPENAI_API_KEY: str = "YOUR_OPENAI_KEY"
     GROQ_API_KEY: str = "YOUR_GROQ_KEY"

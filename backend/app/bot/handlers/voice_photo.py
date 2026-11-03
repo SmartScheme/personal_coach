@@ -10,7 +10,7 @@ from app.bot.keyboards import get_webapp_keyboard
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.db.models import Archetype, BodyScan, MealLog, User
-from app.services.ai_coach import transcribe_voice_groq
+from app.services.ai_coach import transcribe_voice
 from app.services.ai_vision import analyze_food_dish, analyze_physique_ram_only
 from app.services.progress import add_duel_point, transformation
 from app.services.retention_engine import update_daily_streak
@@ -209,7 +209,7 @@ async def handle_voice(message: Message):
         voice = BytesIO()
         await message.bot.download(message.voice.file_id, destination=voice)
         try:
-            text = await transcribe_voice_groq(voice.getvalue(), settings.GROQ_API_KEY)
+            text = await transcribe_voice(voice.getvalue())
         except Exception:
             log.exception("transcription failed")
             await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
