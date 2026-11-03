@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useI18n } from '@/lib/i18n';
 
 export interface AvatarState {
   level: number; // 1-5
@@ -8,6 +9,7 @@ export interface AvatarState {
   score: number;
 }
 
+const LABEL_UZ: Record<string, string> = { Dehydrated: 'Suvsiz', Skinny: 'Oriq', Fit: 'Forma', Pumped: 'Pamp', Titan: 'Titan' };
 const COLORS = ['#64748b', '#94a3b8', '#34d399', '#2dd4bf', '#fbbf24'];
 const HINTS = [
   "So'liyapsan — bugun mashq qil va oqsilni to'ldir!",
@@ -19,6 +21,7 @@ const HINTS = [
 
 // Avatar mashq, oqsil va olov bo'yicha "bo'rtadi" yoki "so'liydi" (backend hisoblaydi)
 export function AvatarCard({ avatar }: { avatar: AvatarState }) {
+  const { t } = useI18n();
   const lvl = Math.max(1, Math.min(5, avatar.level));
   const shoulder = 22 + lvl * 7; // yelka kengligi
   const waist = 24 - lvl;
@@ -36,12 +39,12 @@ export function AvatarCard({ avatar }: { avatar: AvatarState }) {
         <rect x={cx + waist - 13} y="100" width="11" height="44" rx="5" fill={color} opacity="0.7" />
       </svg>
       <div className="flex-1 space-y-1">
-        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Virtual avatar</span>
+        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">{t("Virtual avatar")}</span>
         <h3 className="font-extrabold text-white text-base">
-          {avatar.label} <span className="text-xs text-slate-400 font-semibold">• {lvl}/5</span>
+          {t(LABEL_UZ[avatar.label] ?? avatar.label)} <span className="text-xs text-slate-400 font-semibold">• {lvl}/5</span>
         </h3>
-        <p className="text-[11px] text-slate-400">{HINTS[lvl - 1]}</p>
-        <p className="text-[10px] text-slate-500">Olov, oqsil va mashq muntazamligidan hisoblanadi.</p>
+        <p className="text-[11px] text-slate-400">{t(HINTS[lvl - 1])}</p>
+        <p className="text-[10px] text-slate-500">{t("Olov, oqsil va mashq muntazamligidan hisoblanadi.")}</p>
       </div>
     </div>
   );

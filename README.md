@@ -79,8 +79,8 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 | Alembic migratsiyalari (`alembic upgrade head` konteynerda avtomat) | ✅ |
 | Click to'lovi | ❌ |
 | B2B Coach Cabinet | ❌ |
-| WebM mashq videolari (Cloudflare R2) | ⏳ video fayllar yo'q: bo'lsa avtomat ko'rinadi, bo'lmasa fokus mushak ko'rsatiladi |
-| Mini App ko'p tilliligi (hozir UI o'zbekcha; bot 3 tilli) | ⏳ |
+| Mashq animatsiyasi: 80 mashq uchun 2 kadrli harakat (free-exercise-db, Unlicense, `webapp/public/exercises/`) | ✅ (WebM video emas, kadrlar almashadi) |
+| Mini App 3 tilda (uz/ru/en): til profil sozlamasidan, Telegram tilidan yoki botdagi tanlovdan olinadi | ✅ |
 
 ### 💳 Payme ulash
 1. merchant.paycom.uz da kassa oching, "Endpoint URL" = `https://<DOMAIN>/api/v1/payments/payme`.

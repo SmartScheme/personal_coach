@@ -17,4 +17,4 @@ export const MUSCLE_UZ: Record<string, string> = {
   abs: 'Press',
 };
 
-export const muscleLabel = (key: string) => MUSCLE_UZ[key] ?? key;
+export const muscleLabel = (key: string, t: (s: string) => string = (s) => s) => t(MUSCLE_UZ[key] ?? key);

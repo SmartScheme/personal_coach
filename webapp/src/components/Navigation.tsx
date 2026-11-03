@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Dumbbell, UtensilsCrossed, Swords, User } from 'lucide-react';
 import { triggerHaptic } from '@/lib/telegram';
+import { useI18n } from '@/lib/i18n';
 
 export const Navigation: React.FC = () => {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   const navItems = [
     { href: '/', label: 'Bosh sahifa', icon: LayoutDashboard },
@@ -35,7 +37,7 @@ export const Navigation: React.FC = () => {
             }`}
           >
             <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-            <span className="text-[10px] tracking-tight">{item.label}</span>
+            <span className="text-[10px] tracking-tight">{t(item.label)}</span>
           </Link>
         );
       })}

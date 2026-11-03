@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { getTelegramWebApp } from '@/lib/telegram';
+import { useI18n } from '@/lib/i18n';
 
 const BOT = process.env.NEXT_PUBLIC_BOT_USERNAME;
 
 // Xatoni foydalanuvchiga nima qilish kerakligi bilan ko'rsatadi
 export function ErrorCard({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useI18n();
   const status = error instanceof ApiError ? error.status : 0;
 
   let title = 'Ulanishda muammo';
@@ -38,22 +40,22 @@ export function ErrorCard({ error, onRetry }: { error: unknown; onRetry?: () => 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
       <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
-      <h3 className="font-bold text-white text-sm">{title}</h3>
-      <p className="text-xs text-slate-400">{text}</p>
+      <h3 className="font-bold text-white text-sm">{t(title)}</h3>
+      <p className="text-xs text-slate-400">{t(text)}</p>
       <div className="flex gap-2 justify-center">
         {status === 404 && BOT && (
           <button onClick={openBot} className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
-            Botni ochish
+            {t("Botni ochish")}
           </button>
         )}
         {status === 402 && (
           <Link href="/profile" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
-            PRO ni ochish
+            {t("PRO ni ochish")}
           </Link>
         )}
         {onRetry && status !== 402 && (
           <button onClick={onRetry} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs border border-slate-700">
-            Qayta urinish
+            {t("Qayta urinish")}
           </button>
         )}
       </div>

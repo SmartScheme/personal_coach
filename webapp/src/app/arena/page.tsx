@@ -6,6 +6,7 @@ import { Swords, ShieldAlert, Share2, UserPlus, Crown, Sparkles, CheckCircle2 } 
 import { api, apiPost } from '@/lib/api';
 import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { ErrorCard } from '@/components/ErrorCard';
+import { useI18n } from '@/lib/i18n';
 
 interface ArenaStatus {
   rank: { rank: string; xp: number; next_rank: string | null; next_rank_xp: number | null };
@@ -24,6 +25,7 @@ const shareLink = (url: string, text: string) => {
 };
 
 export default function ArenaPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<ArenaStatus | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [opponent, setOpponent] = useState('');
@@ -47,22 +49,22 @@ export default function ArenaPage() {
         setOpponent('');
         load();
       } else {
-        setNotice("Bu foydalanuvchi hali botga kirmagan. Quyidagi havolani unga yuboring — kirgach duel o'zi boshlanadi.");
+        setNotice(t("Bu foydalanuvchi hali botga kirmagan. Quyidagi havolani unga yuboring — kirgach duel o'zi boshlanadi."));
       }
     } catch (e: any) {
       triggerNotificationFeedback('error');
-      setNotice(e.message ?? 'Duel ochilmadi');
+      setNotice(t(e.message ?? 'Duel ochilmadi'));
     } finally {
       setBusy(false);
     }
   };
 
   if (error) return <ErrorCard error={error} onRetry={load} />;
-  if (!data) return <p className="text-center text-sm text-slate-400 pt-10">Yuklanmoqda…</p>;
+  if (!data) return <p className="text-center text-sm text-slate-400 pt-10">{t("Yuklanmoqda…")}</p>;
 
   const { rank, active_duel: duel, boss_fight: boss, best_pr: pr } = data;
   const progress = rank.next_rank_xp ? Math.min(100, Math.round((rank.xp / rank.next_rank_xp) * 100)) : 100;
-  const inviteText = "Men bilan 30 kunlik gym duelga chiq! Kim ko'proq faol bo'ladi? 🥊";
+  const inviteText = t("Men bilan 30 kunlik gym duelga chiq! Kim ko'proq faol bo'ladi? 🥊");
 
   return (
     <div className="space-y-4">
@@ -75,7 +77,7 @@ export default function ArenaPage() {
           <div className="flex-1">
             <h2 className="font-extrabold text-white text-base uppercase">{rank.rank}</h2>
             <p className="text-xs text-slate-400">
-              {rank.xp} XP • 🔥 {data.current_streak} kunlik olov
+              {rank.xp} {t("XP • 🔥")} {data.current_streak} {t("kunlik olov")}
             </p>
           </div>
         </div>
@@ -85,7 +87,7 @@ export default function ArenaPage() {
               <div className="h-full bg-amber-400" style={{ width: `${progress}%` }} />
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              {rank.next_rank} darajasigacha yana {rank.next_rank_xp! - rank.xp} XP. Har mashg'ulot +50 XP.
+              {t("{xp} XP. {next} darajasigacha yana {left} XP. Har mashg'ulot +50 XP.", { xp: rank.xp, next: rank.next_rank, left: rank.next_rank_xp! - rank.xp })}
             </p>
           </div>
         )}
@@ -96,26 +98,26 @@ export default function ArenaPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Swords className="w-5 h-5 text-emerald-400" />
-            <h3 className="font-bold text-sm text-white">1v1 Gym Bro Duel</h3>
+            <h3 className="font-bold text-sm text-white">{t("1v1 Gym Bro Duel")}</h3>
           </div>
           {duel && (
             <span className="text-[10px] text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-              {duel.days_left} kun qoldi
+              {duel.days_left} {t("kun qoldi")}
             </span>
           )}
         </div>
 
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          Qoida: har kuni mashq yoki ovqat kiritsangiz +1 ball. Kim 30 kunda ko'p ball yig'sa — yutadi.
+          {t("Qoida: har kuni mashq yoki ovqat kiritsangiz +1 ball. Kim 30 kunda ko'p ball yig'sa — yutadi.")}
         </p>
 
         {duel ? (
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
             <div className="text-center flex-1">
-              <span className="text-xs font-bold text-white block">Siz</span>
+              <span className="text-xs font-bold text-white block">{t("Siz")}</span>
               <span className="text-2xl font-black text-emerald-400">{duel.my_score}</span>
             </div>
-            <div className="font-extrabold text-sm text-slate-500 px-3">VS</div>
+            <div className="font-extrabold text-sm text-slate-500 px-3">{t("VS")}</div>
             <div className="text-center flex-1">
               <span className="text-xs font-bold text-slate-300 block">{duel.opponent_name}</span>
               <span className="text-2xl font-black text-rose-400">{duel.opponent_score}</span>
@@ -127,7 +129,7 @@ export default function ArenaPage() {
               <input
                 value={opponent}
                 onChange={(e) => setOpponent(e.target.value)}
-                placeholder="Do'stingiz @username"
+                placeholder={t("Do'stingiz @username")}
                 className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
               />
               <button
@@ -135,7 +137,7 @@ export default function ArenaPage() {
                 disabled={busy || opponent.trim().length < 3}
                 className="px-3 py-2 bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs disabled:opacity-40 flex items-center gap-1"
               >
-                <UserPlus className="w-4 h-4" /> Chaqirish
+                <UserPlus className="w-4 h-4" /> {t("Chaqirish")}
               </button>
             </div>
             {notice && <p className="text-[11px] text-amber-300">{notice}</p>}
@@ -144,7 +146,7 @@ export default function ArenaPage() {
               className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition"
             >
               <Share2 className="w-4 h-4 text-emerald-400" />
-              Havolani do'stga yuborish
+              {t("Havolani do'stga yuborish")}
             </button>
           </div>
         )}
@@ -154,20 +156,20 @@ export default function ArenaPage() {
       <div className="bg-gradient-to-br from-purple-950/40 to-slate-900 border border-purple-500/30 rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2 text-purple-400">
           <ShieldAlert className="w-5 h-5" />
-          <h3 className="font-bold text-sm text-white">Oylik Boss Fight</h3>
+          <h3 className="font-bold text-sm text-white">{t("Oylik Boss Fight")}</h3>
         </div>
-        <p className="text-xs text-slate-300">{boss.challenge}</p>
+        <p className="text-xs text-slate-300">{t("Survival rejimida {n} ta mashqni to'liq yakunlang (har mashqda kamida 1 set).", { n: 10 })}</p>
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-400">
-            Mukofot: <strong className="text-amber-400">+{boss.reward_xp} XP</strong>
+            {t("Mukofot:")} <strong className="text-amber-400">+{boss.reward_xp} {t("XP")}</strong>
           </span>
           {boss.done ? (
             <span className="flex items-center gap-1 text-emerald-400 font-bold">
-              <CheckCircle2 className="w-4 h-4" /> Shu oy bajarildi
+              <CheckCircle2 className="w-4 h-4" /> {t("Shu oy bajarildi")}
             </span>
           ) : (
             <Link href="/workout" className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg">
-              Zalga o'tish ⚡️
+              {t("Zalga o'tish ⚡️")}
             </Link>
           )}
         </div>
@@ -176,14 +178,14 @@ export default function ArenaPage() {
       {/* 4. PR */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
         <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-amber-400" /> Shaxsiy rekord (PR)
+          <Sparkles className="w-4 h-4 text-amber-400" /> {t("Shaxsiy rekord (PR)")}
         </h3>
         {pr ? (
           <>
             <div className="text-center py-2">
               <p className="text-xs text-slate-400">{pr.exercise}</p>
               <p className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-200">
-                {pr.weight} kg
+                {pr.weight} {t("kg")}
               </p>
             </div>
             <button
@@ -193,12 +195,12 @@ export default function ArenaPage() {
               }}
               className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5"
             >
-              <Share2 className="w-4 h-4" /> Ulashish
+              <Share2 className="w-4 h-4" /> {t("Ulashish")}
             </button>
           </>
         ) : (
           <p className="text-xs text-slate-400">
-            Hali rekord yo'q. <Link href="/workout" className="text-emerald-400 font-bold">Birinchi mashg'ulotni</Link> yakunlang — eng og'ir vazningiz shu yerda chiqadi.
+            {t("Hali rekord yo'q.")} <Link href="/workout" className="text-emerald-400 font-bold">{t("Birinchi mashg'ulotni")}</Link> {t("yakunlang — eng og'ir vazningiz shu yerda chiqadi.")}
           </p>
         )}
       </div>

@@ -7,8 +7,10 @@ import {
 } from 'lucide-react';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 
 export default function NutritionPage() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'tracker' | 'fridge' | 'street' | 'shopping'>('tracker');
   const [fridgeIngredients, setFridgeIngredients] = useState('4 ta tuxum, tvorog, kartoshka');
   const [fridgeRecipe, setFridgeRecipe] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export default function NutritionPage() {
       setMealText('');
       triggerNotificationFeedback('success');
     } catch (e: any) {
-      setError(e.message ?? 'Tahlil amalga oshmadi');
+      setError(t(e.message ?? 'Tahlil amalga oshmadi'));
       triggerNotificationFeedback('error');
     } finally {
       setIsAnalyzing(false);
@@ -77,7 +79,7 @@ export default function NutritionPage() {
       setEatenKcal((k) => k + n.calories);
       triggerNotificationFeedback('success');
     } catch (e: any) {
-      setError(e.message ?? 'Tahlil amalga oshmadi');
+      setError(t(e.message ?? 'Tahlil amalga oshmadi'));
       triggerNotificationFeedback('error');
     } finally {
       setIsAnalyzing(false);
@@ -92,7 +94,7 @@ export default function NutritionPage() {
       const res = await api(`/nutrition/fridge-recipe?ingredients=${encodeURIComponent(fridgeIngredients)}`);
       setFridgeRecipe(res.recipe);
     } catch (e: any) {
-      setError(e.message ?? 'Retsept olinmadi');
+      setError(t(e.message ?? 'Retsept olinmadi'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -104,15 +106,15 @@ export default function NutritionPage() {
       <div className="flex justify-between items-center">
         <div>
           <span className="text-xs uppercase tracking-wider font-bold text-emerald-400">
-            AI Diyetolog • Oshxona
+            {t("AI Diyetolog • Oshxona")}
           </span>
-          <h1 className="text-xl font-extrabold text-white">KBJU & Ratsion</h1>
+          <h1 className="text-xl font-extrabold text-white">{t("KBJU & Ratsion")}</h1>
         </div>
 
         <div className="flex items-center gap-1 text-xs bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
           <Flame className="w-4 h-4 text-amber-400" />
           <span className="font-bold text-white">{eatenKcal.toLocaleString()} / {targetKcal.toLocaleString()}</span>
-          <span className="text-slate-400 text-[10px]">kkal</span>
+          <span className="text-slate-400 text-[10px]">{t("kkal")}</span>
         </div>
       </div>
 
@@ -122,25 +124,25 @@ export default function NutritionPage() {
           onClick={() => { triggerHaptic('light'); setActiveTab('tracker'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'tracker' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          Kundalik
+          {t("Kundalik")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('fridge'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'fridge' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          Xolodilnik
+          {t("Xolodilnik")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('street'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'street' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          Choyxona
+          {t("Choyxona")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('shopping'); }}
           className={`py-2 rounded-lg transition ${activeTab === 'shopping' ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
-          Bozorlik
+          {t("Bozorlik")}
         </button>
       </div>
 
@@ -152,10 +154,10 @@ export default function NutritionPage() {
             <div>
               <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-emerald-400" />
-                "Oshingni Rasmga Ol"
+                {t("\"Oshingni Rasmga Ol\"")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Palov, somsa yoki ovqatingizni rasmga oling — AI KBJU hisoblaydi.
+                {t("Palov, somsa yoki ovqatingizni rasmga oling — AI KBJU hisoblaydi.")}
               </p>
             </div>
             <button
@@ -183,12 +185,12 @@ export default function NutritionPage() {
 
           {/* Matn bilan kiritish */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-            <span className="text-[11px] text-slate-400">Yoki yozing: nima va qancha yedingiz</span>
+            <span className="text-[11px] text-slate-400">{t("Yoki yozing: nima va qancha yedingiz")}</span>
             <div className="flex gap-2">
               <input
                 value={mealText}
                 onChange={(e) => setMealText(e.target.value)}
-                placeholder="200g tovuq to'shi va yasmiq sho'rva"
+                placeholder={t("200g tovuq to'shi va yasmiq sho'rva")}
                 className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
               />
               <button
@@ -196,18 +198,18 @@ export default function NutritionPage() {
                 disabled={isAnalyzing || mealText.trim().length < 3}
                 className="px-3 py-2 bg-emerald-500 text-slate-950 rounded-lg font-bold text-xs disabled:opacity-40"
               >
-                Qo'shish
+                {t("Qo'shish")}
               </button>
             </div>
             <p className="text-[10px] text-slate-500 flex items-center gap-1">
-              <Mic className="w-3 h-3" /> Ovozli xabarni botning o'ziga yuboring — avtomat matnga aylanadi.
+              <Mic className="w-3 h-3" /> {t("Ovozli xabarni botning o'ziga yuboring — avtomat matnga aylanadi.")}
             </p>
           </div>
 
           {/* Oxirgi ovqatlar ro'yxati */}
           <div className="space-y-2 pt-2">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Bugun yeyilgan taomlar
+              {t("Bugun yeyilgan taomlar")}
             </span>
 
             {meals.map((m) => (
@@ -215,13 +217,13 @@ export default function NutritionPage() {
                 <div>
                   <h4 className="font-bold text-xs text-white">{m.name}</h4>
                   <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
-                    <span>🥩 {m.p}g Oqsil</span>
-                    <span>🍞 {m.c}g Uglevod</span>
-                    <span>🥑 {m.f}g Yog'</span>
+                    <span>🥩 {m.p}{t("g Oqsil")}</span>
+                    <span>🍞 {m.c}{t("g Uglevod")}</span>
+                    <span>🥑 {m.f}{t("g Yog'")}</span>
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="font-extrabold text-xs text-emerald-400">{m.kcal} kkal</span>
+                  <span className="font-extrabold text-xs text-emerald-400">{m.kcal} {t("kkal")}</span>
                   <span className="text-[10px] text-slate-500 block">{m.time}</span>
                 </div>
               </div>
@@ -236,10 +238,10 @@ export default function NutritionPage() {
           <div>
             <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
               <Refrigerator className="w-4 h-4 text-sky-400" />
-              "Xolodilnikda Nima Bor?" Retsepti
+              {t("\"Xolodilnikda Nima Bor?\" Retsepti")}
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Muzlatgichingizdagi bor masalliqlarni yozing — AI sizga 40g+ oqsilli tezkor retsept beradi.
+              {t("Muzlatgichingizdagi bor masalliqlarni yozing — AI sizga 40g+ oqsilli tezkor retsept beradi.")}
             </p>
           </div>
 
@@ -254,7 +256,7 @@ export default function NutritionPage() {
             onClick={handleFridgeSubmit}
             className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition"
           >
-            Retsept Generatsiya Qilish ⚡️
+            {t("Retsept Generatsiya Qilish ⚡️")}
           </button>
 
           {fridgeRecipe && (
@@ -270,23 +272,23 @@ export default function NutritionPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-400">
             <Coffee className="w-5 h-5" />
-            <h3 className="font-bold text-sm text-white">Choyxona & Kafe Survival</h3>
+            <h3 className="font-bold text-sm text-white">{t("Choyxona & Kafe Survival")}</h3>
           </div>
           <p className="text-xs text-slate-400">
-            Do'stlar bilan to'yda yoki oshdami? Eng toza tanlov uchun amaliy maslahatlar:
+            {t("Do'stlar bilan to'yda yoki oshdami? Eng toza tanlov uchun amaliy maslahatlar:")}
           </p>
 
           <div className="space-y-2 text-xs">
             <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-emerald-400 block mb-0.5">🥣 To'y Oshi:</span>
+              <span className="font-bold text-emerald-400 block mb-0.5">{t("🥣 To'y Oshi:")}</span>
               <p className="text-slate-300 text-[11px]">
-                1 porsiya osh yeyavering, faqat dumi va yog'li qismidan kamroq oling. Yoniga achichuk oling va gazli kola o'rniga ko'k choy iching.
+                {t("1 porsiya osh yeyavering, faqat dumi va yog'li qismidan kamroq oling. Yoniga achichuk oling va gazli kola o'rniga ko'k choy iching.")}
               </p>
             </div>
             <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-emerald-400 block mb-0.5">🌯 Shawarma / Lavash:</span>
+              <span className="font-bold text-emerald-400 block mb-0.5">{t("🌯 Shawarma / Lavash:")}</span>
               <p className="text-slate-300 text-[11px]">
-                "Maysiz, go'shti ko'p" qilib buyurtma qiling. Shunda oqsili ~32g, yog'i esa 2 barobar kamayadi.
+                {t("\"Maysiz, go'shti ko'p\" qilib buyurtma qiling. Shunda oqsili ~32g, yog'i esa 2 barobar kamayadi.")}
               </p>
             </div>
           </div>
@@ -298,28 +300,28 @@ export default function NutritionPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-emerald-400">
             <ShoppingCart className="w-5 h-5" />
-            <h3 className="font-bold text-sm text-white">1 Haftalik Bozorlik Savati</h3>
+            <h3 className="font-bold text-sm text-white">{t("1 Haftalik Bozorlik Savati")}</h3>
           </div>
           <p className="text-xs text-slate-400">
-            Yuqori oqsilli va arzon xaridlar:
+            {t("Yuqori oqsilli va arzon xaridlar:")}
           </p>
 
           <div className="space-y-1.5 text-xs text-slate-300">
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
               <Check className="w-4 h-4 text-emerald-400" />
-              <span>30 dona Tuxum (Kuniga 4-5 dona)</span>
+              <span>{t("30 dona Tuxum (Kuniga 4-5 dona)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
               <Check className="w-4 h-4 text-emerald-400" />
-              <span>2 kg Tovuq filesi (Ko'krak qismi)</span>
+              <span>{t("2 kg Tovuq filesi (Ko'krak qismi)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
               <Check className="w-4 h-4 text-emerald-400" />
-              <span>1 kg Qizil Yasmiq (Sho'rva va uglevod)</span>
+              <span>{t("1 kg Qizil Yasmiq (Sho'rva va uglevod)")}</span>
             </div>
             <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
               <Check className="w-4 h-4 text-emerald-400" />
-              <span>1 kg Tvorog (Kechki kazein oqsili)</span>
+              <span>{t("1 kg Tvorog (Kechki kazein oqsili)")}</span>
             </div>
           </div>
         </div>
