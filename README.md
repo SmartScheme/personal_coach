@@ -92,6 +92,6 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 | :--- | :--- |
 | Onboarding (tugmali), KBJU hisobi, reja, heatmap, arena, duel, Payme/Stars | Rasmdan Body Scan |
 | Matn bilan ovqat kiritish (30 ga yaqin o'zbek/global taom, mahalliy baza) va "Xolodilnik" | Ovqat **rasmi** tahlili |
-| | Erkin AI suhbat (murabbiy); ovozli xabar uchun Azure AI Speech (`AZURE_SPEECH_*`) yoki Groq Whisper (`GROQ_API_KEY`) |
+| | Erkin AI suhbat (murabbiy); ovozli xabar uchun Azure AI Speech (`AZURE_SPEECH_API_KEY` + `AZURE_SPEECH_REGION` (uz/ru/en avto-tanlanadi)) yoki Groq Whisper (`GROQ_API_KEY`) |
 
 Provayder `.env` dagi `AI_BASE_URL` / `AI_API_KEY` orqali almashtiriladi (OpenAI, GitHub Models, Groq, Ollama). Lokal 1B model o'zbek tilida yaroqsiz javob beradi — tavsiya etilmaydi.

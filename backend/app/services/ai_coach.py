@@ -1,3 +1,4 @@
+import asyncio
 from typing import List, Optional, Literal, Dict, Any
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
@@ -63,6 +64,7 @@ CRITICAL RULES:
 - Ask only 1 or maximum 2 related questions per turn. Never overwhelm the user.
 - Acknowledge their body scan and chosen archetype in your advice.
 - When all fields are determined, summarize their plan, set `is_onboarding_complete = True`, and invite them to open the Telegram Mini App.
+- If the findings above say onboarding is COMPLETE, SKIP the intake entirely: do not ask about goal, injuries, equipment or frequency again. Answer the user's actual question directly with concrete, practical coaching (sets, reps, exercise swaps, nutrition), using the profile given, and keep it under 120 words.
 """
 
 # --- 3. GROQ WHISPER STT (Ovozli xabarni 0.3s da matnga aylantirish) ---
@@ -110,26 +112,39 @@ async def process_coach_conversation(
 
 
 
-async def transcribe_azure_speech(voice_file_bytes: bytes) -> str:
-    """Azure AI Speech Fast Transcription: bitta so'rov, tilni nomzodlar (uz/ru/en) orasidan o'zi tanlaydi."""
-    url = f"{settings.AZURE_SPEECH_ENDPOINT.rstrip('/')}/speechtotext/transcriptions:transcribe?api-version=2024-11-15"
-    locales = [x.strip() for x in settings.AZURE_SPEECH_LOCALES.split(",") if x.strip()]
-    async with httpx.AsyncClient(timeout=30.0) as http_client:
+LOCALE_BY_LANG = {"uz": "uz-UZ", "ru": "ru-RU", "en": "en-US"}
+
+
+async def transcribe_azure_speech(voice_file_bytes: bytes, lang: str = "uz") -> str:
+    """Azure Speech short-audio REST (<=60s, barcha regionlarda). Uch tilni parallel sinab, eng ishonchlisini tanlaydi
+    (foydalanuvchi uz profilida rus tilida gapirishi mumkin)."""
+    content_type = "audio/wav; codecs=audio/pcm; samplerate=16000" if voice_file_bytes[:4] == b"RIFF" else "audio/ogg; codecs=opus"
+    url = f"https://{settings.AZURE_SPEECH_REGION}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1"
+
+    async def recognize(http_client: httpx.AsyncClient, locale: str):
         res = await http_client.post(
             url,
-            headers={"Ocp-Apim-Subscription-Key": settings.AZURE_SPEECH_API_KEY},
-            files={
-                "definition": (None, json.dumps({"locales": locales}), "application/json"),
-                "audio": ("voice.ogg", voice_file_bytes, "audio/ogg"),
-            },
+            params={"language": locale, "format": "detailed"},
+            headers={"Ocp-Apim-Subscription-Key": settings.AZURE_SPEECH_API_KEY, "Content-Type": content_type},
+            content=voice_file_bytes,
         )
         res.raise_for_status()
-        phrases = res.json().get("phrases", [])
-    return " ".join(p.get("text", "") for p in phrases).strip()
+        data = res.json()
+        best = (data.get("NBest") or [{}])[0]
+        if data.get("RecognitionStatus") != "Success" or not best.get("Display"):
+            return None
+        # foydalanuvchi tiliga kichik ustunlik: noaniq holatda o'zi tanlanadi
+        bonus = 0.05 if locale == LOCALE_BY_LANG.get(lang) else 0.0
+        return best["Confidence"] + bonus, best["Display"].strip()
+
+    async with httpx.AsyncClient(timeout=30.0) as http_client:
+        results = await asyncio.gather(*(recognize(http_client, loc) for loc in LOCALE_BY_LANG.values()))
+    ok = [r for r in results if r]
+    return max(ok)[1] if ok else ""
 
 
-async def transcribe_voice(voice_file_bytes: bytes) -> str:
+async def transcribe_voice(voice_file_bytes: bytes, lang: str = "uz") -> str:
     """Azure Speech sozlangan bo'lsa shu, aks holda Groq Whisper."""
-    if settings.AZURE_SPEECH_API_KEY and settings.AZURE_SPEECH_ENDPOINT:
-        return await transcribe_azure_speech(voice_file_bytes)
+    if settings.AZURE_SPEECH_API_KEY and settings.AZURE_SPEECH_REGION:
+        return await transcribe_azure_speech(voice_file_bytes, lang)
     return await transcribe_voice_groq(voice_file_bytes, settings.GROQ_API_KEY)

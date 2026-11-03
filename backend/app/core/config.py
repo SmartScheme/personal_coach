@@ -25,8 +25,7 @@ class Settings(BaseSettings):
 
     # Ovoz -> matn: Azure AI Speech (Fast Transcription) ustuvor, bo'lmasa Groq Whisper
     AZURE_SPEECH_API_KEY: Optional[str] = None
-    AZURE_SPEECH_ENDPOINT: Optional[str] = None  # https://<resurs>.cognitiveservices.azure.com
-    AZURE_SPEECH_LOCALES: str = "uz-UZ,ru-RU,en-US"  # avto-aniqlash nomzodlari
+    AZURE_SPEECH_REGION: Optional[str] = None  # masalan: uaenorth, westeurope
 
     # AI Keys
     OPENAI_API_KEY: str = "YOUR_OPENAI_KEY"

@@ -209,7 +209,7 @@ async def handle_voice(message: Message):
         voice = BytesIO()
         await message.bot.download(message.voice.file_id, destination=voice)
         try:
-            text = await transcribe_voice(voice.getvalue())
+            text = await transcribe_voice(voice.getvalue(), lang)
         except Exception:
             log.exception("transcription failed")
             await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
