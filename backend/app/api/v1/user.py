@@ -54,6 +54,7 @@ async def get_user_profile(
             "athlete_tier": user.athlete_tier.value,
             "preferred_mode": user.preferred_mode.value,
             "is_pro": user.is_pro,
+            "is_coach": user.is_coach,
             "streak_days": user.current_streak_days,
             "xp_points": user.xp_points,
             "rpg_rank": user.rpg_rank,

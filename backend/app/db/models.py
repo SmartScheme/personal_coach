@@ -100,7 +100,9 @@ class User(Base):
     is_pro: Mapped[bool] = mapped_column(Boolean, default=False)
     trial_used: Mapped[bool] = mapped_column(Boolean, default=False)
     pro_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    coach_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)  # B2B trenerga biriktirilgan bo'lsa
+    coach_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)  # B2B trenerga biriktirilgan bo'lsa (trenerning tg_id si)
+    is_coach: Mapped[bool] = mapped_column(Boolean, default=False)
+    coach_code: Mapped[Optional[str]] = mapped_column(String(12), unique=True, nullable=True)  # shogirdlar havolasi uchun
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 

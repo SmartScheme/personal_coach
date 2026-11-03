@@ -7,9 +7,9 @@ from aiogram.types import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import workout, nutrition, payments, payme, arena, user
+from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach
 from app.bot.bot_instance import bot, dp
-from app.bot.handlers import onboarding, start, voice_photo, payments as payments_bot
+from app.bot.handlers import coach as coach_bot, onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.redis import close_redis
@@ -24,6 +24,7 @@ async def setup_bot_ui() -> None:
             BotCommand(command="app", description="Mini App"),
             BotCommand(command="pro", description="PRO (Stars)"),
             BotCommand(command="scan", description="Body Scan"),
+            BotCommand(command="coach", description="Coach cabinet"),
             BotCommand(command="help", description="Help"),
             BotCommand(command="start", description="Start / setup"),
         ])
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI):
     dp.include_router(start.router)
     dp.include_router(voice_photo.router)
     dp.include_router(payments_bot.router)
+    dp.include_router(coach_bot.router)
     dp.include_router(onboarding.router)  # matnli catch-all oxirida bo'lishi shart
     await setup_bot_ui()
 
@@ -85,6 +87,7 @@ app.include_router(workout.router, prefix="/api/v1/workouts", tags=["Workouts"])
 app.include_router(nutrition.router, prefix="/api/v1/nutrition", tags=["Nutrition"])
 app.include_router(payments.router, prefix="/api/v1/payments", tags=["Payments"])
 app.include_router(payme.router, prefix="/api/v1/payments", tags=["Payme"])
+app.include_router(coach.router, prefix="/api/v1/coach", tags=["Coach"])
 app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
 app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
 

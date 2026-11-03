@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
+import Link from 'next/link';
 import { ErrorCard } from '@/components/ErrorCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -19,7 +20,7 @@ export default function ProfilePage() {
   const [showPaywall, setShowPaywall] = useState(false);
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
-  const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean; athlete_tier: string } | null>(null);
+  const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean; is_coach?: boolean; athlete_tier: string } | null>(null);
   const [matchPct, setMatchPct] = useState(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -104,6 +105,12 @@ export default function ProfilePage() {
           <span>{t("PRO")}</span>
         </button>
       </div>
+
+      {me?.is_coach && (
+        <Link href="/coach" className="block bg-slate-900 border border-emerald-500/40 rounded-2xl p-3 text-center text-xs font-bold text-emerald-300">
+          👥 {t('Trener kabineti')}
+        </Link>
+      )}
 
       {/* 2. Tanlangan Archetype (Hero) */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">

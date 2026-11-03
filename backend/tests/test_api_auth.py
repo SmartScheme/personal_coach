@@ -16,6 +16,8 @@ PROTECTED = [
     ("GET", "/api/v1/nutrition/today"),
     ("GET", "/api/v1/nutrition/fridge-recipe?ingredients=egg"),
     ("GET", "/api/v1/arena/status"),
+    ("GET", "/api/v1/coach/students"),
+    ("GET", "/api/v1/workouts/modes"),
     ("GET", "/api/v1/payments/config"),
     ("POST", "/api/v1/payments/stars/invoice"),
 ]

@@ -22,6 +22,9 @@ export function ErrorCard({ error, onRetry }: { error: unknown; onRetry?: () => 
   } else if (status === 404) {
     title = 'Avval botda ro‘yxatdan o‘ting';
     text = "Botga o'tib /start bosing, til va qahramonni tanlang — keyin bu yerga qayting.";
+  } else if (status === 403) {
+    title = 'Kabinet yoqilmagan';
+    text = "Botga /coach yuboring — trener kabineti yoqiladi.";
   } else if (status === 402) {
     title = 'PRO kerak';
     text = "1-kungi mashq bepul edi. Davom etish uchun PRO obunani yoqing.";

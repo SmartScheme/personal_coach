@@ -23,6 +23,17 @@ MESSAGES = {
     "pro_ok": {"uz": "⭐️ PRO faollashtirildi! Cheksiz reja ochildi.", "ru": "⭐️ PRO активирован! Безлимитный план открыт.", "en": "⭐️ PRO activated! Your unlimited plan is unlocked."},
     "duel_started": {"uz": "🥊 {name} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.", "ru": "🥊 30-дневная дуэль 1v1 с {name} началась! Балл за каждый активный день.", "en": "🥊 30-day 1v1 duel with {name} has started! +1 point per active day."},
     "duel_accepted": {"uz": "🥊 {name} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!", "ru": "🥊 {name} принял(а) вызов — 30-дневная дуэль началась!", "en": "🥊 {name} accepted your challenge — the 30-day duel has started!"},
+    "coach_on": {
+        "uz": "🏋️ Trener kabineti yoqildi!\nShogirdlaringizga shu havolani yuboring:\n{link}\n\nShogirdlar: {n}/{max}. Ro'yxat: /students",
+        "ru": "🏋️ Кабинет тренера включён!\nОтправьте ученикам эту ссылку:\n{link}\n\nУченики: {n}/{max}. Список: /students",
+        "en": "🏋️ Coach cabinet enabled!\nSend this link to your students:\n{link}\n\nStudents: {n}/{max}. List: /students",
+    },
+    "coach_none": {"uz": "Hali shogird yo'q. Havolani yuboring: {link}", "ru": "Учеников пока нет. Отправьте ссылку: {link}", "en": "No students yet. Share your link: {link}"},
+    "coach_header": {"uz": "👥 Shogirdlar ({n}/{max}):", "ru": "👥 Ученики ({n}/{max}):", "en": "👥 Students ({n}/{max}):"},
+    "coach_not": {"uz": "Avval /coach bilan trener kabinetini yoqing.", "ru": "Сначала включите кабинет тренера: /coach", "en": "Enable the coach cabinet first with /coach"},
+    "coach_linked": {"uz": "✅ Siz {name} trenerning shogirdi bo'ldingiz!", "ru": "✅ Вы стали учеником тренера {name}!", "en": "✅ You are now a student of coach {name}!"},
+    "coach_new_student": {"uz": "🆕 Yangi shogird: {name}", "ru": "🆕 Новый ученик: {name}", "en": "🆕 New student: {name}"},
+    "coach_full": {"uz": "Bu trenerning joylari to'lgan.", "ru": "У этого тренера нет свободных мест.", "en": "This coach has no free slots."},
 }
 
 

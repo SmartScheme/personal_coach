@@ -1,7 +1,8 @@
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import CommandObject, CommandStart
-from sqlalchemy import select
+from sqlalchemy import func, select
+from app.bot.handlers.coach import MAX_STUDENTS
 from app.core.database import async_session_maker
 from app.db.models import GymDuel, User
 from app.services.messages import msg
@@ -63,7 +64,27 @@ async def handle_start(message: Message, command: CommandObject):
                 else:
                     challenger_lang = challenger.lang
                     session.add(GymDuel(challenger_id=challenger.id, opponent_id=user.id, duration_days=30))
+        # Trener havolasi: /start coach_<kod> => shogird sifatida biriktiriladi (25 tagacha)
+        coach_event = None
+        if arg.startswith("coach_"):
+            coach = (await session.execute(select(User).where(User.coach_code == arg[6:], User.is_coach.is_(True)))).scalar_one_or_none()
+            if coach and coach.tg_id != tg_user.id:
+                count = (await session.execute(select(func.count()).select_from(User).where(User.coach_id == coach.tg_id))).scalar_one()
+                if count >= MAX_STUDENTS and user.coach_id != coach.tg_id:
+                    coach_event = ("full", None)
+                else:
+                    user.coach_id = coach.tg_id
+                    coach_event = ("linked", coach)
+        user_lang = user.lang
         await session.commit()
+
+    if coach_event:
+        kind, coach = coach_event
+        if kind == "full":
+            await message.answer(msg("coach_full", user_lang))
+        else:
+            await message.answer(msg("coach_linked", user_lang, name=coach.full_name or coach.username or "—"))
+            await message.bot.send_message(coach.tg_id, msg("coach_new_student", coach.lang, name=tg_user.full_name or tg_user.username or tg_user.id))
 
     if challenger:
         who = f"@{tg_user.username}" if tg_user.username else tg_user.full_name

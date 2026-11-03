@@ -1,5 +1,13 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  'Kabinet yoqilmagan': 'Кабинет не включён',
+  "Botga /coach yuboring — trener kabineti yoqiladi.": 'Отправьте боту /coach — кабинет тренера включится.',
+  "Trener kabineti": "Кабинет тренера",
+  "Shogirdlar": "Ученики",
+  "Shogirdlar uchun havolani yuborish": "Отправить ссылку ученикам",
+  "Hali shogird yo'q. Havolani yuboring — qo'shilganlar shu yerda ko'rinadi.": "Учеников пока нет. Отправьте ссылку — присоединившиеся появятся здесь.",
+  "Men bilan mashq qil: trenerim kabinetiga qo'shil 💪": "Тренируйся со мной: присоединяйся к кабинету моего тренера 💪",
+  "Coach cabinet is not enabled. Send /coach to the bot.": "Кабинет тренера не включён. Отправьте /coach боту.",
   "Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring.": 'Слишком много запросов. Попробуйте через минуту.',
   "Yog' foizi (BF%):": 'Процент жира (BF%):',
   'Sizda faol duel bor': 'У вас уже есть активная дуэль',
@@ -182,6 +190,14 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  'Kabinet yoqilmagan': 'Cabinet not enabled',
+  "Botga /coach yuboring — trener kabineti yoqiladi.": 'Send /coach to the bot to enable the coach cabinet.',
+  "Trener kabineti": "Coach cabinet",
+  "Shogirdlar": "Students",
+  "Shogirdlar uchun havolani yuborish": "Send invite link to students",
+  "Hali shogird yo'q. Havolani yuboring — qo'shilganlar shu yerda ko'rinadi.": "No students yet. Share the link — those who join will show up here.",
+  "Men bilan mashq qil: trenerim kabinetiga qo'shil 💪": "Train with me: join my coach cabinet 💪",
+  "Coach cabinet is not enabled. Send /coach to the bot.": "Coach cabinet is not enabled. Send /coach to the bot.",
   "Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring.": 'Too many requests. Try again in a minute.',
   "Yog' foizi (BF%):": 'Body fat (BF%):',
   'Sizda faol duel bor': 'You already have an active duel',
