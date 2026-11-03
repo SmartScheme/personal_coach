@@ -37,8 +37,11 @@ async def setup_bot_ui() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: jadvallar, qahramon/mashqlar bazasi, bot routerlari, proaktiv eslatmalar
-    if settings.ENVIRONMENT != "development" and settings.WEBHOOK_SECRET == "change-me-in-production":
-        raise RuntimeError("Production'da WEBHOOK_SECRET ni o'zgartiring (.env)")
+    if settings.ENVIRONMENT != "development":
+        if len(settings.WEBHOOK_SECRET) < 16 or settings.WEBHOOK_SECRET == "change-me-in-production":
+            raise RuntimeError("Production'da WEBHOOK_SECRET (>=16 belgi) ni o'zgartiring (.env)")
+        if settings.TELEGRAM_BOT_TOKEN.startswith("1234567890:"):
+            raise RuntimeError("Production'da haqiqiy TELEGRAM_BOT_TOKEN kerak (.env)")
     if settings.ENVIRONMENT == "development":
         await init_db()  # prod'da sxemani `alembic upgrade head` yaratadi
     await seed_reference_data()
@@ -72,7 +75,11 @@ async def lifespan(app: FastAPI):
     await bot.session.close()
 
 
-app = FastAPI(title=settings.PROJECT_NAME, version="1.0.0", lifespan=lifespan)
+_dev = settings.ENVIRONMENT == "development"
+app = FastAPI(
+    title=settings.PROJECT_NAME, version="1.0.0", lifespan=lifespan,
+    docs_url="/docs" if _dev else None, redoc_url=None, openapi_url="/openapi.json" if _dev else None,
+)
 
 # Auth header orqali (X-Telegram-Init-Data), cookie yo'q => credentials kerak emas
 app.add_middleware(

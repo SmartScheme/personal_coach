@@ -1,14 +1,16 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.db.models import GymDuel, User
-from app.services.progress import BOSS_EXERCISES, BOSS_XP, best_pr, boss_done_this_month, rank_info
+from app.bot.bot_instance import bot
+from app.services.messages import msg
+from app.services.progress import BOSS_XP, best_pr, boss_done_this_month, boss_target, rank_info
 
 router = APIRouter()
 
@@ -59,7 +61,7 @@ async def get_arena_status(
         "invite_link": f"https://t.me/{settings.BOT_USERNAME}?start=duel_{user.tg_id}",
         "boss_fight": {
             "title": "Oylik Boss Fight",
-            "challenge": f"Survival rejimida {BOSS_EXERCISES} ta mashqni to'liq yakunlang (har mashqda kamida 1 set).",
+            "target": boss_target(user),
             "reward_xp": BOSS_XP,
             "done": await boss_done_this_month(db, user),
         },
@@ -78,16 +80,14 @@ async def create_gym_duel(
         raise HTTPException(status_code=409, detail="Sizda faol duel bor")
 
     clean_user = opponent_username.replace("@", "").strip()
-    opponent = (await db.execute(select(User).where(User.username == clean_user))).scalar_one_or_none()
+    opponent = (await db.execute(select(User).where(func.lower(User.username) == clean_user.lower()))).scalar_one_or_none()
     link = f"https://t.me/{settings.BOT_USERNAME}?start=duel_{user.tg_id}"
 
-    if not opponent:
-        # Do'st hali botga kirmagan: havola orqali kirsa duel avtomat ochiladi
-        return {"status": "pending_invite", "invite_link": link}
-    if opponent.id == user.id:
+    if opponent and opponent.id == user.id:
         raise HTTPException(status_code=422, detail="O'zingiz bilan duel qilib bo'lmaydi")
-    if await _active_duel(db, opponent):
-        raise HTTPException(status_code=409, detail="Raqibning faol dueli bor")
-
-    db.add(GymDuel(challenger_id=user.id, opponent_id=opponent.id, duration_days=30, status="active"))
-    return {"status": "active", "opponent": f"@{clean_user}"}
+    if opponent:  # rozilik: duel faqat raqib havolani bosib /start qilganda boshlanadi (majburan emas)
+        try:
+            await bot.send_message(opponent.tg_id, msg("duel_invite", opponent.lang, name=user.full_name or user.username or "—", link=link))
+        except Exception:
+            pass
+    return {"status": "pending_invite", "invite_link": link}

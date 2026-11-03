@@ -1,3 +1,4 @@
+import html
 import secrets
 from datetime import datetime, timezone
 
@@ -57,5 +58,5 @@ async def handle_students(message: Message):
         for s in students:
             idle = (now - s.streak_last_date).days if s.streak_last_date else None
             status = "—" if idle is None else ("🟢" if idle <= 1 else "🟡" if idle <= 3 else "🔴")
-            lines.append(f"{status} {s.full_name or s.username or s.tg_id} · 🔥{s.current_streak_days}")
+            lines.append(f"{status} {html.escape(str(s.full_name or s.username or s.tg_id))} · 🔥{s.current_streak_days}")
     await message.answer("\n".join(lines))

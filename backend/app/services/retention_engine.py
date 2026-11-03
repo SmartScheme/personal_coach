@@ -1,6 +1,7 @@
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 from app.db.models import User
+from app.core.timeutil import local_tz
 from app.services.messages import msg
 
 def update_daily_streak(user: User) -> Dict[str, Any]:
@@ -9,7 +10,7 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
     'Streak' hisobini yangilaydi.
     """
     now = datetime.now(timezone.utc)
-    today = now.date()
+    today = now.astimezone(local_tz()).date()
 
     if not user.streak_last_date:
         user.current_streak_days = 1
@@ -17,7 +18,7 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
         user.streak_last_date = now
         return {"streak": 1, "status": "started", "msg_uz": "🔥 1-kunlik oloving yoqildi!"}
 
-    last_date = user.streak_last_date.date()
+    last_date = user.streak_last_date.astimezone(local_tz()).date()
     diff_days = (today - last_date).days
 
     if diff_days == 0:

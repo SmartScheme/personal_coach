@@ -35,7 +35,7 @@ DISHES: List[Tuple[Tuple[str, ...], str, int, int, float, float, float]] = [
 
 _GRAMS = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:g|gr|gram|gramm|г|гр|грамм|ml|мл)\b", re.I)
 _COUNT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ta|dona|шт|x|х|порци\w*|porsiya|piece|pcs)?\b", re.I)
-_SPLIT = re.compile(r",|;|\+|&|\bva\b|\bи\b|\band\b|\bbilan\b|\bhamda\b|\n", re.I)
+_SPLIT = re.compile(r"(?<!\d),|,(?!\d)|;|\+|&|\bva\b|\bи\b|\band\b|\bbilan\b|\bhamda\b|\n", re.I)
 
 
 NAME_I18N = {
@@ -69,7 +69,7 @@ def parse_meal(text: str, lang: str = "uz") -> Optional[dict]:
     for seg in _SPLIT.split(_norm(text)):
         matched = False
         for keys, name, portion_g, kcal, p, c, f in DISHES:
-            if not any(k in seg for k in keys):
+            if not any(re.search(rf"(?<!\w){re.escape(k)}\w{{0,4}}(?!\w)", seg) for k in keys):
                 continue
             grams = _GRAMS.search(seg)
             if grams:

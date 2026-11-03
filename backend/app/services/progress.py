@@ -1,14 +1,21 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.timeutil import local_month_start_utc
 from app.db.models import DifficultyMode, Exercise, GymDuel, User, WorkoutSession
 
 RANKS = [(0, "Novice"), (100, "Warrior"), (500, "Elite"), (1500, "Titan"), (4000, "Legend")]
 BOSS_XP = 500
-BOSS_EXERCISES = 10  # Survival rejimidagi to'liq seans
+
+
+def boss_target(user: User) -> int:
+    """Boss Fight: foydalanuvchi darajasidagi Survival rejimining to'liq mashq soni (Rookie 7, Warrior 8, Titan 10)."""
+    from app.services.workout_engine import TIER_DIFFICULTY_MATRIX
+
+    return TIER_DIFFICULTY_MATRIX[user.athlete_tier][DifficultyMode.SURVIVAL]["total"]
 
 
 def rank_info(xp: int) -> dict:
@@ -24,12 +31,12 @@ def rank_info(xp: int) -> dict:
 
 async def boss_done_this_month(db: AsyncSession, user: User) -> bool:
     """Boss Fight: shu oyda Survival rejimida 10 ta mashqli to'liq seans bajarilganmi."""
-    month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = local_month_start_utc()
     stmt = select(func.count()).select_from(WorkoutSession).where(
         WorkoutSession.user_id == user.id,
         WorkoutSession.is_completed.is_(True),
         WorkoutSession.mode_used == DifficultyMode.SURVIVAL,
-        WorkoutSession.total_exercises >= BOSS_EXERCISES,
+        WorkoutSession.total_exercises >= boss_target(user),
         WorkoutSession.created_at >= month_start,
     )
     return (await db.execute(stmt)).scalar_one() > 0
@@ -59,8 +66,18 @@ async def best_pr(db: AsyncSession, user: User) -> Optional[dict]:
     return {"exercise_id": ex_id, "exercise": name, "weight": best[ex_id]}
 
 
+async def expire_duels(db: AsyncSession) -> None:
+    """Muddati tugagan faol duellarni yopadi (ball qo'shish va yangi duel ochishdan oldin chaqiriladi)."""
+    now = datetime.now(timezone.utc)
+    for d in (await db.execute(select(GymDuel).where(GymDuel.status == "active"))).scalars().all():
+        if now >= d.started_at + timedelta(days=d.duration_days):
+            d.status = "completed"
+    await db.flush()
+
+
 async def add_duel_point(db: AsyncSession, user: User) -> None:
     """Faol duel bo'lsa, bugungi birinchi faollik uchun +1 ball."""
+    await expire_duels(db)
     duel = (
         await db.execute(
             select(GymDuel)
@@ -73,10 +90,8 @@ async def add_duel_point(db: AsyncSession, user: User) -> None:
     ).scalar_one_or_none()
     if not duel:
         return
-    if duel.challenger_id == user.id:
-        duel.challenger_score += 1
-    else:
-        duel.opponent_score += 1
+    col = GymDuel.challenger_score if duel.challenger_id == user.id else GymDuel.opponent_score
+    await db.execute(update(GymDuel).where(GymDuel.id == duel.id).values({col.key: col + 1}))  # atomik: yo'qolgan yangilanish yo'q
 
 
 AVATAR_LABELS = ["Dehydrated", "Skinny", "Fit", "Pumped", "Titan"]

@@ -221,3 +221,21 @@ def test_localized_streak_and_decay():
     old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     alerts = detect_muscle_decay_alerts(_user(last_muscle_train_dates={"chest": old}), "en")
     assert len(alerts) == 1 and "7 days" in alerts[0]
+
+
+# --- Review tuzatishlari ---
+def test_local_food_word_boundaries_and_decimal_comma():
+    from app.services.local_food import parse_meal
+
+    assert [n for n in parse_meal("nonushta 2 tuxum")["names"]] == ["Tuxum ×2"]  # 'non' nonushta ichida emas
+    m = parse_meal("1,5 ta non")
+    assert m["names"] == ["Non ×1.5"]
+    assert parse_meal("Toshkent shahri") is None  # 'osh' Toshkent ichida emas
+
+
+def test_boss_target_per_tier():
+    from app.db.models import AthleteTier
+    from app.services.progress import boss_target
+
+    for tier, n in ((AthleteTier.ROOKIE, 7), (AthleteTier.WARRIOR, 8), (AthleteTier.TITAN, 10)):
+        assert boss_target(SimpleNamespace(athlete_tier=tier)) == n

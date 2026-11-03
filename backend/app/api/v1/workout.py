@@ -7,10 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, pro_active
+from app.core.deps import get_current_user, lock_user, pro_active
+from app.core.ratelimit import rate_limit
 from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
-from app.services.progress import BOSS_EXERCISES, BOSS_XP, add_duel_point, boss_done_this_month, rank_info
+from app.services.progress import BOSS_XP, add_duel_point, boss_done_this_month, boss_target, rank_info
 from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
     TIER_DIFFICULTY_MATRIX,
@@ -104,6 +105,12 @@ async def get_today_workout(
                 seen.add(ex.primary_muscle)
             if len(chosen) == n:
                 break
+        # Yetarli turli mushak bo'lmasa (filtr/jihoz), qolganlarni shu turdagi boshqa mashqlar bilan to'ldiramiz
+        for ex in exercises:
+            if len(chosen) >= n:
+                break
+            if ex.is_compound == is_compound and ex not in chosen:
+                chosen.append(ex)
         return chosen
 
     selected = pick(True, matrix["compounds"]) + pick(False, matrix["isolations"])
@@ -125,8 +132,10 @@ async def get_today_workout(
         item["video_webm_url"] = ex.video_webm_url
         item["cues"] = getattr(ex, f"cues_{lang}", ex.cues_uz)
         item["equipment"] = ex.equipment
-        item["swap_options"] = [  # 1-Tap almashtirish: nom va uskuna bilan
+        item["swap_options"] = [  # 1-Tap almashtirish: nom, uskuna, mushak va ko'rsatmalar bilan
             {
+                "primary_muscle": by_id[opt["id"]].primary_muscle,
+                "cues": getattr(by_id[opt["id"]], f"cues_{lang}", by_id[opt["id"]].cues_uz),
                 "id": opt["id"],
                 "name": getattr(by_id[opt["id"]], f"name_{lang}"),
                 "equipment": by_id[opt["id"]].equipment,
@@ -161,9 +170,14 @@ class SetLog(BaseModel):
     done: bool = True
 
 
+class WarmupLog(BaseModel):
+    weight: float = Field(ge=0, le=1000)
+    reps: int = Field(ge=0, le=200)
+
+
 class ExerciseLog(BaseModel):
     exercise_id: str = Field(max_length=64)
-    warmup_sets: list = Field(default_factory=list, max_length=10)
+    warmup_sets: List[WarmupLog] = Field(default_factory=list, max_length=10)
     working_sets: List[SetLog] = Field(max_length=15)
 
 
@@ -173,13 +187,14 @@ class CompleteWorkout(BaseModel):
     exercises: List[ExerciseLog] = Field(min_length=1, max_length=15)
 
 
-@router.post("/complete")
+@router.post("/complete", dependencies=[Depends(rate_limit("complete", 30))])
 async def complete_workout(
     body: CompleteWorkout,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Mashg'ulotni saqlaydi: kundalik, heatmap charchog'i, streak va XP yangilanadi."""
+    user = await lock_user(db, user)
     if not pro_active(user) and await _completed_count(db, user) >= 1:
         raise HTTPException(status_code=402, detail="paywall: PRO required")
 
@@ -201,10 +216,12 @@ async def complete_workout(
 
     user.muscle_fatigue_state = state  # JSONB: yangi dict biriktiriladi, aks holda o'zgarish saqlanmaydi
     user.last_muscle_train_dates = last_dates
-    done_exercises = sum(1 for e in body.exercises if any(s.done for s in e.working_sets))
+    done_exercises = len({e.exercise_id for e in body.exercises if any(s.done for s in e.working_sets)})
+    if done_exercises == 0:
+        raise HTTPException(status_code=422, detail="Mark at least one set as done")
     boss_cleared = (
         body.mode == DifficultyMode.SURVIVAL
-        and done_exercises >= BOSS_EXERCISES
+        and done_exercises >= boss_target(user)
         and not await boss_done_this_month(db, user)
     )
     xp_gained = XP_PER_WORKOUT + (BOSS_XP if boss_cleared else 0)

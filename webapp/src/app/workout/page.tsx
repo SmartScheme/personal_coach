@@ -30,6 +30,8 @@ interface SwapOption {
   name: string;
   equipment: string;
   weight_ratio: number;
+  primary_muscle?: string;
+  cues?: string[];
 }
 
 interface Exercise {
@@ -72,12 +74,17 @@ export default function WorkoutPage() {
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'paywall' | 'error'>('loading');
   const [loadError, setLoadError] = useState<unknown>(null);
   const [finishedMsg, setFinishedMsg] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
   useEffect(() => {
     let cancelled = false;
     setLoadState('loading');
     setActiveExIndex(0);
+    setFinishedMsg(null);
+    setCompleteError(null);
     api(`/workouts/today?mode=${mode}`)
       .then((data) => {
         if (cancelled) return;
@@ -95,7 +102,7 @@ export default function WorkoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, reloadKey]);
 
   // Taymer hisobi
   useEffect(() => {
@@ -152,9 +159,10 @@ export default function WorkoutPage() {
 
   const currentExercise = exercises[activeExIndex];
 
-  // 1-Tap Trenajor almashtirish: birinchi muqobil mashq, vazn weight_ratio bo'yicha
+  // 1-Tap Trenajor almashtirish: rejadagi mashqlarda yo'q birinchi muqobil; vazn weight_ratio bo'yicha, orqaga qaytish mumkin
   const swapEquipment = () => {
-    const opt = currentExercise?.swaps[0];
+    const taken = new Set(exercises.map((e) => e.id));
+    const opt = currentExercise?.swaps.find((o) => !taken.has(o.id));
     if (!opt) {
       triggerNotificationFeedback('warning');
       return;
@@ -166,7 +174,19 @@ export default function WorkoutPage() {
       id: opt.id,
       name: opt.name,
       equipment: opt.equipment,
-      swaps: [],
+      muscle: opt.primary_muscle ?? currentExercise.muscle,
+      cues: opt.cues ?? currentExercise.cues,
+      warmups: [], // eski mashq uchun hisoblangan razminka yangisiga mos emas
+      swaps: [
+        {
+          id: currentExercise.id,
+          name: currentExercise.name,
+          equipment: currentExercise.equipment,
+          weight_ratio: 1 / opt.weight_ratio,
+          primary_muscle: currentExercise.muscle,
+          cues: currentExercise.cues,
+        },
+      ],
       workingSets: currentExercise.workingSets.map((s) => ({
         ...s,
         weight: Math.round((s.weight * opt.weight_ratio) / 2.5) * 2.5,
@@ -177,7 +197,16 @@ export default function WorkoutPage() {
 
   const anySetDone = exercises.some((e) => e.workingSets.some((s) => s.isDone));
 
+  const changeMode = (m: DifficultyMode) => {
+    if (m === mode) return;
+    if (anySetDone && !finishedMsg && !window.confirm(t("Joriy mashg'ulot natijalari yo'qoladi. Rejimni almashtiraymi?"))) return;
+    setMode(m);
+  };
+
   const finishWorkout = async () => {
+    if (finishing) return; // ikki marta bosishdan himoya
+    setFinishing(true);
+    setCompleteError(null);
     triggerHaptic('heavy');
     try {
       const res = await apiPost('/workouts/complete', {
@@ -192,19 +221,30 @@ export default function WorkoutPage() {
       setFinishedMsg(t('+{xp} XP • 🔥 {days}-kunlik olov', { xp: res.xp_gained, days: res.streak_info.streak }));
     } catch (e) {
       triggerNotificationFeedback('error');
-      setLoadError(e);
-      setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
+      if (e instanceof ApiError && e.status === 402) {
+        setLoadError(e);
+        setLoadState('paywall');
+      } else {
+        // kiritilgan setlar yo'qolmasin: sahifa o'z holicha qoladi, xabar ko'rsatiladi
+        setCompleteError(t("Mashg'ulot saqlanmadi. Internetni tekshirib, qayta urinib ko'ring."));
+      }
+    } finally {
+      setFinishing(false);
     }
   };
 
   if (loadState !== 'ready' || !currentExercise) {
     return (
       <div className="space-y-4">
-        <ModeSelector selectedMode={mode} onSelect={(m) => setMode(m)} />
+        <ModeSelector selectedMode={mode} onSelect={changeMode} />
         {loadState === 'loading' ? (
           <p className="text-center text-sm text-slate-400 py-6">{t("Reja tayyorlanmoqda…")}</p>
+        ) : loadState === 'ready' ? (
+          <p className="text-center text-sm text-slate-400 py-6">
+            {t("Bugun uchun mashq topilmadi. Botda /start orqali jihoz yoki jarohat sozlamasini o'zgartiring.")}
+          </p>
         ) : (
-          <ErrorCard error={loadError} onRetry={() => setMode(mode)} />
+          <ErrorCard error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
         )}
       </div>
     );
@@ -232,7 +272,7 @@ export default function WorkoutPage() {
         )}
       </div>
 
-      <ModeSelector selectedMode={mode} onSelect={(m) => setMode(m)} />
+      <ModeSelector selectedMode={mode} onSelect={changeMode} />
 
       {/* 2. Mashqlar Tabs (1 dan N gacha) */}
       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
@@ -414,12 +454,13 @@ export default function WorkoutPage() {
           ) : (
             <button
               onClick={finishWorkout}
-              disabled={!anySetDone}
+              disabled={!anySetDone || finishing}
               className="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm disabled:opacity-40 active:scale-95 transition"
             >
               {t("Mashg'ulotni yakunlash")}
             </button>
           )}
+          {completeError && <p className="text-xs text-rose-400 text-center">{completeError}</p>}
           {!finishedMsg && !anySetDone && (
             <p className="text-[10px] text-slate-500 text-center">{t("Avval kamida bitta setni ✓ bilan belgilang")}</p>
           )}

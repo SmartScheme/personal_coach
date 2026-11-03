@@ -8,6 +8,7 @@ from app.bot.bot_instance import bot
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, pro_active
+from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
 from app.services.region_engine import REGION_CONFIGS
 
@@ -33,7 +34,7 @@ async def get_payment_config(user: User = Depends(get_current_user)):
     }
 
 
-@router.post("/stars/invoice")
+@router.post("/stars/invoice", dependencies=[Depends(rate_limit("checkout", 10))])
 async def create_stars_invoice(user: User = Depends(get_current_user)):
     """TMA uchun Telegram Stars invoice havolasi (tg.openInvoice). PRO bot'dagi successful_payment orqali yoqiladi."""
     link = await bot.create_invoice_link(
@@ -47,7 +48,7 @@ async def create_stars_invoice(user: User = Depends(get_current_user)):
     return {"invoice_link": link}
 
 
-@router.post("/payme/checkout")
+@router.post("/payme/checkout", dependencies=[Depends(rate_limit("checkout", 10))])
 async def create_payme_checkout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Buyurtma yaratadi va Payme to'lov sahifasi havolasini qaytaradi. PRO Payme callback (PerformTransaction) da yoqiladi."""
     if not (settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY):

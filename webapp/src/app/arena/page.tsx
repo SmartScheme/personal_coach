@@ -13,7 +13,7 @@ interface ArenaStatus {
   current_streak: number;
   invite_link: string;
   active_duel: { my_score: number; opponent_score: number; opponent_name: string; days_left: number } | null;
-  boss_fight: { challenge: string; reward_xp: number; done: boolean };
+  boss_fight: { target: number; reward_xp: number; done: boolean };
   best_pr: { exercise: string; weight: number } | null;
 }
 
@@ -158,7 +158,7 @@ export default function ArenaPage() {
           <ShieldAlert className="w-5 h-5" />
           <h3 className="font-bold text-sm text-white">{t("Oylik Boss Fight")}</h3>
         </div>
-        <p className="text-xs text-slate-300">{t("Survival rejimida {n} ta mashqni to'liq yakunlang (har mashqda kamida 1 set).", { n: 10 })}</p>
+        <p className="text-xs text-slate-300">{t("Survival rejimida {n} ta mashqni to'liq yakunlang (har mashqda kamida 1 set).", { n: boss.target })}</p>
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-400">
             {t("Mukofot:")} <strong className="text-amber-400">+{boss.reward_xp} {t("XP")}</strong>
@@ -191,7 +191,7 @@ export default function ArenaPage() {
             <button
               onClick={() => {
                 triggerHaptic('heavy');
-                shareLink(`https://t.me/${process.env.NEXT_PUBLIC_BOT_USERNAME ?? ''}`, `🔥 Yangi rekord: ${pr.exercise} — ${pr.weight} kg! Peak AI Coach bilan.`);
+                shareLink(`https://t.me/${process.env.NEXT_PUBLIC_BOT_USERNAME ?? 'telegram'}`, t('🔥 Yangi rekord: {ex} — {kg} kg!', { ex: pr.exercise, kg: pr.weight }));
               }}
               className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5"
             >

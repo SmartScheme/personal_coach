@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, lock_user
 from app.core.ratelimit import rate_limit
+from app.core.timeutil import local_day_start_utc
 from app.db.models import MealLog, User
 from app.services.ai_client import ai_configured
 from app.services.ai_vision import analyze_food_dish, fridge_recipe_ai
@@ -29,6 +30,7 @@ async def analyze_food(
     db: AsyncSession = Depends(get_db),
 ):
     """Mini App ichidan ovqat rasmi yoki tavsifini yuborib KBJU olish (rasm RAM'da qoladi)"""
+    user = await lock_user(db, user)
     if not file and not notes:
         raise HTTPException(status_code=422, detail="Send a photo or notes")
 
@@ -39,6 +41,8 @@ async def analyze_food(
         content = await file.read(MAX_IMAGE_BYTES + 1)
         if len(content) > MAX_IMAGE_BYTES:
             raise HTTPException(status_code=413, detail="Image too large (max 5MB)")
+        if not (content[:3] == b"\xff\xd8\xff" or content[:8] == b"\x89PNG\r\n\x1a\n" or (content[:4] == b"RIFF" and content[8:12] == b"WEBP")):
+            raise HTTPException(status_code=415, detail="Only JPEG, PNG or WebP images are accepted")
         image_io = BytesIO(content)
 
     try:
@@ -81,7 +85,7 @@ async def today_meals(
     db: AsyncSession = Depends(get_db),
 ):
     """Bugungi ovqatlar va KBJU yig'indisi (maqsadga nisbatan)"""
-    start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = local_day_start_utc()
     meals = (
         await db.execute(
             select(MealLog)

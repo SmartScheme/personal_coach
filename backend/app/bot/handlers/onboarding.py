@@ -1,8 +1,10 @@
+import html
 import json
 import logging
 import re
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy import select
@@ -131,9 +133,12 @@ async def handle_step(callback: CallbackQuery):
         profile = dict(user.ai_profile or {})
 
         if step == "skipscan":
+            if user.is_onboarded or profile.get("step"):  # eskirgan tugma
+                await callback.answer()
+                return
             profile["step"] = "goal"
             next_step = "goal"
-        elif step in STEPS and value in {v for v, _ in OPT["uz"][step]}:
+        elif step in STEPS and profile.get("step") == step and value in {v for v, _ in OPT["uz"][step]}:
             if step == "tier":
                 user.athlete_tier = AthleteTier(value)
             profile[step] = value
@@ -147,8 +152,11 @@ async def handle_step(callback: CallbackQuery):
         await session.commit()
 
     markup = _keyboard(lang, next_step) if next_step in STEPS else None
-    await callback.message.edit_text(t(lang, next_step), reply_markup=markup)
     await callback.answer()
+    try:
+        await callback.message.edit_text(t(lang, next_step), reply_markup=markup)
+    except TelegramBadRequest:  # ikki marta bosish: 'message is not modified'
+        pass
 
 
 def parse_stats(text: str):
@@ -232,7 +240,7 @@ async def handle_text(message: Message):
             return
 
         text = await coach_reply(user, message.text)
-    await message.answer(text)
+    await message.answer(html.escape(text))
 
 
 async def _lang_of(tg_id: int) -> str:

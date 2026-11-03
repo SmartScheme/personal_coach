@@ -1,3 +1,5 @@
+import html
+
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import CommandObject, CommandStart
@@ -7,7 +9,8 @@ from app.core.database import async_session_maker
 from app.db.models import GymDuel, User
 from app.services.messages import msg
 from app.services.region_engine import detect_user_region
-from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard
+from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard, get_webapp_keyboard
+from app.services.progress import expire_duels
 
 router = Router()
 
@@ -47,6 +50,8 @@ async def handle_start(message: Message, command: CommandObject):
         challenger = None
         challenger_lang = "uz"
         arg = command.args or ""
+        if arg.startswith("duel_"):
+            await expire_duels(session)
         if arg.startswith("duel_") and arg[5:].isdigit() and int(arg[5:]) != tg_user.id:
             challenger = (await session.execute(select(User).where(User.tg_id == int(arg[5:])))).scalar_one_or_none()
             if challenger:
@@ -76,6 +81,7 @@ async def handle_start(message: Message, command: CommandObject):
                     user.coach_id = coach.tg_id
                     coach_event = ("linked", coach)
         user_lang = user.lang
+        user_onboarded = user.is_onboarded
         await session.commit()
 
     if coach_event:
@@ -83,13 +89,17 @@ async def handle_start(message: Message, command: CommandObject):
         if kind == "full":
             await message.answer(msg("coach_full", user_lang))
         else:
-            await message.answer(msg("coach_linked", user_lang, name=coach.full_name or coach.username or "—"))
-            await message.bot.send_message(coach.tg_id, msg("coach_new_student", coach.lang, name=tg_user.full_name or tg_user.username or tg_user.id))
+            await message.answer(msg("coach_linked", user_lang, name=html.escape(str(coach.full_name or coach.username or "—"))))
+            await message.bot.send_message(coach.tg_id, msg("coach_new_student", coach.lang, name=html.escape(str(tg_user.full_name or tg_user.username or tg_user.id))))
 
     if challenger:
-        who = f"@{tg_user.username}" if tg_user.username else tg_user.full_name
-        await message.answer(msg("duel_started", detected_lang, name=challenger.full_name or "—"))
+        who = html.escape(f"@{tg_user.username}" if tg_user.username else tg_user.full_name)
+        await message.answer(msg("duel_started", detected_lang, name=html.escape(challenger.full_name or "—")))
         await message.bot.send_message(challenger.tg_id, msg("duel_accepted", challenger_lang, name=who))
+
+    if user_onboarded:  # sozlangan foydalanuvchi /start bosganda onboarding holati buzilmaydi
+        await message.answer(msg("welcome_back", user_lang), reply_markup=get_webapp_keyboard(user_lang))
+        return
 
     welcome_text = {
         "uz": (

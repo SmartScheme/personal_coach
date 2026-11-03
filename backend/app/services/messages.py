@@ -23,6 +23,16 @@ MESSAGES = {
     "pro_ok": {"uz": "⭐️ PRO faollashtirildi! Cheksiz reja ochildi.", "ru": "⭐️ PRO активирован! Безлимитный план открыт.", "en": "⭐️ PRO activated! Your unlimited plan is unlocked."},
     "duel_started": {"uz": "🥊 {name} bilan 30 kunlik 1v1 duel boshlandi! Ball: har faol kun +1.", "ru": "🥊 30-дневная дуэль 1v1 с {name} началась! Балл за каждый активный день.", "en": "🥊 30-day 1v1 duel with {name} has started! +1 point per active day."},
     "duel_accepted": {"uz": "🥊 {name} chaqiruvingizni qabul qildi — 30 kunlik duel boshlandi!", "ru": "🥊 {name} принял(а) вызов — 30-дневная дуэль началась!", "en": "🥊 {name} accepted your challenge — the 30-day duel has started!"},
+    "welcome_back": {
+        "uz": "👋 Qaytganingiz bilan! Mashq, ovqat va arena Mini App'da. Yangi skan: /scan • Yordam: /help",
+        "ru": "👋 С возвращением! Тренировки, питание и арена — в Mini App. Новый скан: /scan • Помощь: /help",
+        "en": "👋 Welcome back! Workouts, nutrition and the arena are in the Mini App. New scan: /scan • Help: /help",
+    },
+    "duel_invite": {
+        "uz": "🥊 {name} sizni 30 kunlik 1v1 duelga chaqirdi! Qabul qilish: {link}",
+        "ru": "🥊 {name} вызывает вас на 30-дневную дуэль 1v1! Принять: {link}",
+        "en": "🥊 {name} challenges you to a 30-day 1v1 duel! Accept: {link}",
+    },
     "coach_on": {
         "uz": "🏋️ Trener kabineti yoqildi!\nShogirdlaringizga shu havolani yuboring:\n{link}\n\nShogirdlar: {n}/{max}. Ro'yxat: /students",
         "ru": "🏋️ Кабинет тренера включён!\nОтправьте ученикам эту ссылку:\n{link}\n\nУченики: {n}/{max}. Список: /students",

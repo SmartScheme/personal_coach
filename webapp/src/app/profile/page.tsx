@@ -21,7 +21,7 @@ export default function ProfilePage() {
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
   const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean; is_coach?: boolean; athlete_tier: string } | null>(null);
-  const [matchPct, setMatchPct] = useState(0);
+  const [matchPct, setMatchPct] = useState<number | null>(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [payme, setPayme] = useState<{ enabled: boolean; price: number; stars: number; headline: string }>({ enabled: false, price: 0, stars: 0, headline: '' });
@@ -128,6 +128,7 @@ export default function ProfilePage() {
                   triggerHaptic('light');
                   setSelectedHero(h.id);
                   save({ archetype_id: h.id });
+                  setMatchPct(null); // foiz oldingi qahramon skaniga tegishli edi
                 }}
                 className={`p-3 rounded-xl border cursor-pointer flex justify-between items-center transition ${
                   isSelected
@@ -140,8 +141,8 @@ export default function ProfilePage() {
                   <p className="text-[10px] text-slate-400 mt-0.5">{h.title}</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-black text-emerald-400">{isSelected ? `${matchPct}%` : ''}</span>
-                  {isSelected && <span className="text-[9px] text-slate-500 block">{t("moslik")}</span>}
+                  <span className="text-xs font-black text-emerald-400">{isSelected && matchPct !== null ? `${matchPct}%` : ''}</span>
+                  {isSelected && matchPct !== null && <span className="text-[9px] text-slate-500 block">{t("moslik")}</span>}
                 </div>
               </div>
             );

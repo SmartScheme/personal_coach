@@ -22,7 +22,9 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
   const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body.detail ?? res.statusText);
+    const d = body.detail;
+    const message = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: any) => x.msg).join('; ') : res.statusText;
+    throw new ApiError(res.status, message);
   }
   return res.json();
 }

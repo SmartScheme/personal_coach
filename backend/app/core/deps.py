@@ -15,6 +15,13 @@ from app.db.models import User
 INIT_DATA_MAX_AGE_SEC = 24 * 3600
 
 
+async def lock_user(db: AsyncSession, user: User) -> User:
+    """Foydalanuvchi qatorini qulflaydi (parallel so'rovlarda XP/streak/boss/paywall poygasidan himoya)."""
+    return (
+        await db.execute(select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True))
+    ).scalar_one()
+
+
 def pro_active(user: User) -> bool:
     """PRO faqat muddati tugamagan bo'lsa amal qiladi (muddat yo'q = cheksiz/qo'lda berilgan)."""
     return user.is_pro and (user.pro_expires_at is None or user.pro_expires_at > datetime.now(timezone.utc))

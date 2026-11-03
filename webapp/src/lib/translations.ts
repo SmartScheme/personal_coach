@@ -1,5 +1,10 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Mashg'ulot saqlanmadi. Internetni tekshirib, qayta urinib ko'ring.": "Тренировка не сохранена. Проверьте интернет и попробуйте снова.",
+  "Bugun uchun mashq topilmadi. Botda /start orqali jihoz yoki jarohat sozlamasini o'zgartiring.": "Подходящих упражнений нет. Измените оборудование или ограничения в боте (/start).",
+  "Joriy mashg'ulot natijalari yo'qoladi. Rejimni almashtiraymi?": "Текущие результаты тренировки будут потеряны. Сменить режим?",
+  "🔥 Yangi rekord: {ex} — {kg} kg!": "🔥 Новый рекорд: {ex} — {kg} кг!",
+  "Mark at least one set as done": "Отметьте хотя бы один подход",
   'Foto': 'Фото',
   'Kabinet yoqilmagan': 'Кабинет не включён',
   "Botga /coach yuboring — trener kabineti yoqiladi.": 'Отправьте боту /coach — кабинет тренера включится.',
@@ -191,6 +196,11 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Mashg'ulot saqlanmadi. Internetni tekshirib, qayta urinib ko'ring.": "Workout not saved. Check your connection and try again.",
+  "Bugun uchun mashq topilmadi. Botda /start orqali jihoz yoki jarohat sozlamasini o'zgartiring.": "No suitable exercises. Change your equipment or injury settings in the bot (/start).",
+  "Joriy mashg'ulot natijalari yo'qoladi. Rejimni almashtiraymi?": "Your current workout results will be lost. Switch mode?",
+  "🔥 Yangi rekord: {ex} — {kg} kg!": "🔥 New record: {ex} — {kg} kg!",
+  "Mark at least one set as done": "Mark at least one set as done",
   'Foto': 'Photo',
   'Kabinet yoqilmagan': 'Cabinet not enabled',
   "Botga /coach yuboring — trener kabineti yoqiladi.": 'Send /coach to the bot to enable the coach cabinet.',

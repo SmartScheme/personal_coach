@@ -27,8 +27,10 @@ const I18nContext = createContext<Ctx>({ lang: 'uz', setLang: () => {}, t: (s) =
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>('uz');
+  const userChose = React.useRef(false); // foydalanuvchi tilni qo'lda almashtirgan bo'lsa, kech kelgan profil javobi uni bosib ketmasin
 
   const setLang = useCallback((l: Lang) => {
+    userChose.current = true;
     setLangState(l);
     try {
       localStorage.setItem(STORAGE_KEY, l);
@@ -41,17 +43,26 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     try {
       stored = localStorage.getItem(STORAGE_KEY);
     } catch {}
-    setLang(LANGS.includes(stored as Lang) ? (stored as Lang) : fromTelegram());
+    setLangState(LANGS.includes(stored as Lang) ? (stored as Lang) : fromTelegram());
     // Saqlangan til (profil) ustuvor: bot va Mini App bir xil tilda bo'lsin
     api('/users/profile')
-      .then((p) => LANGS.includes(p.user.lang) && setLang(p.user.lang))
+      .then((p) => {
+        if (!userChose.current && LANGS.includes(p.user.lang)) setLangState(p.user.lang);
+        try {
+          if (!userChose.current) localStorage.setItem(STORAGE_KEY, p.user.lang);
+        } catch {}
+      })
       .catch(() => {});
   }, [setLang]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const t = useCallback(
     (uz: string, vars?: Record<string, string | number>) => {
       let s = lang === 'uz' ? uz : TRANSLATIONS[lang]?.[uz] ?? uz;
-      if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+      if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
       return s;
     },
     [lang],

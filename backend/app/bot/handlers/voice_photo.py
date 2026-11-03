@@ -1,3 +1,4 @@
+import html
 import logging
 from io import BytesIO
 
@@ -145,10 +146,10 @@ async def handle_photo(message: Message):
                 f"🧬 <b>AI BODY SCAN</b>\n━━━━━━━━━━━━━━━━━━━\n"
                 f"🔥 <b>{hero_id.upper()}:</b> <code>{scan.hero_match_score}%</code>\n"
                 f"📊 <b>BF%:</b> <code>{scan.estimated_bf_min}–{scan.estimated_bf_max}%</code>\n"
-                f"🦴 <code>{scan.somatotype}</code>\n"
-                f"💪 {', '.join(scan.strong_muscles)}\n"
-                f"⚠️ {', '.join(scan.lagging_muscles)}\n\n"
-                f"💬 <i>{scan.coach_diagnosis_message}</i>"
+                f"🦴 <code>{html.escape(scan.somatotype)}</code>\n"
+                f"💪 {html.escape(', '.join(scan.strong_muscles))}\n"
+                f"⚠️ {html.escape(', '.join(scan.lagging_muscles))}\n\n"
+                f"💬 <i>{html.escape(scan.coach_diagnosis_message)}</i>"
             )
             if rescan:
                 change = await transformation(session, user)
@@ -189,10 +190,10 @@ async def handle_photo(message: Message):
 
         await wait_msg.delete()
         await message.answer(
-            f"🍽 <b>{nutrition.dish_name.upper()}</b>\n━━━━━━━━━━━━━━━━━━━\n"
+            f"🍽 <b>{html.escape(nutrition.dish_name.upper())}</b>\n━━━━━━━━━━━━━━━━━━━\n"
             f"🔥 <code>{nutrition.calories} kkal</code>\n"
             f"🥩 <code>{nutrition.protein_g}g</code> • 🍞 <code>{nutrition.carbs_g}g</code> • 🥑 <code>{nutrition.fats_g}g</code>\n\n"
-            f"💡 <i>{nutrition.coach_nutrition_tip}</i>\n\n{streak_message(streak, lang)}",
+            f"💡 <i>{html.escape(nutrition.coach_nutrition_tip)}</i>\n\n{streak_message(streak, lang)}",
             reply_markup=get_webapp_keyboard(lang),
         )
 
@@ -227,4 +228,4 @@ async def handle_voice(message: Message):
             await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
             return
         reply = await coach_reply(user, text)
-    await message.answer(f"<i>«{text}»</i>\n\n{reply}")
+    await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{html.escape(reply)}")

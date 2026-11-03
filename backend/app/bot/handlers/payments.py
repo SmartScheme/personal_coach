@@ -1,14 +1,18 @@
 from aiogram import F, Router
 from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 from aiogram.filters import Command
+import logging
+
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.database import async_session_maker
-from app.db.models import User
+from app.db.models import PaymentOrder, User
 from app.services.billing import grant_pro
 from app.services.messages import msg
 
+log = logging.getLogger(__name__)
 router = Router()
 
 
@@ -34,11 +38,20 @@ async def handle_pre_checkout(query: PreCheckoutQuery):
 
 @router.message(F.successful_payment)
 async def handle_successful_payment(message: Message):
-    """To'lov tasdiqlangach PRO yoqiladi; muddat mavjud obunaga qo'shiladi (qayta to'lov kunni yo'qotmaydi)"""
+    """To'lov tasdiqlangach PRO yoqiladi. telegram_payment_charge_id bo'yicha takroriy update PRO'ni ikki marta bermaydi."""
+    payment = message.successful_payment
     async with async_session_maker() as session:
-        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id).with_for_update())).scalar_one_or_none()
         if not user:
+            log.error("Stars payment from unknown user: charge_id=%s tg_id=%s", payment.telegram_payment_charge_id, message.from_user.id)
             return
+        try:
+            async with session.begin_nested():
+                session.add(PaymentOrder(user_id=user.id, provider="stars", amount_tiyin=payment.total_amount, state="paid",
+                                         payme_id=payment.telegram_payment_charge_id, payme_state=2))
+                await session.flush()
+        except IntegrityError:
+            return  # bu to'lov allaqachon qayta ishlangan
         grant_pro(user)
         lang = user.lang
         await session.commit()

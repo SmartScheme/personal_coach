@@ -166,6 +166,21 @@ async def analyze_food_dish(
     """Matn: avval mahalliy baza (aniq, bepul), tanimasa AI. Rasm: faqat AI."""
     from app.services.local_food import local_food_result  # lazy: aylana import oldini oladi
 
+    result = await _analyze_food_inner(image_bytes, text_or_voice_input, lang, region)
+    result.calories = max(0, min(int(result.calories), 5000))
+    for f in ("protein_g", "carbs_g", "fats_g"):
+        setattr(result, f, max(0.0, min(float(getattr(result, f)), 1000.0)))
+    return result
+
+
+async def _analyze_food_inner(
+    image_bytes: Optional[BytesIO] = None,
+    text_or_voice_input: Optional[str] = None,
+    lang: str = "uz",
+    region: str = "UZ",
+) -> FoodNutritionResult:
+    from app.services.local_food import local_food_result
+
     if not image_bytes:
         result = local_food_result(text_or_voice_input or "", lang, strict=ai_configured())
         if result:
