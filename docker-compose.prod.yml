@@ -1,0 +1,60 @@
+# Production: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# .env da kerak: DOMAIN, POSTGRES_PASSWORD, TELEGRAM_BOT_TOKEN, WEBAPP_URL=https://$DOMAIN, WEBHOOK_SECRET, OPENAI_API_KEY, GROQ_API_KEY
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: peak_fitness
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d peak_fitness"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: always
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/peak_fitness
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${WEBAPP_URL}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  webapp:
+    build: ./webapp
+    restart: always
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - backend
+      - webapp
+
+volumes:
+  pgdata:
+  caddy_data:

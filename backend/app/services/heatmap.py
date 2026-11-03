@@ -68,9 +68,9 @@ def get_current_recovery_heatmap(user_fatigue_state: Dict[str, Any]) -> Dict[str
         remaining_fatigue = max(0.0, fatigue - recovered_points)
         recovery_pct = max(0, min(100, int(100.0 - remaining_fatigue)))
 
-        if recovery_pct >= 80:
+        if recovery_pct >= 81:
             status_color = "green"
-        elif recovery_pct >= 45:
+        elif recovery_pct >= 41:
             status_color = "yellow"
         else:
             status_color = "red"

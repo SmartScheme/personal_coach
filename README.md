@@ -44,3 +44,35 @@ Ushbu loyiha O'zbekiston va Xalqaro bozor uchun mo'ljallangan, Telegram ichidan 
 - **Vision Calorie Tracker:** O'zbek taomlari (to'y oshi, somsa, sho'rva) va global menyu.
 - **Muscle Recovery Heatmap:** Mushaklar tiklanishining qizil/sariq/yashil xaritasi.
 - **Retention & Habit Loop:** Duolingo olov streeki, Muscle decay signallari va 30 kunlik timelapse.
+
+---
+
+### 🧪 Testlar
+Python **3.12** tavsiya etiladi (`requirements.txt` versiyalari shunga mos).
+```bash
+cd backend && pip install -r requirements-dev.txt && pytest
+```
+
+### 🔐 Autentifikatsiya
+Mini App har so'rovda `X-Telegram-Init-Data` sarlavhasini yuboradi, backend uni HMAC-SHA256 bilan tekshiradi (`backend/app/core/deps.py`).
+Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning telegram id>` qo'ying — shunda TMA brauzerda ham ochiladi (production'da bu o'chiq).
+
+### 🚢 Production (Docker Compose + avtomatik SSL)
+1. `.env` da `DOMAIN`, `POSTGRES_PASSWORD`, `WEBAPP_URL=https://<DOMAIN>`, `WEBHOOK_SECRET`, bot va AI kalitlarini to'ldiring (`ENVIRONMENT` compose'da `production` qilib qo'yiladi).
+2. `docker compose -f docker-compose.prod.yml --env-file .env up -d --build`
+3. Caddy SSL ni o'zi oladi; bot webhook'i backend ishga tushganda o'rnatiladi.
+
+### ✅ Spetsifikatsiya holati (`PEAK_AI_FITNESS_COACH_MASTER_SYSTEM.md`)
+| Bo'lim | Holat |
+| :--- | :--- |
+| 5 qahramon (Fight Club bilan), 80 mashq seed (ishga tushganda avtomat) | ✅ |
+| Titan 4 rejim (6/7/8/10), razminka, superset juftlik, 1-Tap almashtirish | ✅ |
+| Heatmap (0–40 / 41–80 / 81–100) va mashq yakunida charchoq yozilishi | ✅ |
+| RAM-only Body Scan, Groq ovoz, ovqat Vision, Xolodilnik | ✅ (OpenAI/Groq kalitlari bilan) |
+| Streak/Freeze, decay alert, 08:30 / 14:30 / 20:30 eslatmalar | ✅ |
+| Freemium: 1-kun bepul, keyin PRO (402 paywall), Telegram Stars | ✅ |
+| TMA sahifalari backend'ga ulangan (dashboard, workout, nutrition, profile) | ✅ |
+| TMA Arena sahifasi backend'ga ulash, Body Scan kartochkasi | ⏳ hozircha mock |
+| Payme / Click to'lovlari | ❌ ulanmagan |
+| Alembic migratsiyalari (hozir `create_all`) | ❌ |
+| Virtual Avatar, 30-kunlik Timelapse, B2B Coach Cabinet, Cloudflare R2 videolar | ❌ |

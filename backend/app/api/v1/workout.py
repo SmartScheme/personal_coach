@@ -1,110 +1,220 @@
+from datetime import datetime, timezone
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import Dict, Any, List
 
 from app.core.database import get_db
-from app.db.models import User, DifficultyMode, AthleteTier, Exercise
-from app.services.workout_engine import scale_exercise, calculate_swap_exercise_weight, TIER_DIFFICULTY_MATRIX
-from app.services.heatmap import get_current_recovery_heatmap
+from app.core.deps import get_current_user, pro_active
+from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
+from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
+from app.services.retention_engine import update_daily_streak
+from app.services.workout_engine import (
+    TIER_DIFFICULTY_MATRIX,
+    calculate_swap_exercise_weight,
+    scale_exercise,
+)
 
 router = APIRouter()
 
+DEFAULT_COMPOUND_KG = 60.0
+DEFAULT_ISOLATION_KG = 20.0
+XP_PER_WORKOUT = 50
+
+
+async def _completed_count(db: AsyncSession, user: User) -> int:
+    stmt = select(func.count()).select_from(WorkoutSession).where(
+        WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True)
+    )
+    return (await db.execute(stmt)).scalar_one()
+
+
+async def _last_weights(db: AsyncSession, user: User) -> dict:
+    """Har bir mashq bo'yicha oxirgi bajarilgan ishchi vazn (progressiv yuklama uchun asos)."""
+    stmt = (
+        select(WorkoutSession.exercises_log)
+        .where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True))
+        .order_by(WorkoutSession.created_at.desc())
+        .limit(10)
+    )
+    weights: dict = {}
+    for (log,) in (await db.execute(stmt)).all():
+        for item in log or []:
+            done = [s["weight"] for s in item.get("working_sets", []) if s.get("done")]
+            if done:
+                weights.setdefault(item["exercise_id"], max(done))
+    return weights
+
+
 @router.get("/today")
 async def get_today_workout(
-    tg_id: int = Query(..., description="Telegram foydalanuvchi ID"),
     mode: DifficultyMode = Query(DifficultyMode.MIDDLE, description="Bugungi tanlangan rejim"),
-    db: AsyncSession = Depends(get_db)
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """
-    Bugungi kunlik mashg'ulotni Titan standarti bo'yicha qaytaradi:
-    - Easy: 6 ta mashq
-    - Middle: 7 ta mashq
-    - Hard: 8 ta mashq
-    - Survival: 10 ta mashq
+    Bugungi mashg'ulot (Titan standarti): Easy 6 / Middle 7 / Hard 8 / Survival 10 ta mashq.
+    Eng yaxshi tiklangan mushaklar tanlanadi. FREE foydalanuvchiga faqat 1-kun ochiq.
     """
-    stmt = select(User).where(User.tg_id == tg_id)
-    res = await db.execute(stmt)
-    user = res.scalar_one_or_none()
+    if not pro_active(user) and await _completed_count(db, user) >= 1:
+        raise HTTPException(status_code=402, detail="paywall: PRO required")
 
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    tier = user.athlete_tier
-    lang = user.lang
-
-    # Bazadagi mashqlarni olish
-    ex_stmt = select(Exercise)
-    ex_res = await db.execute(ex_stmt)
-    all_exercises = ex_res.scalars().all()
-
-    # Agar bazada hali mashq bo'lmasa namuna generatsiya qilish
+    tier, lang = user.athlete_tier, user.lang
     matrix = TIER_DIFFICULTY_MATRIX[tier][mode]
-    target_count = matrix["total"]
+    recovery = get_current_recovery_heatmap(user.muscle_fatigue_state or {})
+
+    exercises = list((await db.execute(select(Exercise))).scalars().all())
+    by_id = {e.id: e for e in exercises}
+    exercises.sort(key=lambda e: -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"])
+
+    def pick(is_compound: bool, n: int) -> List[Exercise]:
+        chosen, seen = [], set()
+        for ex in exercises:
+            if ex.is_compound == is_compound and ex.primary_muscle not in seen:
+                chosen.append(ex)
+                seen.add(ex.primary_muscle)
+            if len(chosen) == n:
+                break
+        return chosen
+
+    selected = pick(True, matrix["compounds"]) + pick(False, matrix["isolations"])
+    last_weights = await _last_weights(db, user)
 
     scaled_list = []
-    for ex in all_exercises[:target_count]:
-        ex_dict = {
-            "id": ex.id,
-            f"name_{lang}": getattr(ex, f"name_{lang}", ex.name_uz),
-            "is_compound": ex.is_compound
-        }
+    for ex in selected:
+        weight = last_weights.get(ex.id, DEFAULT_COMPOUND_KG if ex.is_compound else DEFAULT_ISOLATION_KG)
         scaled = scale_exercise(
-            exercise_dict=ex_dict,
+            exercise_dict={"id": ex.id, f"name_{lang}": getattr(ex, f"name_{lang}", ex.name_uz), "is_compound": ex.is_compound},
             tier=tier,
             mode=mode,
-            working_weight=80.0,
-            lang=lang
+            working_weight=weight,
+            lang=lang,
         )
-        scaled_list.append(scaled.model_dump())
+        item = scaled.model_dump()
+        item["working_weight"] = weight
+        item["primary_muscle"] = ex.primary_muscle
+        item["video_webm_url"] = ex.video_webm_url
+        item["cues"] = getattr(ex, f"cues_{lang}", ex.cues_uz)
+        item["equipment"] = ex.equipment
+        item["swap_options"] = [  # 1-Tap almashtirish: nom va uskuna bilan
+            {
+                "id": opt["id"],
+                "name": getattr(by_id[opt["id"]], f"name_{lang}"),
+                "equipment": by_id[opt["id"]].equipment,
+                "weight_ratio": opt["weight_ratio"],
+            }
+            for opt in ex.swap_options
+            if opt["id"] in by_id
+        ]
+        scaled_list.append(item)
+
+    if matrix["superset"]:  # Survival: ketma-ket juftliklar superset qilinadi
+        for i in range(0, len(scaled_list) - 1, 2):
+            scaled_list[i]["superset_partner_id"] = scaled_list[i + 1]["exercise_id"]
+            scaled_list[i + 1]["superset_partner_id"] = scaled_list[i]["exercise_id"]
 
     return {
         "status": "success",
         "athlete_tier": tier.value,
         "mode_used": mode.value,
-        "total_exercises": target_count,
+        "total_exercises": len(scaled_list),
         "target_rpe": matrix["rpe"],
         "rest_seconds": matrix["rest"],
-        "exercises": scaled_list
+        "exercises": scaled_list,
     }
 
 
-@router.get("/heatmap")
-async def get_user_heatmap(
-    tg_id: int = Query(...),
-    db: AsyncSession = Depends(get_db)
+class SetLog(BaseModel):
+    weight: float = Field(ge=0, le=1000)
+    reps: int = Field(ge=0, le=200)
+    rpe: float = Field(8.0, ge=1, le=10)
+    is_dropset: bool = False
+    done: bool = True
+
+
+class ExerciseLog(BaseModel):
+    exercise_id: str = Field(max_length=64)
+    warmup_sets: list = Field(default_factory=list, max_length=10)
+    working_sets: List[SetLog] = Field(max_length=15)
+
+
+class CompleteWorkout(BaseModel):
+    mode: DifficultyMode
+    duration_minutes: Optional[int] = Field(None, ge=1, le=600)
+    exercises: List[ExerciseLog] = Field(min_length=1, max_length=15)
+
+
+@router.post("/complete")
+async def complete_workout(
+    body: CompleteWorkout,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
+    """Mashg'ulotni saqlaydi: kundalik, heatmap charchog'i, streak va XP yangilanadi."""
+    if not pro_active(user) and await _completed_count(db, user) >= 1:
+        raise HTTPException(status_code=402, detail="paywall: PRO required")
+
+    ids = {e.exercise_id for e in body.exercises}
+    muscles = dict((await db.execute(select(Exercise.id, Exercise.primary_muscle).where(Exercise.id.in_(ids)))).all())
+    if len(muscles) != len(ids):
+        raise HTTPException(status_code=422, detail="Unknown exercise_id")
+
+    state = dict(user.muscle_fatigue_state or {})
+    last_dates = dict(user.last_muscle_train_dates or {})
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for e in body.exercises:
+        done = [s for s in e.working_sets if s.done]
+        if not done:
+            continue
+        muscle = muscles[e.exercise_id]
+        state = log_workout_impact_to_heatmap(state, muscle, sum(s.rpe for s in done) / len(done), len(done))
+        last_dates[muscle] = now_iso
+
+    user.muscle_fatigue_state = state  # JSONB: yangi dict biriktiriladi, aks holda o'zgarish saqlanmaydi
+    user.last_muscle_train_dates = last_dates
+    user.xp_points += XP_PER_WORKOUT
+    streak = update_daily_streak(user)
+
+    db.add(
+        WorkoutSession(
+            user_id=user.id,
+            mode_used=body.mode,
+            total_exercises=len(body.exercises),
+            is_completed=True,
+            duration_minutes=body.duration_minutes,
+            exercises_log=[e.model_dump() for e in body.exercises],
+        )
+    )
+    return {"status": "success", "xp_gained": XP_PER_WORKOUT, "streak_info": streak}
+
+
+@router.get("/heatmap")
+async def get_user_heatmap(user: User = Depends(get_current_user)):
     """Mushaklar tiklanish holati (0-100% Yashil/Sariq/Qizil)"""
-    stmt = select(User).where(User.tg_id == tg_id)
-    res = await db.execute(stmt)
-    user = res.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    heatmap = get_current_recovery_heatmap(user.muscle_fatigue_state or {})
     return {
         "status": "success",
         "streak_days": user.current_streak_days,
-        "heatmap": heatmap
+        "heatmap": get_current_recovery_heatmap(user.muscle_fatigue_state or {}),
     }
 
 
 @router.post("/swap")
 async def swap_exercise(
-    current_weight: float,
-    current_eq: str,
-    target_eq: str,
-    ratio: float = 1.0
+    current_weight: float = Query(..., gt=0, le=1000),
+    current_eq: str = Query(...),
+    target_eq: str = Query(...),
+    ratio: float = Query(1.0, gt=0, le=5),
+    user: User = Depends(get_current_user),
 ):
     """1-Tap Trenajor almashtirgich (Crowd Swap vazn konvertori)"""
-    new_weight = calculate_swap_exercise_weight(
-        current_weight=current_weight,
-        current_equipment=current_eq,
-        target_equipment=target_eq,
-        weight_ratio=ratio
-    )
     return {
         "status": "success",
-        "recommended_weight_kg": new_weight
+        "recommended_weight_kg": calculate_swap_exercise_weight(
+            current_weight=current_weight,
+            current_equipment=current_eq,
+            target_equipment=target_eq,
+            weight_ratio=ratio,
+        ),
     }

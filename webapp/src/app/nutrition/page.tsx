@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Camera, Mic, Refrigerator, ShoppingCart, Coffee, 
   Sparkles, Plus, Check, Flame, AlertCircle
 } from 'lucide-react';
-import { triggerHaptic } from '@/lib/telegram';
+import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { api, apiPost } from '@/lib/api';
 
 export default function NutritionPage() {
   const [activeTab, setActiveTab] = useState<'tracker' | 'fridge' | 'street' | 'shopping'>('tracker');
@@ -13,32 +14,64 @@ export default function NutritionPage() {
   const [fridgeRecipe, setFridgeRecipe] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  // Oxirgi ovqatlar logi
-  const [meals, setMeals] = useState([
-    { id: 1, name: 'To\'y Oshi (1 porsiya) + Achichuk', kcal: 820, p: 26, c: 92, f: 38, time: '13:15' },
-    { id: 2, name: 'Qaynatilgan tuxum (4 ta) + Non', kcal: 360, p: 28, c: 24, f: 18, time: '08:30' },
-  ]);
+  const [meals, setMeals] = useState<{ id: number; name: string; kcal: number; p: number; c: number; f: number; time: string }[]>([]);
+  const [targetKcal, setTargetKcal] = useState(0);
+  const [eatenKcal, setEatenKcal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement>(null);
 
-  const handleSimulateVision = () => {
+  const toMeal = (m: any) => ({
+    id: m.id, name: m.dish_name, kcal: m.kcal, p: m.protein_g, c: m.carbs_g ?? 0, f: m.fats_g ?? 0,
+    time: new Date(m.logged_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  });
+
+  useEffect(() => {
+    api('/nutrition/today')
+      .then((d) => {
+        setMeals(d.meals.map(toMeal).reverse());
+        setTargetKcal(d.targets.kcal);
+        setEatenKcal(d.totals.kcal);
+      })
+      .catch((e) => console.error('nutrition load failed', e));
+  }, []);
+
+  // Ovqat rasmi: RAM'da tahlil qilinadi, serverda saqlanmaydi
+  const handleVision = async (file: File) => {
     triggerHaptic('heavy');
     setIsAnalyzing(true);
-    setTimeout(() => {
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api('/nutrition/analyze-food', { method: 'POST', body: form });
+      const n = res.nutrition;
       setMeals((prev) => [
-        { id: Date.now(), name: 'Tandir Go\'shtli Somsa (1 ta)', kcal: 420, p: 15, c: 32, f: 26, time: '18:40' },
-        ...prev
+        { id: Date.now(), name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+        ...prev,
       ]);
+      setEatenKcal((k) => k + n.calories);
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setError(e.message ?? 'Tahlil amalga oshmadi');
+      triggerNotificationFeedback('error');
+    } finally {
       setIsAnalyzing(false);
-    }, 1500);
+    }
   };
 
-  const handleFridgeSubmit = () => {
+  const handleFridgeSubmit = async () => {
     triggerHaptic('medium');
-    setFridgeRecipe(
-      "🍳 10 Daqiqalik Retsept: 'Sportchi Quymoq & Tvorogli Pishloq'\n\n" +
-      "1. 4 ta tuxumni sarig'ini 2 tasini olib tashlab, oqini tavada qovuring.\n" +
-      "2. Yoniga 150g tvorogni ozgina tuz va ko'katlar bilan aralashtirib qo'ying.\n" +
-      "🎯 Jami: 42g Sof Oqsil, ~380 kkal. Qorinni to'q tutadi va yog' yig'maydi!"
-    );
+    setIsAnalyzing(true);
+    setError(null);
+    try {
+      const res = await api(`/nutrition/fridge-recipe?ingredients=${encodeURIComponent(fridgeIngredients)}`);
+      setFridgeRecipe(res.recipe);
+    } catch (e: any) {
+      setError(e.message ?? 'Retsept olinmadi');
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   return (
@@ -54,7 +87,7 @@ export default function NutritionPage() {
 
         <div className="flex items-center gap-1 text-xs bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
           <Flame className="w-4 h-4 text-amber-400" />
-          <span className="font-bold text-white">1,600 / 2,400</span>
+          <span className="font-bold text-white">{eatenKcal.toLocaleString()} / {targetKcal.toLocaleString()}</span>
           <span className="text-slate-400 text-[10px]">kkal</span>
         </div>
       </div>
@@ -102,14 +135,27 @@ export default function NutritionPage() {
               </p>
             </div>
             <button
-              onClick={handleSimulateVision}
+              onClick={() => fileRef.current?.click()}
               disabled={isAnalyzing}
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 p-3 rounded-xl font-bold shadow-lg shadow-emerald-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
             >
               <Camera className="w-5 h-5" />
               <span>{isAnalyzing ? '...' : 'Foto'}</span>
             </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleVision(f);
+                e.target.value = '';
+              }}
+            />
           </div>
+          {error && <p className="text-xs text-red-400">{error}</p>}
 
           {/* Ovozli kiritish */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs text-slate-300">

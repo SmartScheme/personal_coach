@@ -1,38 +1,59 @@
+import asyncio
+import hmac
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from aiogram.types import Update
 
+from aiogram.types import Update
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1 import workout, nutrition, payments, arena, user
+from app.bot.bot_instance import bot, dp
+from app.bot.handlers import start, voice_photo, payments as payments_bot
 from app.core.config import settings
 from app.core.database import init_db
-from app.core.redis import get_redis, close_redis
-from app.bot.bot_instance import bot, dp
-from app.bot.handlers import start, voice_photo
-from app.api.v1 import workout, nutrition, payments, arena, user
+from app.core.redis import close_redis
+from app.db.seed import seed_reference_data
+from app.services.scheduler import run_scheduler
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Baza va Bot routerlarini ishga tushirish
+    # Startup: jadvallar, qahramon/mashqlar bazasi, bot routerlari, proaktiv eslatmalar
+    if settings.ENVIRONMENT != "development" and settings.WEBHOOK_SECRET == "change-me-in-production":
+        raise RuntimeError("Production'da WEBHOOK_SECRET ni o'zgartiring (.env)")
     await init_db()
+    await seed_reference_data()
     dp.include_router(start.router)
     dp.include_router(voice_photo.router)
+    dp.include_router(payments_bot.router)
+
+    background = [asyncio.create_task(run_scheduler())]
+    if settings.ENVIRONMENT == "development":
+        # Lokal rejimda tunnel kerak emas: long polling
+        await bot.delete_webhook()
+        background.append(asyncio.create_task(dp.start_polling(bot, handle_signals=False)))
+    else:
+        await bot.set_webhook(
+            f"{settings.WEBAPP_URL}/webhook/telegram",
+            secret_token=settings.WEBHOOK_SECRET,
+            allowed_updates=dp.resolve_used_update_types(),
+        )
     yield
     # Shutdown
+    for task in background:
+        task.cancel()
+    await asyncio.gather(*background, return_exceptions=True)
     await close_redis()
     await bot.session.close()
 
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version="1.0.0",
-    lifespan=lifespan
-)
 
-# CORS sozlamalari (Mini App uchun)
+app = FastAPI(title=settings.PROJECT_NAME, version="1.0.0", lifespan=lifespan)
+
+# Auth header orqali (X-Telegram-Init-Data), cookie yo'q => credentials kerak emas
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=[o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -43,14 +64,19 @@ app.include_router(payments.router, prefix="/api/v1/payments", tags=["Payments"]
 app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
 app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
 
+
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "app": settings.PROJECT_NAME}
 
-# Telegram Webhook endpoint
+
+# Telegram Webhook endpoint (secret_token bilan himoyalangan)
 @app.post("/webhook/telegram")
 async def telegram_webhook(request: Request):
-    data = await request.json()
-    update = Update.model_validate(data, context={"bot": bot})
+    if not hmac.compare_digest(
+        request.headers.get("X-Telegram-Bot-Api-Secret-Token", ""), settings.WEBHOOK_SECRET
+    ):
+        raise HTTPException(status_code=403, detail="Bad secret")
+    update = Update.model_validate(await request.json(), context={"bot": bot})
     await dp.feed_update(bot, update)
     return {"ok": True}

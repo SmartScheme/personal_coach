@@ -1,35 +1,31 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from typing import Dict, Any
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.deps import get_current_user
 from app.db.models import User, Archetype, BodyScan, UnitSystem
 
 router = APIRouter()
 
+
 @router.get("/profile")
 async def get_user_profile(
-    tg_id: int = Query(...),
-    db: AsyncSession = Depends(get_db)
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """Foydalanuvchi profili, tanlangan qahramoni va oxirgi Body Scan diagnostikasi"""
-    stmt = select(User).where(User.tg_id == tg_id)
-    res = await db.execute(stmt)
-    user = res.scalar_one_or_none()
+    arch = None
+    if user.archetype_id:
+        arch = (await db.execute(select(Archetype).where(Archetype.id == user.archetype_id))).scalar_one_or_none()
 
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # Qahramon ma'lumotlari
-    arch_stmt = select(Archetype).where(Archetype.id == user.archetype_id)
-    arch_res = await db.execute(arch_stmt)
-    arch = arch_res.scalar_one_or_none()
-
-    # Oxirgi Body Scan
-    scan_stmt = select(BodyScan).where(BodyScan.user_id == user.id).order_by(BodyScan.created_at.desc())
-    scan_res = await db.execute(scan_stmt)
-    last_scan = scan_res.scalar_one_or_none()
+    last_scan = (
+        await db.execute(
+            select(BodyScan).where(BodyScan.user_id == user.id).order_by(BodyScan.created_at.desc()).limit(1)
+        )
+    ).scalar_one_or_none()
 
     return {
         "status": "success",
@@ -50,47 +46,65 @@ async def get_user_profile(
                 "kcal": user.target_kcal,
                 "protein_g": user.target_protein_g,
                 "carbs_g": user.target_carbs_g,
-                "fats_g": user.target_fats_g
-            }
+                "fats_g": user.target_fats_g,
+            },
         },
         "archetype": {
-            "id": arch.id if arch else "toji_fushiguro",
-            "name": getattr(arch, f"name_{user.lang}", arch.name_uz) if arch else "Toji Fushiguro",
+            "id": arch.id if arch else None,
+            "name": getattr(arch, f"name_{user.lang}", arch.name_uz) if arch else None,
             "match_pct": user.hero_match_pct,
-            "target_bf_pct": arch.target_body_fat_pct if arch else 10.5,
-            "focus_muscles": arch.focus_muscles if arch else ["lats", "upper_chest", "abs"]
+            "target_bf_pct": arch.target_body_fat_pct if arch else None,
+            "focus_muscles": arch.focus_muscles if arch else [],
         },
         "last_scan": {
-            "estimated_bf_min": last_scan.estimated_bf_min if last_scan else 17.0,
-            "estimated_bf_max": last_scan.estimated_bf_max if last_scan else 19.0,
-            "lagging_muscles": last_scan.lagging_muscles if last_scan else ["upper_chest", "rear_delts"],
-            "posture_issues": last_scan.posture_issues if last_scan else ["rounded_shoulders"]
-        } if last_scan else None
+            "estimated_bf_min": last_scan.estimated_bf_min,
+            "estimated_bf_max": last_scan.estimated_bf_max,
+            "somatotype": last_scan.somatotype,
+            "lagging_muscles": last_scan.lagging_muscles,
+            "posture_issues": last_scan.posture_issues,
+        }
+        if last_scan
+        else None,
+    }
+
+
+@router.get("/archetypes")
+async def list_archetypes(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Profil sahifasidagi qahramonlar ro'yxati (bazadan)"""
+    rows = (await db.execute(select(Archetype))).scalars().all()
+    return {
+        "archetypes": [
+            {
+                "id": a.id,
+                "name": getattr(a, f"name_{user.lang}", a.name_uz),
+                "title": a.title_uz,
+                "target_bf_pct": a.target_body_fat_pct,
+                "focus_muscles": a.focus_muscles,
+            }
+            for a in rows
+        ]
     }
 
 
 @router.post("/update-settings")
 async def update_settings(
-    tg_id: int = Query(...),
-    unit_system: str = Query(None), # metric / imperial
-    lang: str = Query(None),
-    archetype_id: str = Query(None),
-    db: AsyncSession = Depends(get_db)
+    unit_system: Optional[str] = None,  # metric / imperial
+    lang: Optional[str] = None,
+    archetype_id: Optional[str] = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """Profil sozlamalarini (til, kg/lbs, tanlangan qahramon) yangilash"""
-    stmt = select(User).where(User.tg_id == tg_id)
-    res = await db.execute(stmt)
-    user = res.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
     if unit_system:
         user.unit_system = UnitSystem.IMPERIAL if unit_system == "imperial" else UnitSystem.METRIC
-    if lang in ["uz", "ru", "en"]:
+    if lang in ("uz", "ru", "en"):
         user.lang = lang
     if archetype_id:
+        if not (await db.execute(select(Archetype.id).where(Archetype.id == archetype_id))).scalar_one_or_none():
+            raise HTTPException(status_code=422, detail="Unknown archetype_id")
         user.archetype_id = archetype_id
 
-    await db.commit()
     return {"status": "success", "message": "Settings updated"}

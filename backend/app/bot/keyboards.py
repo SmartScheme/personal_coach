@@ -20,19 +20,22 @@ def get_archetype_keyboard(lang: str = "uz") -> InlineKeyboardMarkup:
             "toji": "⚡️ Toji Fushiguro (V-Taper)",
             "baki": "🥋 Baki Hanma (Jangovar Relyef)",
             "guts": "🗡 Guts — Berserk (Massiv Kuch)",
-            "cbum": "🏆 CBum (Oltin Proporsiya)"
+            "cbum": "🏆 CBum (Oltin Proporsiya)",
+            "fight": "🥊 Fight Club (Quruq Relyef)"
         },
         "ru": {
             "toji": "⚡️ Тоджи Фушигуро (V-Taper)",
             "baki": "🥋 Баки Ханма (Боевой Рельеф)",
             "guts": "🗡 Гатс — Берсерк (Массивная Сила)",
-            "cbum": "🏆 Крис Бамстед (Золотая Эра)"
+            "cbum": "🏆 Крис Бамстед (Золотая Эра)",
+            "fight": "🥊 Бойцовский клуб (Сушка)"
         },
         "en": {
             "toji": "⚡️ Toji Fushiguro (V-Taper)",
             "baki": "🥋 Baki Hanma (Fighter Shred)",
             "guts": "🗡 Guts — Berserk (Raw Mass)",
-            "cbum": "🏆 CBum (Classic Physique)"
+            "cbum": "🏆 CBum (Classic Physique)",
+            "fight": "🥊 Fight Club (Shredded)"
         }
     }
     t = titles.get(lang, titles["uz"])
@@ -42,7 +45,8 @@ def get_archetype_keyboard(lang: str = "uz") -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text=t["toji"], callback_data="hero_toji_fushiguro")],
             [InlineKeyboardButton(text=t["baki"], callback_data="hero_baki_hanma")],
             [InlineKeyboardButton(text=t["guts"], callback_data="hero_guts_berserk")],
-            [InlineKeyboardButton(text=t["cbum"], callback_data="hero_cbum_classic")]
+            [InlineKeyboardButton(text=t["cbum"], callback_data="hero_cbum_classic")],
+            [InlineKeyboardButton(text=t["fight"], callback_data="hero_fight_club")]
         ]
     )
 

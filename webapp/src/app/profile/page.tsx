@@ -1,24 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   User, Crown, Globe, Scale, Sparkles, CreditCard, 
   ChevronRight, CheckCircle2, ShieldCheck, Star
 } from 'lucide-react';
-import { triggerHaptic } from '@/lib/telegram';
+import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { api, apiPost } from '@/lib/api';
 
 export default function ProfilePage() {
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
   const [lang, setLang] = useState('uz');
-  const [selectedHero, setSelectedHero] = useState('toji_fushiguro');
+  const [selectedHero, setSelectedHero] = useState('');
   const [showPaywall, setShowPaywall] = useState(false);
 
-  const heroes = [
-    { id: 'toji_fushiguro', name: 'Toji Fushiguro', desc: 'V-Taper & Quruq Kuch (10-12% yog\')', match: '44%' },
-    { id: 'baki_hanma', name: 'Baki Hanma', desc: 'Jangovar Relyef & Chidamlilik (8-10% yog\')', match: '38%' },
-    { id: 'guts_berserk', name: 'Guts (Berserk)', desc: 'Massiv Kuch & Qalin Orqa (Powerbuilding)', match: '52%' },
-    { id: 'cbum_classic', name: 'Chris Bumstead', desc: 'Oltin Era Proporsiyasi & Keng Ko\'krak', match: '35%' },
-  ];
+  const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
+  const [me, setMe] = useState<{ full_name: string; username: string | null; region: string; is_pro: boolean } | null>(null);
+  const [matchPct, setMatchPct] = useState(0);
+
+  const save = (params: Record<string, string>) =>
+    apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
+
+  useEffect(() => {
+    Promise.all([api('/users/profile'), api('/users/archetypes')])
+      .then(([profile, arch]) => {
+        setMe(profile.user);
+        setUnitSystem(profile.user.unit_system);
+        setLang(profile.user.lang);
+        if (profile.archetype.id) setSelectedHero(profile.archetype.id);
+        setMatchPct(profile.archetype.match_pct);
+        setHeroes(arch.archetypes);
+      })
+      .catch((e) => console.error('profile load failed', e));
+  }, []);
+
+  const payWithStars = async () => {
+    triggerHaptic('heavy');
+    try {
+      const { invoice_link } = await apiPost('/payments/stars/invoice');
+      getTelegramWebApp()?.openInvoice(invoice_link, (status: string) => {
+        if (status === 'paid') {
+          triggerNotificationFeedback('success');
+          setMe((m) => (m ? { ...m, is_pro: true } : m));
+        }
+        setShowPaywall(false);
+      });
+    } catch (e) {
+      triggerNotificationFeedback('error');
+      console.error('invoice failed', e);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -29,8 +60,8 @@ export default function ProfilePage() {
             ⚡️
           </div>
           <div>
-            <h2 className="font-extrabold text-base text-white">Iron Beast</h2>
-            <p className="text-xs text-slate-400">@iron_beast • O'zbekiston (UZ)</p>
+            <h2 className="font-extrabold text-base text-white">{me?.full_name || 'Athlete'}{me?.is_pro ? ' 👑' : ''}</h2>
+            <p className="text-xs text-slate-400">@{me?.username ?? '—'} • {me?.region ?? ''}</p>
             <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
               Titan Darajasi
             </span>
@@ -65,6 +96,7 @@ export default function ProfilePage() {
                 onClick={() => {
                   triggerHaptic('light');
                   setSelectedHero(h.id);
+                  save({ archetype_id: h.id });
                 }}
                 className={`p-3 rounded-xl border cursor-pointer flex justify-between items-center transition ${
                   isSelected
@@ -74,10 +106,10 @@ export default function ProfilePage() {
               >
                 <div>
                   <h4 className="font-bold text-xs">{h.name}</h4>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{h.desc}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{h.title}</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-black text-emerald-400">{h.match}</span>
+                  <span className="text-xs font-black text-emerald-400">{isSelected ? `${matchPct}%` : ''}</span>
                   <span className="text-[9px] text-slate-500 block">moslik</span>
                 </div>
               </div>
@@ -126,13 +158,13 @@ export default function ProfilePage() {
           </span>
           <div className="flex gap-1 bg-slate-800 p-1 rounded-lg">
             <button
-              onClick={() => { triggerHaptic('light'); setUnitSystem('metric'); }}
+              onClick={() => { triggerHaptic('light'); setUnitSystem('metric'); save({ unit_system: 'metric' }); }}
               className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'metric' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
             >
               kg / sm
             </button>
             <button
-              onClick={() => { triggerHaptic('light'); setUnitSystem('imperial'); }}
+              onClick={() => { triggerHaptic('light'); setUnitSystem('imperial'); save({ unit_system: 'imperial' }); }}
               className={`px-2.5 py-1 rounded text-[10px] font-bold ${unitSystem === 'imperial' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
             >
               lbs / inch
@@ -150,7 +182,7 @@ export default function ProfilePage() {
             {['uz', 'ru', 'en'].map((l) => (
               <button
                 key={l}
-                onClick={() => { triggerHaptic('light'); setLang(l); }}
+                onClick={() => { triggerHaptic('light'); setLang(l); save({ lang: l }); }}
                 className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${lang === l ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}
               >
                 {l}
@@ -210,21 +242,13 @@ export default function ProfilePage() {
             {/* To'lov tugmalari */}
             <div className="space-y-2">
               <button
-                onClick={() => {
-                  triggerHaptic('heavy');
-                  alert("Payme / Click orqali 69,000 so'm to'lov oynasi ochilmoqda...");
-                  setShowPaywall(false);
-                }}
-                className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
+                disabled
+                className="w-full py-3 bg-slate-800 text-slate-500 font-extrabold rounded-xl text-xs opacity-60"
               >
-                Payme / Click Bilan To'lash (69,000 UZS)
+                Payme / Click — tez orada
               </button>
               <button
-                onClick={() => {
-                  triggerHaptic('heavy');
-                  alert("Telegram Stars orqali to'lov yuborilmoqda ⭐️...");
-                  setShowPaywall(false);
-                }}
+                onClick={payWithStars}
                 className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
               >
                 <Star className="w-4 h-4 fill-amber-300" />

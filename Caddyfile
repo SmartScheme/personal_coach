@@ -1,0 +1,10 @@
+# DOMAIN .env dan olinadi. Caddy Let's Encrypt SSL ni avtomatik oladi.
+{$DOMAIN} {
+	@backend path /api/* /webhook/* /health /docs /openapi.json
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy webapp:3000
+	}
+}

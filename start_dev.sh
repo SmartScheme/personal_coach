@@ -12,14 +12,14 @@ fi
 echo "🚀 Backend (FastAPI + Aiogram 3) ishga tushirilmoqda..."
 source .venv/bin/activate
 cd backend
-python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload &
+ENVIRONMENT=development python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload &
 BACKEND_PID=$!
 cd ..
 
 # 3. WebApp (Next.js Mini App)
 echo "📱 Telegram Mini App (Next.js) ishga tushirilmoqda..."
 cd webapp
-npm run dev -- -p 3000 &
+NEXT_PUBLIC_API_URL=http://localhost:8000 NEXT_PUBLIC_DEV_TG_ID="${DEV_TG_ID:-}" npm run dev -- -p 3000 &
 WEBAPP_PID=$!
 cd ..
 

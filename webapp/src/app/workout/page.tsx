@@ -6,7 +6,9 @@ import {
   ChevronUp, Zap, Clock, Dumbbell, AlertTriangle, Trophy
 } from 'lucide-react';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
+import { api, apiPost, ApiError } from '@/lib/api';
 
 interface WorkoutSet {
   id: number;
@@ -18,75 +20,70 @@ interface WorkoutSet {
   note?: string;
 }
 
+interface SwapOption {
+  id: string;
+  name: string;
+  equipment: string;
+  weight_ratio: number;
+}
+
+interface Exercise {
+  id: string;
+  name: string;
+  muscle: string;
+  equipment: string;
+  cues: string[];
+  warmups: WorkoutSet[];
+  workingSets: WorkoutSet[];
+  swaps: SwapOption[];
+}
+
+// Backend /workouts/today javobini sahifa modeliga o'giradi
+const toExercise = (x: any, idx: number): Exercise => ({
+  id: x.exercise_id,
+  name: x.exercise_name,
+  muscle: x.primary_muscle,
+  equipment: x.equipment ?? '',
+  cues: x.cues ?? [],
+  warmups: x.warmup_sets.map((w: any, i: number) => ({
+    id: 1000 * (idx + 1) + i, weight: w.weight, reps: w.reps, rpe: 0, isDone: false, isWarmup: true, note: w.note_uz,
+  })),
+  workingSets: Array.from({ length: x.working_sets_count }, (_, i) => ({
+    id: i + 1, weight: x.working_weight, reps: parseInt(x.reps_range, 10) || 8, rpe: x.target_rpe, isDone: false,
+  })),
+  swaps: x.swap_options ?? [],
+});
+
 export default function WorkoutPage() {
   const [mode, setMode] = useState<DifficultyMode>('middle');
   const [activeExIndex, setActiveExIndex] = useState(0);
   const [timerSeconds, setTimerSeconds] = useState<number | null>(null);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
-  // Namuna mashqlar ro'yxati (Titan Middle = 7 ta mashq)
-  const [exercises, setExercises] = useState([
-    {
-      id: 'incline_db_press',
-      name: 'Gantel bilan qiya skameykada jim',
-      muscle: 'Upper Chest (Yuqori Ko\'krak)',
-      equipment: 'dumbbell',
-      cues: [
-        '1. Skameyka burchagi 30 gradus (yelkaga tushmasin).',
-        '2. Kuraklarni skameykaga qisib, ko\'krakni baland tut.',
-        '3. Tushirishda 2 soniya ushlab, to\'liq cho\'z.'
-      ],
-      warmups: [
-        { id: 101, weight: 20, reps: 15, isDone: true, isWarmup: true, note: 'Bo\'sh grif' },
-        { id: 102, weight: 45, reps: 8, isDone: false, isWarmup: true, note: '55% nazorat' },
-        { id: 103, weight: 65, reps: 3, isDone: false, isWarmup: true, note: '80% asab tizimi' },
-      ],
-      workingSets: [
-        { id: 1, weight: 80, reps: 10, rpe: 8.5, isDone: false },
-        { id: 2, weight: 80, reps: 9, rpe: 8.5, isDone: false },
-        { id: 3, weight: 82.5, reps: 8, rpe: 9.0, isDone: false },
-        { id: 4, weight: 82.5, reps: 8, rpe: 9.5, isDone: false },
-      ]
-    },
-    {
-      id: 'weighted_pull_up',
-      name: 'Turnikda og\'irlik bilan tortinish',
-      muscle: 'Lats (Qanotlar)',
-      equipment: 'bodyweight',
-      cues: [
-        '1. Iyak turnikdan to\'liq oshsin.',
-        '2. Tirsaklarni belga tortgandek harakat qil.',
-        '3. Pastda to\'liq dead-hang qilib qanotni cho\'z.'
-      ],
-      warmups: [
-        { id: 201, weight: 0, reps: 8, isDone: false, isWarmup: true, note: 'O\'z vazning' }
-      ],
-      workingSets: [
-        { id: 1, weight: 15, reps: 8, rpe: 8.5, isDone: false },
-        { id: 2, weight: 15, reps: 8, rpe: 9.0, isDone: false },
-        { id: 3, weight: 20, reps: 6, rpe: 9.5, isDone: false },
-        { id: 4, weight: 20, reps: 6, rpe: 10.0, isDone: false },
-      ]
-    },
-    {
-      id: 'db_lateral_raise',
-      name: 'Gantellarni yonga ko\'tarish (3D Yelka)',
-      muscle: 'Side Delts (O\'rta yelka)',
-      equipment: 'dumbbell',
-      cues: [
-        '1. Tirsaklarni bilakdan baland tut.',
-        '2. Tepada 1 soniya to\'xtatib ushla.',
-        '3. Kichikroq vazn, toza mushak kuchi.'
-      ],
-      warmups: [],
-      workingSets: [
-        { id: 1, weight: 12.5, reps: 15, rpe: 8.0, isDone: false },
-        { id: 2, weight: 12.5, reps: 12, rpe: 8.5, isDone: false },
-        { id: 3, weight: 15, reps: 10, rpe: 9.0, isDone: false },
-        { id: 4, weight: 15, reps: 10, rpe: 10.0, isDone: false },
-      ]
-    }
-  ]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [restSeconds, setRestSeconds] = useState(90);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'paywall' | 'error'>('loading');
+  const [finishedMsg, setFinishedMsg] = useState<string | null>(null);
+
+  // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
+  useEffect(() => {
+    let cancelled = false;
+    setLoadState('loading');
+    setActiveExIndex(0);
+    api(`/workouts/today?mode=${mode}`)
+      .then((data) => {
+        if (cancelled) return;
+        setExercises(data.exercises.map(toExercise));
+        setRestSeconds(data.rest_seconds);
+        setLoadState('ready');
+      })
+      .catch((e) => {
+        if (!cancelled) setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   // Taymer hisobi
   useEffect(() => {
@@ -119,7 +116,7 @@ export default function WorkoutPage() {
     } else {
       currentEx.workingSets[setIndex].isDone = !currentEx.workingSets[setIndex].isDone;
       if (currentEx.workingSets[setIndex].isDone) {
-        startRestTimer(mode === 'survival' ? 45 : mode === 'hard' ? 120 : 90);
+        startRestTimer(restSeconds);
       }
     }
     setExercises(updated);
@@ -142,6 +139,70 @@ export default function WorkoutPage() {
   };
 
   const currentExercise = exercises[activeExIndex];
+
+  // 1-Tap Trenajor almashtirish: birinchi muqobil mashq, vazn weight_ratio bo'yicha
+  const swapEquipment = () => {
+    const opt = currentExercise?.swaps[0];
+    if (!opt) {
+      triggerNotificationFeedback('warning');
+      return;
+    }
+    triggerHaptic('medium');
+    const updated = [...exercises];
+    updated[activeExIndex] = {
+      ...currentExercise,
+      id: opt.id,
+      name: opt.name,
+      equipment: opt.equipment,
+      swaps: [],
+      workingSets: currentExercise.workingSets.map((s) => ({
+        ...s,
+        weight: Math.round((s.weight * opt.weight_ratio) / 2.5) * 2.5,
+      })),
+    };
+    setExercises(updated);
+  };
+
+  const anySetDone = exercises.some((e) => e.workingSets.some((s) => s.isDone));
+
+  const finishWorkout = async () => {
+    triggerHaptic('heavy');
+    try {
+      const res = await apiPost('/workouts/complete', {
+        mode,
+        exercises: exercises.map((e) => ({
+          exercise_id: e.id,
+          warmup_sets: e.warmups.filter((w) => w.isDone).map(({ weight, reps }) => ({ weight, reps })),
+          working_sets: e.workingSets.map((s) => ({ weight: s.weight, reps: s.reps, rpe: s.rpe, done: s.isDone })),
+        })),
+      });
+      triggerNotificationFeedback('success');
+      setFinishedMsg(`+${res.xp_gained} XP • ${res.streak_info.msg_uz}`);
+    } catch (e) {
+      triggerNotificationFeedback('error');
+      setLoadState(e instanceof ApiError && e.status === 402 ? 'paywall' : 'error');
+    }
+  };
+
+  if (loadState !== 'ready' || !currentExercise) {
+    return (
+      <div className="space-y-4">
+        <ModeSelector selectedMode={mode} onSelect={(m) => setMode(m)} />
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-300 space-y-3">
+          {loadState === 'loading' && <p>Reja tayyorlanmoqda…</p>}
+          {loadState === 'error' && <p>Rejani yuklab bo'lmadi. Botda /start bosganingizni tekshiring va qayta urinib ko'ring.</p>}
+          {loadState === 'paywall' && (
+            <>
+              <p>1-kungi mashq bepul edi. Cheksiz dinamik reja uchun PRO kerak.</p>
+              <Link href="/profile" className="inline-block px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">
+                PRO ni ochish
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -200,10 +261,7 @@ export default function WorkoutPage() {
 
           {/* 1-Tap Equipment Swap */}
           <button
-            onClick={() => {
-              triggerHaptic('medium');
-              alert("Trenajor band: Avtomatik Gantel bilan jimga (har qo'lga 32.5 kg) almashtirildi!");
-            }}
+            onClick={swapEquipment}
             className="absolute top-3 right-3 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs px-2.5 py-1.5 rounded-lg text-slate-300 flex items-center gap-1.5 shadow-md active:scale-95 transition"
           >
             <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
@@ -345,6 +403,20 @@ export default function WorkoutPage() {
               ⏱ 150s (Og'ir)
             </button>
           </div>
+
+          {finishedMsg ? (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/50 text-emerald-300 text-sm font-bold">
+              <Trophy className="w-5 h-5" /> {finishedMsg}
+            </div>
+          ) : (
+            <button
+              onClick={finishWorkout}
+              disabled={!anySetDone}
+              className="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm disabled:opacity-40 active:scale-95 transition"
+            >
+              Mashg'ulotni yakunlash
+            </button>
+          )}
         </div>
       </div>
     </div>

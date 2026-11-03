@@ -1,0 +1,35 @@
+import { getTelegramWebApp } from '@/lib/telegram';
+
+// Prod'da Caddy /api ni backendga yo'naltiradi (bir domen); lokalda NEXT_PUBLIC_API_URL=http://localhost:8000
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? '';
+// Faqat lokal development uchun (backend ENVIRONMENT=development): Telegram tashqarisida ochilganda
+const DEV_TG_ID = process.env.NEXT_PUBLIC_DEV_TG_ID;
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const initData = getTelegramWebApp()?.initData as string | undefined;
+  const headers = new Headers(init.headers);
+  if (initData) headers.set('X-Telegram-Init-Data', initData);
+
+  let url = `${API_BASE}/api/v1${path}`;
+  if (!initData && DEV_TG_ID) url += `${url.includes('?') ? '&' : '?'}tg_id=${encodeURIComponent(DEV_TG_ID)}`;
+
+  const res = await fetch(url, { ...init, headers });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail ?? res.statusText);
+  }
+  return res.json();
+}
+
+export const apiPost = <T = any>(path: string, body?: unknown) =>
+  api<T>(path, {
+    method: 'POST',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });

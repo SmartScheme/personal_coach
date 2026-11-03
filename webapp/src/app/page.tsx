@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { Flame, Dumbbell, Utensils, Award, Zap, RefreshCw } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
+import { api } from '@/lib/api';
 
 export default function Dashboard() {
   const [mode, setMode] = useState<DifficultyMode>('middle');
-  const [streak, setStreak] = useState(14);
-  const [heroMatch, setHeroMatch] = useState(44);
+  const [streak, setStreak] = useState(0);
+  const [heroMatch, setHeroMatch] = useState(0);
+  const [heroName, setHeroName] = useState('Peak Coach');
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
 
   // Namuna Heatmap ma'lumotlari
@@ -24,6 +26,18 @@ export default function Dashboard() {
     quads: { recovery_pct: 100, status_color: 'green', hours_until_fresh: 0 },
     lower_back: { recovery_pct: 85, status_color: 'green', hours_until_fresh: 0 }
   });
+
+  // Haqiqiy profil va heatmap (backend); xato bo'lsa neytral boshlang'ich qiymatlar qoladi
+  useEffect(() => {
+    Promise.all([api('/users/profile'), api('/workouts/heatmap')])
+      .then(([profile, hm]) => {
+        setStreak(profile.user.streak_days);
+        setHeroMatch(profile.archetype.match_pct);
+        if (profile.archetype.name) setHeroName(profile.archetype.name);
+        setHeatmapData(hm.heatmap);
+      })
+      .catch((e) => console.error('dashboard load failed', e));
+  }, []);
 
   // Haptic Feedback Telegram WebApp
   const triggerHaptic = () => {
@@ -43,11 +57,11 @@ export default function Dashboard() {
       <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl backdrop-blur-md">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 p-0.5 flex items-center justify-center font-black text-lg text-white shadow-lg shadow-emerald-500/20">
-            TOJI
+            {heroName.slice(0, 4).toUpperCase()}
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="font-bold text-sm text-white">Toji Fushiguro</h2>
+              <h2 className="font-bold text-sm text-white">{heroName}</h2>
               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
                 {heroMatch}% Match
               </span>
