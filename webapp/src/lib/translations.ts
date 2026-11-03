@@ -1,5 +1,6 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  'Foto': 'Фото',
   'Kabinet yoqilmagan': 'Кабинет не включён',
   "Botga /coach yuboring — trener kabineti yoqiladi.": 'Отправьте боту /coach — кабинет тренера включится.',
   "Trener kabineti": "Кабинет тренера",
@@ -190,6 +191,7 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  'Foto': 'Photo',
   'Kabinet yoqilmagan': 'Cabinet not enabled',
   "Botga /coach yuboring — trener kabineti yoqiladi.": 'Send /coach to the bot to enable the coach cabinet.',
   "Trener kabineti": "Coach cabinet",

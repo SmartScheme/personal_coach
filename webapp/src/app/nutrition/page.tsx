@@ -166,7 +166,7 @@ export default function NutritionPage() {
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 p-3 rounded-xl font-bold shadow-lg shadow-emerald-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
             >
               <Camera className="w-5 h-5" />
-              <span>{isAnalyzing ? '...' : 'Foto'}</span>
+              <span>{isAnalyzing ? '...' : t('Foto')}</span>
             </button>
             <input
               ref={fileRef}

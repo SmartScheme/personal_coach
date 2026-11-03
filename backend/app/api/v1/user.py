@@ -15,6 +15,25 @@ from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
 
+# Qahramon tavsiflari (uz, ru, en) — bazadagi title_uz o'rniga tilga mos
+ARCHETYPE_TITLES = {
+ "toji_fushiguro": ("V-Taper & Mutlaq Quruq Kuch (10-12% Yog')",
+  "V-образный торс и сухая сила (10–12% жира)",
+  "V-taper & lean strength (10–12% fat)"),
+ "guts_berserk": ("Massiv Kuch & Qalin Orqa (Powerbuilding)",
+  "Массивная сила и толстая спина (пауэрбилдинг)",
+  "Massive strength & thick back (powerbuilding)"),
+ "baki_hanma": ("Funksional Relyef & Jangovar Chidamlilik (8-10% Yog')",
+  "Функциональный рельеф и боевая выносливость (8–10% жира)",
+  "Functional shred & fighter endurance (8–10% fat)"),
+ "cbum_classic": ("Oltin Era Proporsiyasi & Keng Ko'krak",
+  "Пропорции золотой эры и широкая грудь",
+  "Golden-era proportions & wide chest"),
+ "fight_club": ("Quruq relyef (9-11% yog'), kesilgan press va 12,000 qadam",
+  "Сухой рельеф (9–11% жира), кубики пресса и 12 000 шагов",
+  "Shredded (9–11% fat), cut abs and 12,000 steps")
+}
+
 
 @router.get("/profile")
 async def get_user_profile(
@@ -99,7 +118,7 @@ async def list_archetypes(
             {
                 "id": a.id,
                 "name": getattr(a, f"name_{user.lang}", a.name_uz),
-                "title": a.title_uz,
+                "title": ARCHETYPE_TITLES.get(a.id, (a.title_uz,) * 3)[{"uz": 0, "ru": 1, "en": 2}.get(user.lang, 0)],
                 "target_bf_pct": a.target_body_fat_pct,
                 "focus_muscles": a.focus_muscles,
             }

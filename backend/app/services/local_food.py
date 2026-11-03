@@ -38,11 +38,30 @@ _COUNT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ta|dona|шт|x|х|порци\w*|por
 _SPLIT = re.compile(r",|;|\+|&|\bva\b|\bи\b|\band\b|\bbilan\b|\bhamda\b|\n", re.I)
 
 
+NAME_I18N = {
+    "Osh (to'y oshi)": ("Плов (свадебный)", "Plov (wedding)"), "Tandir somsa": ("Самса из тандыра", "Tandoor samsa"),
+    "Lavash / Shawarma": ("Лаваш / шаурма", "Lavash / shawarma"), "Yasmiq sho'rva": ("Чечевичный суп", "Lentil soup"),
+    "Mastava / Lag'mon": ("Мастава / лагман", "Mastava / lagman"), "Manti (5 dona)": ("Манты (5 шт)", "Manti (5 pcs)"),
+    "Kabob / Shashlik": ("Кебаб / шашлык", "Kebab / shashlik"), "Non": ("Лепёшка", "Bread"), "Tuxum": ("Яйцо", "Egg"),
+    "Tovuq ko'kragi": ("Куриная грудка", "Chicken breast"), "Guruch (pishgan)": ("Рис (варёный)", "Rice (cooked)"),
+    "Tvorog": ("Творог", "Cottage cheese"), "Qatiq / yogurt": ("Катык / йогурт", "Yogurt"), "Sut": ("Молоко", "Milk"),
+    "Banan": ("Банан", "Banana"), "Olma": ("Яблоко", "Apple"), "Kartoshka": ("Картофель", "Potato"),
+    "Makaron (pishgan)": ("Макароны (варёные)", "Pasta (cooked)"), "Suli bo'tqasi": ("Овсянка", "Oatmeal"), "Baliq": ("Рыба", "Fish"),
+    "Mol go'shti": ("Говядина", "Beef"), "Burger": ("Бургер", "Burger"), "Pitsa (1 bo'lak)": ("Пицца (кусок)", "Pizza (slice)"),
+    "Protein kokteyl": ("Протеиновый коктейль", "Protein shake"), "Yong'oq": ("Орехи", "Nuts"),
+}
+
+
+def _dish_name(name: str, lang: str) -> str:
+    ru_en = NAME_I18N.get(name)
+    return name if not ru_en or lang == "uz" else ru_en[0 if lang == "ru" else 1]
+
+
 def _norm(text: str) -> str:
     return text.lower().replace("‘", "'").replace("’", "'").replace("`", "'").replace("ʻ", "'")
 
 
-def parse_meal(text: str) -> Optional[dict]:
+def parse_meal(text: str, lang: str = "uz") -> Optional[dict]:
     """'2 ta somsa, 200g tovuq va yasmiq sho'rva' => jami KBJU. Hech narsa tanilmasa None."""
     total = {"kcal": 0.0, "p": 0.0, "c": 0.0, "f": 0.0, "g": 0.0}
     names: List[str] = []
@@ -64,7 +83,8 @@ def parse_meal(text: str) -> Optional[dict]:
             total["c"] += c * factor
             total["f"] += f * factor
             total["g"] += portion_g * factor
-            names.append(name if factor == 1 else f"{name} ×{round(factor, 2):g}")
+            shown = _dish_name(name, lang)
+            names.append(shown if factor == 1 else f"{shown} ×{round(factor, 2):g}")
             matched = True
             break
         if not matched and re.search(r"[^\W\d_]{3,}", seg):
@@ -83,7 +103,7 @@ TIPS = {
 
 def local_food_result(text: str, lang: str = "uz", strict: bool = False) -> Optional[FoodNutritionResult]:
     """strict=True: biror bo'lak tanilmasa None (AI ga o'tish uchun) — jim tashlab ketib kaloriyani kam hisoblamaslik."""
-    m = parse_meal(text or "")
+    m = parse_meal(text or "", lang)
     if not m or (strict and m["unmatched"]):
         return None
     return FoodNutritionResult(

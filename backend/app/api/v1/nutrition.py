@@ -105,7 +105,7 @@ async def today_meals(
             "fats_g": round(sum(m.fats_g for m in meals), 1),
         },
         "meals": [
-            {"id": m.id, "dish_name": m.dish_name, "kcal": m.kcal, "protein_g": m.protein_g, "logged_at": m.logged_at.isoformat()}
+            {"id": m.id, "dish_name": m.dish_name, "kcal": m.kcal, "protein_g": m.protein_g, "carbs_g": m.carbs_g, "fats_g": m.fats_g, "logged_at": m.logged_at.isoformat()}
             for m in meals
         ],
     }
