@@ -77,8 +77,9 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 | Freemium: 1-kun bepul, keyin PRO (402), Telegram Stars | ✅ |
 | Payme Merchant API (JSON-RPC) + checkout | ✅ protokol bo'yicha sinalgan; jonli uchun Payme merchant akkaunti kerak |
 | Alembic migratsiyalari (`alembic upgrade head` konteynerda avtomat) | ✅ |
-| Click to'lovi | ❌ |
-| B2B Coach Cabinet | ❌ |
+| Click to'lovi | ❌ (hozircha kerak emas) |
+| B2B Coach Cabinet: `/coach` bilan yoqiladi, shogirdlar havola orqali ulanadi (25 tagacha), `/students` va Mini App `/coach` sahifasi | ✅ |
+| AI so'rovlariga rate-limit (API 12/daq, bot 15/daq), 3 tilli bot xabarlari, CI (GitHub Actions) | ✅ |
 | Mashq animatsiyasi: 80 mashq uchun 2 kadrli harakat (free-exercise-db, Unlicense, `webapp/public/exercises/`) | ✅ (WebM video emas, kadrlar almashadi) |
 | Mini App 3 tilda (uz/ru/en): til profil sozlamasidan, Telegram tilidan yoki botdagi tanlovdan olinadi | ✅ |
 
@@ -95,3 +96,8 @@ Lokal sinov uchun `.env` da `ENVIRONMENT=development` va `DEV_TG_ID=<sizning tel
 | | Erkin AI suhbat (murabbiy); ovozli xabar uchun Azure AI Speech (`AZURE_SPEECH_API_KEY` + `AZURE_SPEECH_REGION` (uz/ru/en avto-tanlanadi)) yoki Groq Whisper (`GROQ_API_KEY`) |
 
 Provayder `.env` dagi `AI_BASE_URL` / `AI_API_KEY` orqali almashtiriladi (OpenAI, GitHub Models, Groq, Ollama). Lokal 1B model o'zbek tilida yaroqsiz javob beradi — tavsiya etilmaydi.
+
+### 👥 Trener kabineti (B2B)
+1. Trener botga `/coach` yozadi → shogirdlar uchun havola oladi (`https://t.me/<bot>?start=coach_<kod>`).
+2. Shogird havolani bosadi → trenerga biriktiriladi, trenerga xabar boradi.
+3. Trener `/students` yoki Mini App'dagi `/coach` sahifasida shogirdlar olovi va faolligini ko'radi (🟢 ≤1 kun, 🟡 ≤3, 🔴 undan ko'p).
