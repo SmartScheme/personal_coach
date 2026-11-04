@@ -19,7 +19,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
   const [err, setErr] = useState('');
   const [scanning, setScanning] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canScan = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+  const canScan = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
   const lookup = async (c: string) => {
     setBusy(true);
@@ -36,43 +36,63 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
     }
   };
 
-  // Kamera bilan skanerlash (Android Chrome'da BarcodeDetector bor; iPhone'da raqam qo'lda kiritiladi)
+  // Kamera bilan skanerlash: Android'da o'rnatilgan BarcodeDetector (tez), iPhone va qolganlarida zxing (faqat kerak bo'lganda yuklanadi)
   useEffect(() => {
     if (!scanning) return;
-    let stream: MediaStream | null = null;
-    let raf = 0;
-    let stopped = false;
+    let cancelled = false;
+    let stop = () => {};
+    const found = (value: string) => {
+      if (cancelled) return;
+      cancelled = true;
+      stop();
+      triggerHaptic('heavy');
+      setCode(value);
+      setScanning(false);
+      lookup(value);
+    };
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
         const v = videoRef.current!;
-        v.srcObject = stream;
-        await v.play();
-        const det = new (window as any).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-        const tick = async () => {
-          if (stopped) return;
-          try {
-            const found = await det.detect(v);
-            if (found[0]?.rawValue) {
-              triggerHaptic('heavy');
-              setCode(found[0].rawValue);
-              setScanning(false);
-              lookup(found[0].rawValue);
-              return;
-            }
-          } catch {}
-          raf = requestAnimationFrame(tick);
-        };
-        tick();
+        const Native = (window as any).BarcodeDetector;
+        const nativeOk = Native && (await Native.getSupportedFormats?.().catch(() => []))?.includes('ean_13');
+        if (nativeOk) {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+          stop = () => stream.getTracks().forEach((tr) => tr.stop());
+          if (cancelled) return stop();
+          v.srcObject = stream;
+          await v.play();
+          const det = new Native({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+          let raf = 0;
+          const prevStop = stop;
+          stop = () => { cancelAnimationFrame(raf); prevStop(); };
+          const tick = async () => {
+            if (cancelled) return;
+            try {
+              const r = await det.detect(v);
+              if (r[0]?.rawValue) return found(r[0].rawValue);
+            } catch {}
+            raf = requestAnimationFrame(tick);
+          };
+          tick();
+        } else {
+          const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
+          const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]]);
+          const reader = new BrowserMultiFormatReader(hints);
+          const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' }, audio: false }, v, (res) => {
+            if (res) found(res.getText());
+          });
+          stop = () => controls.stop();
+          if (cancelled) stop();
+        }
       } catch {
+        if (cancelled) return;
         setScanning(false);
         setErr(t('Kamera ochilmadi. Shtrix-kod raqamini qo‘lda kiriting.'));
       }
     })();
     return () => {
-      stopped = true;
-      cancelAnimationFrame(raf);
-      stream?.getTracks().forEach((tr) => tr.stop());
+      cancelled = true;
+      stop();
     };
   }, [scanning]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -107,7 +127,13 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
         <span className="text-sm font-bold text-white flex items-center gap-1.5"><ScanBarcode className="w-4 h-4" /> {t('Shtrix-kod')}</span>
         <button onClick={() => { setOpen(false); setScanning(false); }} aria-label={t('Yopish')} className="w-9 h-9 flex items-center justify-center text-slate-400"><X className="w-4 h-4" /></button>
       </div>
-      {scanning && <video ref={videoRef} playsInline muted className="w-full h-44 object-cover rounded-xl bg-black" />}
+      {scanning && (
+        <div className="relative">
+          <video ref={videoRef} playsInline muted className="w-full h-48 object-cover rounded-xl bg-black" />
+          <div className="absolute inset-x-6 top-1/2 h-0.5 bg-red-500/80 shadow-[0_0_8px_rgba(239,68,68,0.8)]" aria-hidden />
+          <p className="absolute bottom-2 inset-x-0 text-center text-xs text-white/90">{t('Shtrix-kodni qizil chiziq ustiga to‘g‘rilang')}</p>
+        </div>
+      )}
       <div className="flex gap-2">
         <input
           inputMode="numeric"
