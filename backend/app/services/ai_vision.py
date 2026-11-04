@@ -202,3 +202,98 @@ async def fridge_recipe_ai(ingredients: str, lang: str = "uz") -> str:
         ],
     )
     return resp.choices[0].message.content.strip()
+
+
+# --- 5. KAFE/RESTORAN: QAYERDA VA NIMA YEYISH (qolgan KBJU ga qarab) ---
+class EatOutPick(BaseModel):
+    dish: str = Field(description="Menyudagi aniq taom nomi")
+    how: str = Field(description="Qanday buyurtma qilish: porsiya, nimani almashtirish/olib tashlash")
+    kcal: int = Field(description="Taxminiy kaloriya")
+    protein_g: int = Field(description="Taxminiy oqsil, gramm")
+
+
+class EatOutAdvice(BaseModel):
+    picks: List[EatOutPick] = Field(description="1-3 ta eng yaxshi tanlov, eng yaxshisi birinchi")
+    avoid: List[str] = Field(description="1-3 ta qochish kerak bo'lgan narsa, qisqa")
+    drink: str = Field(description="Ichimlik tavsiyasi, qisqa")
+    summary: str = Field(description="1 gap: nega aynan shu tanlov")
+
+
+VENUES = {
+    "fast_food": "fast food (burgers, fries, lavash/shawarma, hot dogs)",
+    "national": "Uzbek/Central Asian teahouse or national cuisine (plov, shashlik, lagman, somsa, manti, shurpa)",
+    "restaurant": "sit-down restaurant (steak, fish, salads, pasta, soups)",
+    "cafe": "coffee shop / cafe (coffee drinks, pastries, sandwiches, desserts)",
+    "pizza": "pizza / Italian",
+    "asian": "Asian (sushi, wok, noodles, ramen)",
+}
+
+
+async def eat_out_advice_ai(
+    venue: str, want: str, image: Optional[BytesIO], remaining: dict, strategy: Optional[str], lang: str = "uz"
+) -> EatOutAdvice:
+    """Joy turi + menyu/istak (+ ixtiyoriy menyu rasmi, RAM'da) -> bugungi qolgan KBJU ga mos aniq tanlov."""
+    names = {"uz": "Uzbek", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    system = (
+        f"You are a practical sports nutritionist. The user is at a {VENUES.get(venue, 'restaurant')}. "
+        f"Remaining for today: {remaining.get('kcal')} kcal, {remaining.get('protein_g')} g protein, "
+        f"{remaining.get('carbs_g')} g carbs, {remaining.get('fats_g')} g fat. Nutrition strategy: {strategy or 'balanced'}. "
+        "Recommend what to order and HOW (portion, swaps, sauces) to stay within the remaining budget and hit protein. "
+        "Prefer dishes the user mentioned or that are visible on the menu photo; if none fit, give the closest realistic option. "
+        f"Write every text field strictly in {names}. Be concrete and short."
+    )
+    parts: list = [{"type": "text", "text": (want or "").strip()[:500] or "What should I order here?"}]
+    if image is not None:
+        b64 = base64.b64encode(image.getvalue()).decode()
+        parts.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}})
+    resp = await get_openai_client().beta.chat.completions.parse(
+        model=settings.AI_VISION_MODEL if image is not None else settings.AI_CHAT_MODEL,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": parts}],
+        response_format=EatOutAdvice,
+        temperature=0.4,
+    )
+    advice = resp.choices[0].message.parsed
+    if advice is None:
+        raise ValueError("no advice")
+    advice.picks = advice.picks[:3]
+    advice.avoid = advice.avoid[:3]
+    return advice
+
+
+# --- 6. TEXNIKA TEKSHIRUVI: 1 set videosidan olingan kadrlar (RAM'da, saqlanmaydi) ---
+class FormCheckResult(BaseModel):
+    verdict: str = Field(description="good | fix | unsafe | unclear (kadrlarda mashq ko'rinmasa)")
+    score: int = Field(description="Texnika bahosi 0-10")
+    good_points: List[str] = Field(description="1-3 ta to'g'ri bajarilgan narsa")
+    issues: List[str] = Field(description="0-3 ta xato, eng xavflisi birinchi")
+    fixes: List[str] = Field(description="Har bir xato uchun aniq tuzatish ko'rsatmasi")
+    summary: str = Field(description="1-2 gap umumiy xulosa")
+
+
+async def form_check_ai(exercise_name: str, cues: List[str], frames: List[BytesIO], lang: str = "uz") -> FormCheckResult:
+    names = {"uz": "Uzbek", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    system = (
+        f"You are an experienced strength coach reviewing exercise technique. Exercise: '{exercise_name}'. "
+        f"Key cues: {cues}. The images are frames in time order from one set. "
+        "Judge range of motion, joint alignment (knees, lower back, shoulders, wrists), tempo/control and bar or body path. "
+        "Flag anything that risks injury first (verdict 'unsafe'). If the frames do not show this exercise or a person, verdict 'unclear'. "
+        "Never identify the person. Be specific and encouraging. "
+        f"Write every text field strictly in {names}."
+    )
+    parts: list = [{"type": "text", "text": "Check my technique."}]
+    for f in frames:
+        b64 = base64.b64encode(f.getvalue()).decode()
+        parts.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}})
+    resp = await get_openai_client().beta.chat.completions.parse(
+        model=settings.AI_VISION_MODEL,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": parts}],
+        response_format=FormCheckResult,
+        temperature=0.3,
+    )
+    res = resp.choices[0].message.parsed
+    if res is None:
+        raise ValueError("no result")
+    if res.verdict not in ("good", "fix", "unsafe", "unclear"):
+        res.verdict = "fix"
+    res.score = max(0, min(10, res.score))
+    return res

@@ -56,9 +56,9 @@ async def lifespan(app: FastAPI):
 
     background = [asyncio.create_task(run_scheduler())]
     if settings.ENVIRONMENT == "development":
-        # Lokal rejimda tunnel kerak emas: long polling
-        await bot.delete_webhook()
-        background.append(asyncio.create_task(dp.start_polling(bot, handle_signals=False)))
+        if settings.BOT_POLLING:  # lokal rejimda tunnel kerak emas: long polling
+            await bot.delete_webhook()
+            background.append(asyncio.create_task(dp.start_polling(bot, handle_signals=False)))
     else:
         try:
             await bot.set_webhook(

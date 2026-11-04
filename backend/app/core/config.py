@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     # Telegram Bot
     TELEGRAM_BOT_TOKEN: str = "1234567890:ABCdefGHIjklMNOpqrSTUvwxYZ_SampleTok"
+    BOT_POLLING: bool = True  # lokal sinov serverlari uchun false: bitta token bilan ikki polling to'qnashmasin
     BOT_USERNAME: str = "peak_coach_bot"
     WEBAPP_URL: str = "https://tma.peakcoach.ai"
     WEBHOOK_SECRET: str = "change-me-in-production"  # Telegram webhook secret_token (A-Z a-z 0-9 _ -)

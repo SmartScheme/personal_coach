@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,13 +17,15 @@ from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
     TIER_DIFFICULTY_MATRIX,
     calculate_swap_exercise_weight,
+    generate_warmup_sets,
     scale_exercise,
 )
+from app.services.loads import working_weight
+from app.services.ai_vision import form_check_ai
+from app.api.v1.nutrition import read_image_upload
 
 router = APIRouter()
 
-DEFAULT_COMPOUND_KG = 60.0
-DEFAULT_ISOLATION_KG = 20.0
 XP_PER_WORKOUT = 50
 # Onboarding "equipment" javobi => ruxsat etilgan uskunalar (None = hammasi)
 EQUIPMENT_ALLOWED = {
@@ -41,20 +43,21 @@ async def _completed_count(db: AsyncSession, user: User) -> int:
 
 
 async def _last_weights(db: AsyncSession, user: User) -> dict:
-    """Har bir mashq bo'yicha oxirgi bajarilgan ishchi vazn (progressiv yuklama uchun asos)."""
+    """Har bir mashqning eng oxirgi bajarilishi: ishchi vazn va hamma setlar bajarilganmi (progressiv yuklama uchun)."""
     stmt = (
         select(WorkoutSession.exercises_log)
         .where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True))
         .order_by(WorkoutSession.created_at.desc())
         .limit(10)
     )
-    weights: dict = {}
+    last: dict = {}
     for (log,) in (await db.execute(stmt)).all():
         for item in log or []:
-            done = [s["weight"] for s in item.get("working_sets", []) if s.get("done")]
-            if done:
-                weights.setdefault(item["exercise_id"], max(done))
-    return weights
+            sets = item.get("working_sets", [])
+            done = [s["weight"] for s in sets if s.get("done")]
+            if done and item["exercise_id"] not in last:
+                last[item["exercise_id"]] = {"weight": max(done), "all_done": len(done) == len(sets)}
+    return last
 
 
 @router.get("/modes")
@@ -135,12 +138,11 @@ async def get_today_workout(
 
     scaled_list = []
     for ex in selected:
-        weight = last_weights.get(ex.id, DEFAULT_COMPOUND_KG if ex.is_compound else DEFAULT_ISOLATION_KG)
         scaled = scale_exercise(
             exercise_dict={"id": ex.id, f"name_{lang}": getattr(ex, f"name_{lang}", ex.name_uz), "is_compound": ex.is_compound},
             tier=tier,
             mode=mode,
-            working_weight=weight,
+            working_weight=0,
             lang=lang,
         )
         item = scaled.model_dump()
@@ -152,7 +154,12 @@ async def get_today_workout(
             if program.rest_seconds:
                 item["rest_seconds"] = program.rest_seconds
             item["short_badge"] = f"{item['working_sets_count']} x {item['reps_range']} | RPE {item['target_rpe']} | ⏱ {item['rest_seconds']}s"
+        weight, note_key, note_val = working_weight(
+            ex.id, ex.equipment, ex.is_compound, item["reps_range"], user.weight_kg, profile.get("strength"), last_weights.get(ex.id)
+        )
         item["working_weight"] = weight
+        item["warmup_sets"] = generate_warmup_sets(ex.is_compound, weight)
+        item["load_note"] = {"key": note_key, "value": note_val}
         item["primary_muscle"] = ex.primary_muscle
         item["video_webm_url"] = ex.video_webm_url
         item["cues"] = getattr(ex, f"cues_{lang}", ex.cues_uz)
@@ -192,6 +199,7 @@ async def get_today_workout(
         }
         if program
         else None,
+        "strength_set": bool(profile.get("strength")),
         "exercises": scaled_list,
     }
 
@@ -306,3 +314,27 @@ async def swap_exercise(
             weight_ratio=ratio,
         ),
     }
+
+
+@router.post("/form-check", dependencies=[Depends(rate_limit("form_check", 6))])
+async def form_check(
+    exercise_id: str = Form(..., max_length=64),
+    frames: List[UploadFile] = File(..., description="1 set videosidan 3-8 ta kadr (vaqt tartibida)"),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Texnika tekshiruvi: kadrlar faqat RAM'da tahlil qilinadi va darhol o'chiriladi."""
+    if not 1 <= len(frames) <= 8:
+        raise HTTPException(status_code=422, detail="Send 1-8 frames")
+    ex = await db.get(Exercise, exercise_id)
+    if not ex:
+        raise HTTPException(status_code=404, detail="Unknown exercise")
+    images = [await read_image_upload(f) for f in frames]
+    try:
+        result = await form_check_ai(getattr(ex, f"name_{user.lang}", ex.name_uz), getattr(ex, f"cues_{user.lang}", ex.cues_uz), images, user.lang)
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.")
+    finally:
+        for im in images:
+            im.close()
+    return {"status": "success", "result": result.model_dump()}

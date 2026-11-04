@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,15 +12,28 @@ from app.core.ratelimit import rate_limit
 from app.core.timeutil import local_day_start_utc
 from app.db.models import MealLog, User
 from app.services.ai_client import ai_configured
-from app.services.ai_vision import analyze_food_dish, fridge_recipe_ai
+from app.services.ai_vision import analyze_food_dish, eat_out_advice_ai, fridge_recipe_ai
 from app.services.local_food import local_food_result
 from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
+from app.services.shopping import FOODS, current_week, weekly_plan
 
 router = APIRouter()
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+async def read_image_upload(file: UploadFile) -> BytesIO:
+    """Yuklangan rasmni tekshiradi (turi, 5 MB, JPEG/PNG/WebP sehrli baytlari) va RAM'ga oladi — diskka yozilmaydi."""
+    if not (file.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=415, detail="Only images are accepted")
+    content = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(content) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image too large (max 5MB)")
+    if not (content[:3] == b"\xff\xd8\xff" or content[:8] == b"\x89PNG\r\n\x1a\n" or (content[:4] == b"RIFF" and content[8:12] == b"WEBP")):
+        raise HTTPException(status_code=415, detail="Only JPEG, PNG or WebP images are accepted")
+    return BytesIO(content)
 
 
 @router.post("/analyze-food", dependencies=[Depends(rate_limit("food", 12))])
@@ -35,16 +48,7 @@ async def analyze_food(
     if not file and not notes:
         raise HTTPException(status_code=422, detail="Send a photo or notes")
 
-    image_io = None
-    if file:
-        if not (file.content_type or "").startswith("image/"):
-            raise HTTPException(status_code=415, detail="Only images are accepted")
-        content = await file.read(MAX_IMAGE_BYTES + 1)
-        if len(content) > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail="Image too large (max 5MB)")
-        if not (content[:3] == b"\xff\xd8\xff" or content[:8] == b"\x89PNG\r\n\x1a\n" or (content[:4] == b"RIFF" and content[8:12] == b"WEBP")):
-            raise HTTPException(status_code=415, detail="Only JPEG, PNG or WebP images are accepted")
-        image_io = BytesIO(content)
+    image_io = await read_image_upload(file) if file else None
 
     try:
         result = await analyze_food_dish(
@@ -86,6 +90,10 @@ async def today_meals(
     db: AsyncSession = Depends(get_db),
 ):
     """Bugungi ovqatlar va KBJU yig'indisi (maqsadga nisbatan)"""
+    return await _today_status(db, user)
+
+
+async def _today_status(db: AsyncSession, user: User) -> dict:
     start = local_day_start_utc()
     meals = (
         await db.execute(
@@ -140,3 +148,77 @@ async def fridge_recipe(
         raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti")
     macros = local_food_result(ingredients, user.lang)
     return {"status": "success", "recipe": recipe, "macros": macros.model_dump() if macros else None}
+
+
+# --- Shaxsiy haftalik xarid ro'yxati (olingan/olinmagan belgisi bilan) ---
+def _pantry(user: User) -> list:
+    """Shu haftada olingan mahsulotlar; yangi hafta boshlansa ro'yxat yangidan boshlanadi."""
+    p = (user.ai_profile or {}).get("pantry") or {}
+    return list(p.get("bought", [])) if p.get("week") == current_week() else []
+
+
+@router.get("/shopping-list")
+async def shopping_list(user: User = Depends(get_current_user)):
+    targets = {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}
+    if not targets["kcal"]:
+        raise HTTPException(status_code=409, detail="Avval botda /start orqali bo'y, vazn va maqsadni kiriting")
+    plan = weekly_plan(targets, user.region.value)
+    bought = set(_pantry(user))
+    for item in plan["items"]:
+        item["bought"] = item["id"] in bought
+    return {"status": "success", "week": current_week(), **plan}
+
+
+@router.post("/shopping-list/toggle")
+async def toggle_shopping_item(
+    item_id: str = Query(..., max_length=20),
+    bought: bool = Query(...),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if item_id not in FOODS:
+        raise HTTPException(status_code=422, detail="Unknown item")
+    user = await lock_user(db, user)
+    items = set(_pantry(user))
+    (items.add if bought else items.discard)(item_id)
+    user.ai_profile = {**(user.ai_profile or {}), "pantry": {"week": current_week(), "bought": sorted(items)}}
+    await db.commit()
+    return {"status": "success", "bought": sorted(items)}
+
+
+# --- Kafe/restoran: joy turi + menyu yoki istak -> nimani, qanday yeyish ---
+EAT_OUT_FALLBACK = {
+    "fast_food": ["Burger: ikkita kotlet, sousni kamaytiring, kartoshka fri o'rniga salat", "Lavash: go'shti ko'p, mayonezsiz, pishloqsiz"],
+    "national": ["Shashlik (mol yoki tovuq) 2 six + salat, nonni yarim", "Osh: kichik porsiya, yog'li go'sht va dumbasiz, achchiq-chuchuk bilan"],
+    "restaurant": ["Steyk yoki baliq + sabzavot garnir", "Sho'rva + salat; kremli souslardan qoching"],
+    "cafe": ["Kapuchino yoki amerikano (shakarsiz) + tuxumli sendvich", "Desert o'rniga yogurt yoki mevali taom"],
+    "pizza": ["2 bo'lak tovuqli yoki sabzavotli pitsa + salat", "Qalin xamir va qo'sh pishloqli turlardan qoching"],
+    "asian": ["Tovuqli yoki mol go'shtli wok, guruchni yarim", "Sushi: losos va tuna rollari, tempura va kremli sousdan qoching"],
+}
+
+
+@router.post("/eat-out", dependencies=[Depends(rate_limit("eat_out", 8))])
+async def eat_out(
+    venue: str = Form(..., max_length=20),
+    want: Optional[str] = Form(None, max_length=500),
+    file: Optional[UploadFile] = File(None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Qayerdaligi va menyu/istakka qarab bugungi qolgan KBJU ga mos tavsiya (menyu rasmi RAM'da qoladi)."""
+    if venue not in EAT_OUT_FALLBACK:
+        raise HTTPException(status_code=422, detail="Unknown venue")
+    status = await _today_status(db, user)
+    remaining = {k: max(0, round(status["targets"][k] - status["totals"][k])) for k in ("kcal", "protein_g", "carbs_g", "fats_g")}
+    image_io = await read_image_upload(file) if file else None
+    try:
+        if not ai_configured():
+            raise RuntimeError("AI off")
+        advice = await eat_out_advice_ai(venue, want or "", image_io, remaining, status["strategy"].get("tip"), user.lang)
+        return {"status": "success", "source": "ai", "remaining": remaining, "advice": advice.model_dump()}
+    except Exception:
+        # AI ishlamasa ham foydalanuvchi bo'sh qolmasin: joy turiga mos tayyor andoza
+        return {"status": "success", "source": "template", "remaining": remaining, "tips": EAT_OUT_FALLBACK[venue]}
+    finally:
+        if image_io:
+            image_io.close()
