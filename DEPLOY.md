@@ -84,3 +84,27 @@ Bot tokeni oshkor bo'lsa: BotFather `/revoke` → yangi token → `.env` → `do
 
 ## Xarajatni nazorat qilish
 AI so'rovlari foydalanuvchiga cheklangan (API 12/daq, bot 15/daq). Provayder panelida oylik limit/budget alert qo'ying.
+
+## Umumiy serverda (hozirgi joylashuv: 172.198.138.146, bozorliii bilan bitta VM)
+
+80/443 ni `bozorliii-nginx-1` band qilgan, shuning uchun Caddy ishlatilmaydi — `docker-compose.server.yml`.
+
+- Manzil: `https://peak.172-198-138-146.sslip.io` (sslip.io: DNS kerak emas). Kod: `/opt/peak`, sirlar: `/opt/peak/.env` (600).
+- Konteynerlar: `peak-postgres`, `peak-redis`, `peak-backend`, `peak-webapp`; portlar tashqariga ochilmagan.
+- nginx: `/opt/bozorliii/deploy/nginx/production.conf` oxiridagi `PEAK AI COACH` bloki. Konfiguratsiya image ichida —
+  o'zgartirilgach **qayta yaratmang** (real_avto qo'lda ulangan tarmog'i uziladi), faqat:
+  `docker cp production.conf bozorliii-nginx-1:/etc/nginx/nginx.conf && docker exec bozorliii-nginx-1 nginx -t && docker exec bozorliii-nginx-1 nginx -s reload`
+- nginx `peak_net` tarmog'iga ulanadi; nginx konteyneri qayta yaratilsa `/opt/peak/deploy/peak-net-watchdog.sh` (cron, 5 daqiqa) qayta ulaydi.
+- SSL: certbot webroot (`/opt/bozorliii/deploy/certbot/www`), sertifikat `/opt/bozorliii/deploy/ssl/peak/`.
+  Yangilanish avtomatik (`certbot.timer`), deploy-hook nusxalaydi va nginx'ni to'xtatmasdan qayta yuklaydi.
+
+Yangilash (lokal kompyuterdan):
+
+```bash
+git archive --format=tar.gz -o /tmp/peak.tar.gz HEAD
+scp /tmp/peak.tar.gz bozorliii@172.198.138.146:/tmp/
+ssh bozorliii@172.198.138.146 'cd /opt/peak && tar -xzf /tmp/peak.tar.gz && docker compose -f docker-compose.server.yml --env-file .env up -d --build --wait'
+```
+
+Muhim: production webhook rejimida ishlaydi. Shu bot tokeni bilan lokal `start_dev.sh` ni ishga tushirmang —
+u webhook'ni o'chirib, polling'ga o'tadi va production bot xabar olmay qoladi. Lokal sinov uchun alohida test bot oching.
