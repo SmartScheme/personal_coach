@@ -1,0 +1,97 @@
+# Umumiy (shared) serverda ishga tushirish: 80/443 ni boshqa loyihaning nginx'i band qilgan.
+# Portlar tashqariga ochilmaydi — tashqi nginx `peak_net` tarmog'i orqali `peak-backend:8000` va `peak-webapp:3000` ga ulanadi.
+#   docker compose -f docker-compose.server.yml --env-file .env up -d --build --wait
+# Batafsil: DEPLOY.md ("Umumiy serverda").
+name: peak
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: peak-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: peak_fitness
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d peak_fitness"]
+      interval: 5s
+      retries: 20
+    mem_limit: 384m
+    logging: *logging
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    container_name: peak-redis
+    restart: always
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", "300", "10"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    mem_limit: 128m
+    logging: *logging
+    networks: [internal]
+
+  backend:
+    build: ./backend
+    container_name: peak-backend
+    restart: always
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/peak_fitness
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${WEBAPP_URL}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)\""]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
+    mem_limit: 768m
+    logging: *logging
+    networks: [internal, edge]
+
+  webapp:
+    build:
+      context: ./webapp
+      args:
+        NEXT_PUBLIC_BOT_USERNAME: ${NEXT_PUBLIC_BOT_USERNAME}
+    container_name: peak-webapp
+    restart: always
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/legal >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    mem_limit: 384m
+    logging: *logging
+    networks: [internal, edge]
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  internal: {}
+  # Tashqi nginx shu tarmoqqa ulanadi: docker network connect peak_net <nginx-konteyner>
+  edge:
+    name: peak_net
