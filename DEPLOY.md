@@ -94,7 +94,10 @@ AI so'rovlari foydalanuvchiga cheklangan (API 12/daq, bot 15/daq). Provayder pan
 - nginx: `/opt/bozorliii/deploy/nginx/production.conf` oxiridagi `PEAK AI COACH` bloki. Konfiguratsiya image ichida —
   o'zgartirilgach **qayta yaratmang** (real_avto qo'lda ulangan tarmog'i uziladi), faqat:
   `docker cp production.conf bozorliii-nginx-1:/etc/nginx/nginx.conf && docker exec bozorliii-nginx-1 nginx -t && docker exec bozorliii-nginx-1 nginx -s reload`
-- nginx `peak_net` tarmog'iga ulanadi; nginx konteyneri qayta yaratilsa `/opt/peak/deploy/peak-net-watchdog.sh` (cron, 5 daqiqa) qayta ulaydi.
+- Bloklar nusxasi repoda: `deploy/nginx/peak-http.conf`, `deploy/nginx/peak-https.conf`. Zaxiralar: `production.conf.before-peak`.
+- nginx `peak_net` tarmog'iga ulanadi; nginx konteyneri qayta yaratilsa `/opt/peak/deploy/peak-net-watchdog.sh` qayta ulaydi.
+  Cron'ni bir marta qo'lda o'rnating: `(crontab -l; echo "*/5 * * * * /opt/peak/deploy/peak-net-watchdog.sh >> /opt/peak/watchdog.log 2>&1") | crontab -`
+- SSL deploy-hook: `/etc/letsencrypt/renewal-hooks/deploy/peak.sh`.
 - SSL: certbot webroot (`/opt/bozorliii/deploy/certbot/www`), sertifikat `/opt/bozorliii/deploy/ssl/peak/`.
   Yangilanish avtomatik (`certbot.timer`), deploy-hook nusxalaydi va nginx'ni to'xtatmasdan qayta yuklaydi.
 
