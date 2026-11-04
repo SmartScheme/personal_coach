@@ -5,6 +5,7 @@ import { Dumbbell } from 'lucide-react';
 import { apiPost } from '@/lib/api';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
+import { SchedulePicker, suggestedDays } from '@/components/SchedulePicker';
 
 const LEVELS = [
   { id: 'new', label: 'Yangi boshlayapman', hint: 'Zalga endi kelyapman yoki 6 oydan kam' },
@@ -21,7 +22,7 @@ const LIFTS = [
 ];
 
 // Boshlang'ich vaznlar shunga qarab hisoblanadi; keyin har mashg'ulotda avtomatik oshib boradi
-export function StrengthSetup({ initial, onSaved }: { initial?: { experience: string; records: Record<string, number> } | null; onSaved: () => void }) {
+export function StrengthSetup({ initial, initialDays, onSaved }: { initial?: { experience: string; records: Record<string, number> } | null; initialDays?: number[] | null; onSaved: () => void }) {
   const { t } = useI18n();
   const [level, setLevel] = useState<string>(initial?.experience ?? '');
   const [records, setRecords] = useState<Record<string, string>>(
@@ -29,6 +30,8 @@ export function StrengthSetup({ initial, onSaved }: { initial?: { experience: st
   );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [days, setDays] = useState<number[]>(initialDays ?? []);
+  const [daysTouched, setDaysTouched] = useState(!!initialDays?.length);
 
   const save = async () => {
     if (!level || busy) return;
@@ -42,6 +45,7 @@ export function StrengthSetup({ initial, onSaved }: { initial?: { experience: st
           .filter(([, v]) => Number.isFinite(v as number) && (v as number) > 0),
       );
       await apiPost('/users/strength', { experience: level, records: clean });
+      if (days.length) await apiPost('/users/schedule', { days });
       onSaved();
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
@@ -67,7 +71,7 @@ export function StrengthSetup({ initial, onSaved }: { initial?: { experience: st
         {LEVELS.map((l) => (
           <button
             key={l.id}
-            onClick={() => setLevel(l.id)}
+            onClick={() => { setLevel(l.id); if (!daysTouched) setDays(suggestedDays(l.id)); }}
             className={`w-full text-left p-3 rounded-2xl border transition active:scale-[0.99] ${level === l.id ? 'border-lime-400 bg-lime-400/10' : 'border-white/10 bg-white/[0.03]'}`}
           >
             <span className="block text-sm font-bold text-white">{t(l.label)}</span>
@@ -92,6 +96,11 @@ export function StrengthSetup({ initial, onSaved }: { initial?: { experience: st
             <span className="text-xs text-slate-500 w-6">{t('kg')}</span>
           </label>
         ))}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-bold text-white">{t('3. Haftaning qaysi kunlari mashq qilasiz?')}</p>
+        <SchedulePicker value={days} onChange={(d) => { setDays(d); setDaysTouched(true); }} />
       </div>
 
       {err && <p className="text-xs text-red-400">{err}</p>}

@@ -9,6 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { AvatarCard } from '@/components/AvatarCard';
 import { StrengthChart } from '@/components/StrengthChart';
+import { WEEKDAY_FULL, nextTrainingDay, todayIndex } from '@/components/SchedulePicker';
 import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { Welcome, welcomeSeen } from '@/components/Welcome';
 import { triggerHaptic } from '@/lib/telegram';
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const [plan, setPlan] = useState<any>(null);
   const [planError, setPlanError] = useState<unknown>(null);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [trainAnyway, setTrainAnyway] = useState(false);
   const [progress, setProgress] = useState<{ has_baseline: boolean; due: boolean; checkin_days: number } | null>(null);
 
   const load = useCallback(() => {
@@ -93,6 +95,9 @@ export default function Dashboard() {
     { done: !!progress?.has_baseline, title: 'Boshlang‘ich (oldin) rasm', hint: '4 haftadan keyin taqqoslab, natijani ko‘rsatamiz', href: '/profile#progress' },
   ];
   const journeyDone = journey.filter((j) => j.done).length;
+  const schedule: number[] = profile.schedule ?? [];
+  const restDay = schedule.length > 0 && !schedule.includes(todayIndex());
+  const nextDay = nextTrainingDay(schedule);
 
   return (
     <div className="space-y-4">
@@ -155,6 +160,20 @@ export default function Dashboard() {
           </div>
         ) : !plan ? (
           <p className="text-sm font-semibold mt-2 opacity-70">{t('Reja tayyorlanmoqda…')}</p>
+        ) : restDay && !trainAnyway ? (
+          <>
+            <h2 className="text-2xl font-black mt-1 leading-tight">{t('Bugun dam kuni')} 😴</h2>
+            <p className="text-sm font-medium opacity-80 mt-1">
+              {t('Mushak dam olganda o‘sadi. 20–30 daqiqa yurish va cho‘zilish yetarli.')}
+              {nextDay !== null ? ` ${t('Keyingi mashq:')} ${t(WEEKDAY_FULL[nextDay])}.` : ''}
+            </p>
+            <button
+              onClick={() => setTrainAnyway(true)}
+              className="mt-4 w-full min-h-[50px] rounded-2xl bg-slate-950/80 text-lime-300 font-bold active:scale-[0.98] transition"
+            >
+              {t('Baribir bugun mashq qilaman')}
+            </button>
+          </>
         ) : (
           <>
             <h2 className="text-2xl font-black mt-1 leading-tight">{t(plan.program?.day ?? 'Butun tana')}</h2>

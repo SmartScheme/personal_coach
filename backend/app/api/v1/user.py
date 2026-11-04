@@ -1,4 +1,4 @@
-from typing import Dict, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -64,6 +64,7 @@ async def get_user_profile(
         "transformation": await transformation(db, user),
         "inspiration": (user.ai_profile or {}).get("inspiration"),
         "strength": (user.ai_profile or {}).get("strength"),
+        "schedule": (user.ai_profile or {}).get("schedule"),
         "body": {"height_cm": user.height_cm, "weight_kg": user.weight_kg, "age": user.age, "sex": (user.ai_profile or {}).get("sex", "male")},
         "has_avatar": (
             await db.execute(select(func.count()).select_from(ProgressPhoto).where(ProgressPhoto.user_id == user.id, ProgressPhoto.kind == "avatar"))
@@ -202,3 +203,20 @@ async def set_strength(body: StrengthIn, user: User = Depends(get_current_user),
     user.ai_profile = {**(user.ai_profile or {}), "strength": {"experience": body.experience, "records": {k: round(v, 1) for k, v in body.records.items()}}}
     await db.commit()
     return {"status": "success", "strength": user.ai_profile["strength"]}
+
+
+
+class ScheduleIn(BaseModel):
+    days: List[int] = Field(min_length=1, max_length=7)  # 0 = dushanba ... 6 = yakshanba
+
+
+@router.post("/schedule")
+async def set_schedule(body: ScheduleIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Haftalik mashq jadvali: qolgan kunlar dam (tiklanish) kunlari."""
+    days = sorted(set(body.days))
+    if any(d < 0 or d > 6 for d in days):
+        raise HTTPException(status_code=422, detail="days must be 0..6")
+    user = await lock_user(db, user)
+    user.ai_profile = {**(user.ai_profile or {}), "schedule": days}
+    await db.commit()
+    return {"status": "success", "schedule": days}
