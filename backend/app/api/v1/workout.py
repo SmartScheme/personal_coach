@@ -338,3 +338,33 @@ async def form_check(
         for im in images:
             im.close()
     return {"status": "success", "result": result.model_dump()}
+
+
+@router.get("/history")
+async def strength_history(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Kuch o'sishi: har bir mashq bo'yicha mashg'ulotdagi eng og'ir bajarilgan set (vaqt bo'yicha)."""
+    rows = (
+        await db.execute(
+            select(WorkoutSession.created_at, WorkoutSession.exercises_log)
+            .where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True))
+            .order_by(WorkoutSession.created_at)
+            .limit(200)
+        )
+    ).all()
+    series: dict = {}
+    for created, log in rows:
+        for item in log or []:
+            done = [s for s in item.get("working_sets", []) if s.get("done") and s.get("weight", 0) > 0]
+            if not done:
+                continue
+            top = max(done, key=lambda s: (s["weight"], s.get("reps", 0)))
+            series.setdefault(item["exercise_id"], []).append(
+                {"date": created.date().isoformat(), "weight": top["weight"], "reps": top.get("reps", 0), "e1rm": round(top["weight"] * (1 + top.get("reps", 0) / 30), 1)}
+            )
+    names = {e.id: getattr(e, f"name_{user.lang}", e.name_uz) for e in (await db.execute(select(Exercise).where(Exercise.id.in_(list(series))))).scalars()} if series else {}
+    out = [
+        {"exercise_id": k, "name": names.get(k, k), "points": v[-30:], "change": round(v[-1]["weight"] - v[0]["weight"], 1)}
+        for k, v in series.items()
+    ]
+    out.sort(key=lambda x: (-len(x["points"]), -x["change"]))  # eng ko'p bajarilganlar birinchi
+    return {"status": "success", "exercises": out}

@@ -8,6 +8,7 @@ import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { AvatarCard } from '@/components/AvatarCard';
+import { StrengthChart } from '@/components/StrengthChart';
 import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { Welcome, welcomeSeen } from '@/components/Welcome';
 import { triggerHaptic } from '@/lib/telegram';
@@ -246,6 +247,7 @@ export default function Dashboard() {
 
       {/* 6. Progress */}
       <h2 className="font-black text-white pt-2 px-1">{t('Progressingiz')}</h2>
+      <StrengthChart />
       {profile.avatar && <AvatarCard avatar={profile.avatar} />}
 
       {profile.transformation?.days > 0 && (
