@@ -13,6 +13,8 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { muscleLabel } from '@/lib/muscles';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { useI18n } from '@/lib/i18n';
+import { StrengthSetup } from '@/components/StrengthSetup';
+import { FormCheck } from '@/components/FormCheck';
 
 interface WorkoutSet {
   id: number;
@@ -43,6 +45,10 @@ interface Exercise {
   warmups: WorkoutSet[];
   workingSets: WorkoutSet[];
   swaps: SwapOption[];
+  repsRange: string;
+  rest: number;
+  loadNote: { key: string; value: string | null } | null;
+  bodyweight: boolean;
 }
 
 // Backend /workouts/today javobini sahifa modeliga o'giradi
@@ -59,7 +65,23 @@ const toExercise = (x: any, idx: number): Exercise => ({
     id: i + 1, weight: x.working_weight, reps: parseInt(x.reps_range, 10) || 8, rpe: x.target_rpe, isDone: false,
   })),
   swaps: x.swap_options ?? [],
+  repsRange: String(x.reps_range),
+  rest: x.rest_seconds,
+  loadNote: x.load_note ?? null,
+  bodyweight: x.equipment === 'bodyweight',
 });
+
+// Vazn qadami: gantel 2 kg, qolganlari 2.5 kg
+const weightStep = (ex: Exercise) => (ex.equipment === 'dumbbell' ? 2 : 2.5);
+
+// Vazn nima uchun shunday: oddiy tilda izoh
+const LOAD_NOTES: Record<string, string> = {
+  estimated: "Boshlang'ich vazn tajribangiz va tana vazningizdan hisoblandi. 1-set og'ir yoki juda yengil bo'lsa, − / + bilan to'g'rilang.",
+  from_record: 'Rekordingiz ({v} kg × 8) asosida hisoblandi.',
+  overload_up: "Oldingi safar hamma setlar bajarildi — vazn oshdi: {v} kg. Shu tarzda kuch o'sadi.",
+  overload_keep: "Oldingi safar ba'zi setlar qolib ketdi — shu vaznda ({v} kg) yana urinib ko'ring.",
+  bodyweight: "O'z vazningiz bilan bajariladi. Oson bo'lsa, + bilan qo'shimcha og'irlik qo'shing.",
+};
 
 export default function WorkoutPage() {
   const { t, lang } = useI18n();
@@ -77,6 +99,8 @@ export default function WorkoutPage() {
   const [finishing, setFinishing] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [strengthSet, setStrengthSet] = useState(true);
+  const [editStrength, setEditStrength] = useState<{ experience: string; records: Record<string, number> } | null | undefined>(undefined);
   const [program, setProgram] = useState<{ style: string; day: string; finisher: string | null; daily_steps: number | null } | null>(null);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
@@ -93,6 +117,7 @@ export default function WorkoutPage() {
         setRestSeconds(data.rest_seconds);
         setTargetRpe(data.target_rpe);
         setProgram(data.program ?? null);
+        setStrengthSet(data.strength_set !== false);
         setLoadState('ready');
       })
       .catch((e) => {
@@ -137,7 +162,7 @@ export default function WorkoutPage() {
     } else {
       currentEx.workingSets[setIndex].isDone = !currentEx.workingSets[setIndex].isDone;
       if (currentEx.workingSets[setIndex].isDone) {
-        startRestTimer(restSeconds);
+        startRestTimer(currentEx.rest || restSeconds);
       }
     }
     setExercises(updated);
@@ -147,7 +172,7 @@ export default function WorkoutPage() {
     triggerHaptic('light');
     const updated = [...exercises];
     const currentSet = updated[activeExIndex].workingSets[setIndex];
-    currentSet.weight = Math.max(0, currentSet.weight + delta);
+    currentSet.weight = Math.max(0, Math.round((currentSet.weight + delta) * 10) / 10);
     setExercises(updated);
   };
 
@@ -235,6 +260,27 @@ export default function WorkoutPage() {
     }
   };
 
+
+  const openStrength = () => {
+    api('/users/profile')
+      .then((p) => setEditStrength(p.strength ?? null))
+      .catch(() => setEditStrength(null));
+  };
+
+  // Kuch profili hali yo'q bo'lsa — vaznlar to'g'ri chiqishi uchun avval 2 ta savol
+  if (loadState === 'ready' && (!strengthSet || editStrength !== undefined)) {
+    return (
+      <StrengthSetup
+        initial={editStrength ?? null}
+        onSaved={() => {
+          setEditStrength(undefined);
+          setStrengthSet(true);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    );
+  }
+
   if (loadState !== 'ready' || !currentExercise) {
     return (
       <div className="space-y-4">
@@ -252,233 +298,195 @@ export default function WorkoutPage() {
     );
   }
 
+  const exDone = (e: Exercise) => e.workingSets.length > 0 && e.workingSets.every((s) => s.isDone);
+  const currentDone = exDone(currentExercise);
+  const doneCount = exercises.filter(exDone).length;
+  const step = weightStep(currentExercise);
+  const note = currentExercise.loadNote ? LOAD_NOTES[currentExercise.loadNote.key] : null;
+  const weightLabel = (w: number) => (currentExercise.bodyweight && w === 0 ? t("O'z vazn") : `${w} ${t('kg')}`);
+  const goNext = () => {
+    triggerHaptic('medium');
+    setActiveExIndex((i) => Math.min(exercises.length - 1, i + 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="space-y-4">
-      {/* 1. Header & Rejim Tanlagich */}
-      <div className="flex items-center justify-between">
+      {/* 1. Sarlavha va dam taymeri */}
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-black text-white">{t("Bugungi mashg'ulot")}</h1>
-          <p className="text-xs text-slate-400 mt-0.5">{t('Mashqni tanlang → setlarni belgilang → oxirida «Yakunlash» tugmasi')}</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {program ? `${t(program.day)} · ` : ''}
+            {t('{d} / {n} mashq bajarildi', { d: doneCount, n: exercises.length })}
+          </p>
         </div>
-
-        {/* Taymer Pill */}
         {timerSeconds !== null && (
-          <div className="bg-lime-950/80 border border-lime-500/50 px-3.5 py-1.5 rounded-full flex items-center gap-2 animate-pulse">
-            <Clock className="w-4 h-4 text-lime-400" />
-            <span className="font-mono font-bold text-sm text-lime-300">
+          <button
+            onClick={() => { setTimerSeconds(null); setIsTimerRunning(false); }}
+            className="bg-lime-400 text-slate-950 px-3.5 py-2 rounded-2xl flex items-center gap-2 shadow-[0_6px_20px_rgba(163,230,53,0.3)]"
+            aria-label={t('Dam taymerini to‘xtatish')}
+          >
+            <Clock className="w-4 h-4" />
+            <span className="font-mono font-black">
               {Math.floor(timerSeconds / 60)}:{(timerSeconds % 60).toString().padStart(2, '0')}
             </span>
-          </div>
+          </button>
         )}
       </div>
 
       <ModeSelector selectedMode={mode} onSelect={changeMode} />
 
-      {program && (
-        <div className="bg-slate-900 border border-lime-500/30 rounded-2xl p-3 space-y-1 text-xs">
-          <span className="text-[11px] font-semibold text-lime-300 block">{t(program.style)}</span>
-          <p className="text-white font-bold">
-            {t('Bugungi kun:')} {t(program.day)}
-          </p>
-          {program.finisher && <p className="text-slate-400">🏁 {t(program.finisher)}</p>}
-          {program.daily_steps && (
-            <p className="text-slate-400">
-              👟 {program.daily_steps.toLocaleString()} {t('qadam')}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* 2. Mashqlar Tabs (1 dan N gacha) */}
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {exercises.map((ex, idx) => (
-          <button
-            key={ex.id}
-            onClick={() => {
-              triggerHaptic('light');
-              setActiveExIndex(idx);
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
-              activeExIndex === idx
-                ? 'bg-lime-500 text-slate-950 border-lime-400 shadow-md shadow-lime-500/20'
-                : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700'
-            }`}
-          >
-            #{idx + 1} {ex.name.split(' ')[0]}
-          </button>
-        ))}
+      {/* 2. Mashqlar ro'yxati: to'liq nomlar bilan */}
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-4 px-4">
+        {exercises.map((ex, idx) => {
+          const active = activeExIndex === idx;
+          return (
+            <button
+              key={ex.id}
+              onClick={() => { triggerHaptic('light'); setActiveExIndex(idx); }}
+              className={`shrink-0 w-36 min-h-[60px] text-left px-3 py-2 rounded-2xl border transition ${
+                active ? 'bg-lime-400 text-slate-950 border-lime-300' : exDone(ex) ? 'bg-lime-400/10 border-lime-400/30 text-lime-200' : 'bg-white/[0.04] text-slate-300 border-white/10'
+              }`}
+            >
+              <span className={`flex items-center gap-1 text-[11px] font-bold ${active ? 'text-slate-900/70' : 'text-slate-500'}`}>
+                {exDone(ex) && <CheckCircle2 className="w-3.5 h-3.5" />} {idx + 1}-{t('mashq')}
+              </span>
+              <span className="block text-xs font-bold leading-tight line-clamp-2">{ex.name}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* 3. Mashq kartochkasi: harakat kadrlari */}
-      <div className="bg-white/[0.04] border border-white/5 rounded-2xl overflow-hidden shadow-xl">
-        <div className="h-52 bg-slate-950 flex flex-col items-center justify-center relative p-4 text-center border-b border-slate-800/80 overflow-hidden">
+      {/* 3. Joriy mashq */}
+      <div className="bg-white/[0.04] border border-white/5 rounded-3xl overflow-hidden">
+        <div className="h-52 bg-slate-950 flex items-center justify-center relative overflow-hidden">
           <ExerciseMedia exerciseId={currentExercise.id} alt={currentExercise.name} />
           <span className="absolute bottom-2 left-2 z-10 text-[11px] text-lime-300 font-semibold bg-slate-900/85 px-2 py-1 rounded-lg">
-            {t("Fokus:")} {muscleLabel(currentExercise.muscle, t)}
+            {t('Ishlaydigan mushak:')} {muscleLabel(currentExercise.muscle, t)}
           </span>
-
-          {/* 1-Tap Equipment Swap */}
-          <button
-            onClick={swapEquipment}
-            className="absolute top-3 right-3 z-10 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs px-2.5 py-1.5 rounded-lg text-slate-300 flex items-center gap-1.5 shadow-md active:scale-95 transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-lime-400" />
-            <span>{t("Trenajor Band")}</span>
-          </button>
+          {currentExercise.swaps.length > 0 && (
+            <button
+              onClick={swapEquipment}
+              className="absolute top-3 right-3 z-10 bg-slate-900/90 border border-white/10 text-xs px-3 py-2 rounded-xl text-slate-200 flex items-center gap-1.5 active:scale-95"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-lime-400" /> {t('Trenajor band? Almashtirish')}
+            </button>
+          )}
         </div>
 
         <div className="p-4 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-white">{currentExercise.name}</h2>
-            <div className="bg-slate-800/50 rounded-xl p-2.5 mt-2 space-y-1 text-[11px] text-slate-300">
-              <span className="text-amber-400 font-bold block mb-0.5">{t("3 Ta Oltin Qoida:")}</span>
-              {currentExercise.cues.map((c, i) => (
-                <p key={i}>{c}</p>
-              ))}
-            </div>
+            <span className="text-xs font-bold text-slate-500">{t('{i} / {n} mashq', { i: activeExIndex + 1, n: exercises.length })}</span>
+            <h2 className="text-xl font-black text-white leading-tight">{currentExercise.name}</h2>
           </div>
 
-          {/* Razminka Setlari */}
+          {/* Vazifa: necha set, necha marta, qancha vazn, qancha dam */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-lime-400/10 border border-lime-400/25 p-2.5">
+              <span className="block text-lg font-black text-white">{currentExercise.workingSets.length}</span>
+              <span className="text-[11px] text-slate-400">{t('set (podxod)')}</span>
+            </div>
+            <div className="rounded-2xl bg-lime-400/10 border border-lime-400/25 p-2.5">
+              <span className="block text-lg font-black text-white">{currentExercise.repsRange.replace('-', '–')}</span>
+              <span className="text-[11px] text-slate-400">{t('marta har setda')}</span>
+            </div>
+            <div className="rounded-2xl bg-lime-400/10 border border-lime-400/25 p-2.5">
+              <span className="block text-lg font-black text-white">{weightLabel(currentExercise.workingSets[0]?.weight ?? 0)}</span>
+              <span className="text-[11px] text-slate-400">{t('vazn')}</span>
+            </div>
+          </div>
+          {note && (
+            <p className="text-xs text-slate-300 bg-white/[0.04] rounded-xl p-3 leading-relaxed">
+              💡 {t(note, { v: currentExercise.loadNote?.value ?? '' })}
+            </p>
+          )}
+
+          <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 space-y-1 text-sm text-slate-300">
+            <span className="text-xs font-bold text-amber-300 block mb-1">{t('Qanday bajariladi')}</span>
+            {currentExercise.cues.map((c, i) => <p key={i}>{c}</p>)}
+            <p className="text-xs text-slate-500 pt-1">
+              {t('Setlar orasida {s} soniya dam oling — ✓ bosganingizda taymer o‘zi yoqiladi.', { s: currentExercise.rest })}
+            </p>
+          </div>
+
+          {/* Qizdirish */}
           {currentExercise.warmups.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wide">
-                {t("🔥 Razminka (Warm-up Sets)")}
-              </span>
+              <span className="text-xs font-bold text-amber-300">{t('Qizdirish setlari (yengil, jarohatdan saqlaydi)')}</span>
               {currentExercise.warmups.map((w, idx) => (
-                <div
+                <button
                   key={w.id}
                   onClick={() => toggleSetDone(idx, true)}
-                  className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
-                    w.isDone
-                      ? 'bg-amber-950/20 border-amber-500/40 text-amber-300'
-                      : 'bg-slate-800/40 border-slate-700/50 text-slate-300'
-                  }`}
+                  className={`w-full flex items-center justify-between gap-2 p-3 rounded-2xl border text-left transition ${w.isDone ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.03] border-white/10'}`}
                 >
-                  <span className="text-xs font-semibold">{t("W")}{idx + 1}: {w.weight} {t("kg x")} {w.reps} ({w.notes?.[lang] ?? w.note})</span>
-                  <CheckCircle2 className={`w-5 h-5 ${w.isDone ? 'text-amber-400 fill-amber-400/20' : 'text-slate-600'}`} />
-                </div>
+                  <span className="text-sm text-slate-200">
+                    <strong className="text-white">{w.weight} {t('kg')} × {w.reps}</strong> {t('marta')}
+                  </span>
+                  <CheckCircle2 className={`w-6 h-6 shrink-0 ${w.isDone ? 'text-amber-300' : 'text-slate-600'}`} />
+                </button>
               ))}
             </div>
           )}
 
-          {/* Asosiy Ishchi Setlar */}
+          {/* Ishchi setlar */}
           <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wide">
-                {t("⚔️ Ishchi Setlar (Working Sets)")}
-              </span>
-              <span className="text-[10px] text-slate-400">{t("RPE")} {targetRpe}</span>
-            </div>
-
+            <span className="text-xs font-bold text-lime-300">{t('Ishchi setlar — har birini bajargach ✓ bosing')}</span>
             {currentExercise.workingSets.map((s, idx) => (
-              <div
-                key={s.id}
-                className={`p-2 rounded-xl border transition-all ${
-                  s.isDone
-                    ? 'bg-lime-950/30 border-lime-500/50 shadow-[0_0_15px_rgba(163,230,53,0.15)]'
-                    : 'bg-slate-800/70 border-slate-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-5 h-5 shrink-0 rounded-full bg-slate-700 text-xs font-bold flex items-center justify-center text-slate-300">
-                      {idx + 1}
-                    </span>
-
-                    {/* Vazn boshqaruvi */}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => updateWeight(idx, -2.5)}
-                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
-                      >
-                        -
-                      </button>
-                      <span className="font-extrabold text-sm text-white w-12 text-center">
-                        {s.weight} <span className="text-[10px] font-normal text-slate-400">{t("kg")}</span>
-                      </span>
-                      <button
-                        onClick={() => updateWeight(idx, 2.5)}
-                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    {/* Qaytarishlar (Reps) */}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => updateReps(idx, -1)}
-                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
-                      >
-                        -
-                      </button>
-                      <span className="font-extrabold text-sm text-white w-9 text-center">
-                        {s.reps} <span className="text-[10px] font-normal text-slate-400">{t("rep")}</span>
-                      </span>
-                      <button
-                        onClick={() => updateReps(idx, 1)}
-                        className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold text-slate-200 active:scale-95"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Set Bajarildi Checkbox */}
+              <div key={s.id} className={`p-3 rounded-2xl border transition ${s.isDone ? 'bg-lime-400/10 border-lime-400/50' : 'bg-white/[0.03] border-white/10'}`}>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-black text-white">{idx + 1}-{t('set')}</span>
                   <button
                     onClick={() => toggleSetDone(idx)}
-                    className={`p-1.5 shrink-0 rounded-xl transition active:scale-95 ${
-                      s.isDone
-                        ? 'bg-lime-500 text-slate-950 font-bold'
-                        : 'bg-slate-700 text-slate-400 hover:text-white'
-                    }`}
+                    className={`flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl text-sm font-bold transition active:scale-95 ${s.isDone ? 'bg-lime-400 text-slate-950' : 'bg-white/10 text-slate-200'}`}
                   >
-                    <CheckCircle2 className="w-5 h-5" />
+                    <CheckCircle2 className="w-5 h-5" /> {s.isDone ? t('Bajarildi') : t('Bajardim')}
                   </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center justify-between bg-slate-950/50 rounded-xl p-1">
+                    <button onClick={() => updateWeight(idx, -step)} aria-label={t('Vaznni kamaytirish')} className="w-10 h-10 rounded-lg bg-white/10 text-lg font-bold text-white active:scale-90">−</button>
+                    <span className="text-sm font-black text-white text-center">{weightLabel(s.weight)}</span>
+                    <button onClick={() => updateWeight(idx, step)} aria-label={t('Vaznni oshirish')} className="w-10 h-10 rounded-lg bg-white/10 text-lg font-bold text-white active:scale-90">+</button>
+                  </div>
+                  <div className="flex items-center justify-between bg-slate-950/50 rounded-xl p-1">
+                    <button onClick={() => updateReps(idx, -1)} aria-label={t('Kamroq marta')} className="w-10 h-10 rounded-lg bg-white/10 text-lg font-bold text-white active:scale-90">−</button>
+                    <span className="text-sm font-black text-white">{s.reps} {t('marta')}</span>
+                    <button onClick={() => updateReps(idx, 1)} aria-label={t('Ko‘proq marta')} className="w-10 h-10 rounded-lg bg-white/10 text-lg font-bold text-white active:scale-90">+</button>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Dam Olish Taymeri Tugmasi */}
-          <div className="flex gap-2 pt-2">
-            <button
-              onClick={() => startRestTimer(60)}
-              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition"
-            >
-              {t("⏱ 60s Dam")}
+          {currentDone && activeExIndex < exercises.length - 1 && (
+            <button onClick={goNext} className="w-full min-h-[52px] rounded-2xl bg-lime-400 text-slate-950 font-black flex items-center justify-center gap-2 active:scale-[0.98]">
+              {t('Keyingi mashq')}: {exercises[activeExIndex + 1].name} →
             </button>
-            <button
-              onClick={() => startRestTimer(90)}
-              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition"
-            >
-              {t("⏱ 90s Dam")}
-            </button>
-            <button
-              onClick={() => startRestTimer(150)}
-              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition"
-            >
-              {t("⏱ 150s (Og'ir)")}
-            </button>
-          </div>
+          )}
+
+          <FormCheck exerciseId={currentExercise.id} />
+
+          {program?.finisher && <p className="text-xs text-slate-400">🏁 {t('Oxirida:')} {t(program.finisher)}</p>}
 
           {finishedMsg ? (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-lime-950/40 border border-lime-500/50 text-lime-300 text-sm font-bold">
+            <div className="flex items-center gap-2 p-3 rounded-2xl bg-lime-400/10 border border-lime-400/50 text-lime-300 text-sm font-bold">
               <Trophy className="w-5 h-5" /> {finishedMsg}
             </div>
           ) : (
             <button
               onClick={finishWorkout}
               disabled={!anySetDone || finishing}
-              className="w-full py-3 rounded-xl bg-lime-500 text-slate-950 font-extrabold text-sm disabled:opacity-40 active:scale-95 transition"
+              className={`w-full min-h-[54px] rounded-2xl font-black transition active:scale-[0.98] disabled:opacity-40 ${currentDone && activeExIndex < exercises.length - 1 ? 'bg-white/10 text-white' : 'bg-lime-400 text-slate-950'}`}
             >
               {t("Mashg'ulotni yakunlash")}
             </button>
           )}
           {completeError && <p className="text-xs text-rose-400 text-center">{completeError}</p>}
-          {!finishedMsg && !anySetDone && (
-            <p className="text-[10px] text-slate-500 text-center">{t("Avval kamida bitta setni ✓ bilan belgilang")}</p>
-          )}
+          {!finishedMsg && !anySetDone && <p className="text-xs text-slate-500 text-center">{t("Avval kamida bitta setni ✓ bilan belgilang")}</p>}
+          <button onClick={openStrength} className="w-full text-xs text-slate-500 underline underline-offset-4 min-h-[36px]">
+            {t('Vaznlar mos emasmi? Tajriba va rekordlarni o‘zgartirish')}
+          </button>
         </div>
       </div>
     </div>

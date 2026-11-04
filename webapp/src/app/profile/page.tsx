@@ -10,6 +10,7 @@ import { api, apiPost } from '@/lib/api';
 import Link from 'next/link';
 import { ErrorCard } from '@/components/ErrorCard';
 import { PhysiquePicker } from '@/components/PhysiquePicker';
+import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -19,6 +20,7 @@ export default function ProfilePage() {
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
   const [lang, setLang] = useState('uz');
   const [selectedHero, setSelectedHero] = useState('');
+  const [pickGoal, setPickGoal] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
@@ -128,23 +130,53 @@ export default function ProfilePage() {
         </Link>
       )}
 
-      {/* 2. Maqsad tana turi (rasmli tanlash) */}
-      <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
-        <span className="text-[11px] font-bold text-lime-400 uppercase tracking-wider block">{t("Maqsad tana turi")}</span>
-        <PhysiquePicker
-          items={heroes}
-          selected={selectedHero}
-          onSelect={(id) => {
-            triggerHaptic('light');
-            setSelectedHero(id);
-            save({ archetype_id: id });
-            setMatchPct(null); // foiz oldingi tanlov skaniga tegishli edi
-          }}
-          badge={(id) => (id === selectedHero && matchPct ? `${matchPct}% ${t('moslik')}` : null)}
-        />
-      </div>
-
-      <InspirationCard onDone={(r) => { setSelectedHero(r.archetype_id); setMatchPct(null); }} />
+      {/* 2. Maqsad tana turi: faqat tanlangani; o'zgartirish ataylab bosilgandagina ochiladi */}
+      {(() => {
+        const current = heroes.find((h) => h.id === selectedHero);
+        return (
+          <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-lime-300">{t('Maqsad tana turi')}</span>
+              <button
+                onClick={() => { triggerHaptic('light'); setPickGoal((v) => !v); }}
+                className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white/10 text-slate-200 active:scale-95"
+              >
+                {pickGoal ? t('Yopish') : t('O‘zgartirish')}
+              </button>
+            </div>
+            {current && !pickGoal && (
+              <div className="flex items-center gap-3">
+                <PhysiqueArt id={current.id} className="w-28 h-28 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-black text-white">{current.name}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{current.title}</p>
+                  {matchPct ? <p className="text-xs font-bold text-lime-300 mt-1">{matchPct}% {t('moslik')}</p> : null}
+                </div>
+              </div>
+            )}
+            {!current && !pickGoal && <p className="text-sm text-slate-400">{t('Maqsad hali tanlanmagan.')}</p>}
+            {pickGoal && (
+              <>
+                <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-xl p-2.5">
+                  ⚠ {t('Maqsad o‘zgarsa mashq dasturi, urg‘u mushaklari va ovqat rejasi ham o‘zgaradi.')}
+                </p>
+                <PhysiquePicker
+                  items={heroes}
+                  selected={selectedHero}
+                  onSelect={(id) => {
+                    triggerHaptic('light');
+                    setSelectedHero(id);
+                    save({ archetype_id: id });
+                    setMatchPct(null); // foiz oldingi tanlov skaniga tegishli edi
+                    setPickGoal(false);
+                  }}
+                />
+                <InspirationCard onDone={(r) => { setSelectedHero(r.archetype_id); setMatchPct(null); }} />
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* 3. Tana diagnostikasi (oxirgi haqiqiy Body Scan) */}
       <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-2">

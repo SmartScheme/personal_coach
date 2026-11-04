@@ -9,10 +9,20 @@ import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
+// Joy turlari va tez tanlash uchun mashhur taomlar (andoza)
+const VENUES = [
+  { id: 'fast_food', icon: '🍔', label: 'Fast-food', dishes: ['Burger', 'Lavash', 'Hot-dog', 'Kartoshka fri', 'Nagetslar', 'Kola'] },
+  { id: 'national', icon: '🍲', label: 'Milliy taomlar', dishes: ['Osh', 'Shashlik', "Lag'mon", 'Somsa', 'Manti', "Sho'rva"] },
+  { id: 'restaurant', icon: '🍽', label: 'Restoran', dishes: ['Steyk', 'Baliq', 'Salat', 'Pasta', "Sho'rva", 'Garnir'] },
+  { id: 'cafe', icon: '☕', label: 'Kofexona', dishes: ['Latte', 'Kapuchino', 'Kruassan', 'Sendvich', 'Chizkeyk', 'Omlet'] },
+  { id: 'pizza', icon: '🍕', label: 'Pitsa', dishes: ['Pepperoni', 'Margarita', 'Tovuqli pitsa', 'Sezar salat'] },
+  { id: 'asian', icon: '🍣', label: 'Osiyo', dishes: ['Sushi', 'Wok', 'Ramen', 'Guruchli tovuq'] },
+];
+
 export default function NutritionPage() {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'tracker' | 'fridge' | 'street' | 'shopping'>('tracker');
-  const [fridgeIngredients, setFridgeIngredients] = useState('4 ta tuxum, tvorog, kartoshka');
+  const [fridgeIngredients, setFridgeIngredients] = useState('');
   const [fridgeRecipe, setFridgeRecipe] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
@@ -25,6 +35,51 @@ export default function NutritionPage() {
   const isLocal = region === 'UZ' || region === 'CIS';
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [mealText, setMealText] = useState('');
+  const [shop, setShop] = useState<any>(null);
+  const [shopError, setShopError] = useState<string | null>(null);
+  const [venue, setVenue] = useState<string | null>(null);
+  const [want, setWant] = useState('');
+  const [menuPhoto, setMenuPhoto] = useState<File | null>(null);
+  const [eatOut, setEatOut] = useState<any>(null);
+  const [eatBusy, setEatBusy] = useState(false);
+  const menuRef = React.useRef<HTMLInputElement>(null);
+  const bought: string[] = shop ? shop.items.filter((i: any) => i.bought).map((i: any) => t(i.name)) : [];
+
+  // Xarid ro'yxati Xarid va Retsept bo'limlarida kerak — bir marta yuklanadi
+  useEffect(() => {
+    if ((activeTab === 'shopping' || activeTab === 'fridge') && !shop && !shopError) {
+      api('/nutrition/shopping-list').then(setShop).catch((e) => setShopError(e?.message ?? 'Xatolik'));
+    }
+  }, [activeTab, shop, shopError]);
+
+  const toggleItem = async (id: string, value: boolean) => {
+    triggerHaptic('light');
+    setShop((s: any) => ({ ...s, items: s.items.map((i: any) => (i.id === id ? { ...i, bought: value } : i)) }));
+    try {
+      await apiPost(`/nutrition/shopping-list/toggle?item_id=${id}&bought=${value}`);
+    } catch {
+      setShop((s: any) => ({ ...s, items: s.items.map((i: any) => (i.id === id ? { ...i, bought: !value } : i)) }));
+      triggerNotificationFeedback('error');
+    }
+  };
+
+  const askEatOut = async () => {
+    if (!venue || eatBusy) return;
+    triggerHaptic('medium');
+    setEatBusy(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append('venue', venue);
+      if (want.trim()) fd.append('want', want.trim());
+      if (menuPhoto) fd.append('file', menuPhoto);
+      setEatOut(await api('/nutrition/eat-out', { method: 'POST', body: fd }));
+    } catch (e: any) {
+      setError(t(e?.message ?? 'Xatolik'));
+    } finally {
+      setEatBusy(false);
+    }
+  };
 
   const handleText = async () => {
     triggerHaptic('medium');
@@ -139,25 +194,25 @@ export default function NutritionPage() {
       <div className="grid grid-cols-4 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px] font-bold text-center">
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('tracker'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'tracker' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`min-h-[44px] rounded-xl transition ${activeTab === 'tracker' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
           {t("Bugun")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('fridge'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'fridge' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`min-h-[44px] rounded-xl transition ${activeTab === 'fridge' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
           {t("Retsept")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('street'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'street' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`min-h-[44px] rounded-xl transition ${activeTab === 'street' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
           {t("Kafe")}
         </button>
         <button
           onClick={() => { triggerHaptic('light'); setActiveTab('shopping'); }}
-          className={`py-2 rounded-lg transition ${activeTab === 'shopping' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
+          className={`min-h-[44px] rounded-xl transition ${activeTab === 'shopping' ? 'bg-lime-500 text-slate-950 font-extrabold' : 'text-slate-400'}`}
         >
           {t("Xarid")}
         </button>
@@ -249,118 +304,189 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* 4. Xolodilnik Rejimi */}
+      {/* 4. Retsept: bor masalliqlardan (xariddan olinganlar avtomatik qo'shiladi) */}
       {activeTab === 'fridge' && (
-        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
+        <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
           <div>
-            <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-              <Refrigerator className="w-4 h-4 text-sky-400" />
-              {t("\"Xolodilnikda Nima Bor?\" Retsepti")}
+            <h3 className="font-black text-white flex items-center gap-1.5">
+              <Refrigerator className="w-4 h-4 text-sky-400" /> {t('Uydagi mahsulotlardan retsept')}
             </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              {t("Muzlatgichingizdagi bor masalliqlarni yozing — AI sizga 40g+ oqsilli tezkor retsept beradi.")}
-            </p>
+            <p className="text-xs text-slate-400 mt-1">{t('Bor masalliqlarni yozing — AI 10 daqiqalik, oqsilga boy retsept beradi.')}</p>
           </div>
-
+          {bought.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-lime-300">{t('Xariddan olinganlar (bosib qo‘shing):')}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {bought.map((name) => (
+                  <button
+                    key={name}
+                    onClick={() => setFridgeIngredients((v) => (v.includes(name) ? v : v ? `${v}, ${name}` : name))}
+                    className="text-xs px-2.5 py-1.5 rounded-xl bg-lime-400/10 border border-lime-400/30 text-lime-200 active:scale-95"
+                  >
+                    + {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <textarea
             value={fridgeIngredients}
-            onChange={(e) => setFridgeIngredients(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-lime-500"
-            rows={2}
+            onChange={(e) => setFridgeIngredients(e.target.value.slice(0, 300))}
+            placeholder={t('Masalan: 4 ta tuxum, tvorog, kartoshka')}
+            className="w-full bg-slate-950 border border-white/10 rounded-xl p-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-lime-500"
+            rows={3}
           />
-
           <button
             onClick={handleFridgeSubmit}
-            className="w-full py-2.5 bg-lime-500 hover:bg-lime-400 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition"
+            disabled={isAnalyzing || fridgeIngredients.trim().length < 2}
+            className="w-full min-h-[48px] bg-lime-400 text-slate-950 font-black rounded-2xl text-sm active:scale-[0.98] transition disabled:opacity-40"
           >
-            {t("Retsept Generatsiya Qilish ⚡️")}
+            {isAnalyzing ? t('Tayyorlanmoqda…') : t('Retsept olish')}
           </button>
-
           {fridgeRecipe && (
-            <div className="bg-slate-950 border border-lime-500/30 rounded-xl p-3 text-xs text-slate-200 whitespace-pre-line leading-relaxed">
-              {fridgeRecipe}
+            <div className="bg-slate-950 border border-lime-500/30 rounded-2xl p-3 text-sm text-slate-200 whitespace-pre-line leading-relaxed">{fridgeRecipe}</div>
+          )}
+        </div>
+      )}
+
+      {/* 5. Kafe: qayerdasiz + menyuda nima bor -> nimani, qanday yeyish */}
+      {activeTab === 'street' && (
+        <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
+          <div>
+            <h3 className="font-black text-white flex items-center gap-1.5">
+              <Coffee className="w-4 h-4 text-amber-400" /> {t('Kafe yoki restoranda nima yeyay?')}
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">{t('Qayerdaligingizni tanlang va menyuda nima borligini yozing (yoki menyuni rasmga oling). Bugungi qolgan kaloriyangizga mos tavsiya beraman.')}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {VENUES.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => { setVenue(v.id); setEatOut(null); }}
+                className={`min-h-[52px] rounded-2xl border text-xs font-bold px-1 transition active:scale-95 ${venue === v.id ? 'bg-lime-400 text-slate-950 border-lime-300' : 'bg-white/[0.03] border-white/10 text-slate-200'}`}
+              >
+                <span className="block text-base">{v.icon}</span>
+                {t(v.label)}
+              </button>
+            ))}
+          </div>
+          {venue && (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {(VENUES.find((v) => v.id === venue)?.dishes ?? []).map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setWant((w) => (w.includes(t(d)) ? w : w ? `${w}, ${t(d)}` : t(d)))}
+                    className="text-xs px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-slate-200 active:scale-95"
+                  >
+                    + {t(d)}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                value={want}
+                onChange={(e) => setWant(e.target.value.slice(0, 500))}
+                rows={2}
+                placeholder={t('Menyuda nima bor yoki nima yemoqchisiz?')}
+                className="w-full bg-slate-950 border border-white/10 rounded-xl p-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-lime-500"
+              />
+              <div className="flex gap-2">
+                <input ref={menuRef} type="file" accept="image/*" hidden onChange={(e) => setMenuPhoto(e.target.files?.[0] ?? null)} />
+                <button onClick={() => menuRef.current?.click()} className="min-h-[48px] px-3 rounded-2xl border border-white/10 text-xs text-slate-200 flex items-center gap-1.5">
+                  <Camera className="w-4 h-4" /> {menuPhoto ? t('Menyu rasmi ✓') : t('Menyu rasmi')}
+                </button>
+                <button
+                  onClick={askEatOut}
+                  disabled={eatBusy}
+                  className="flex-1 min-h-[48px] rounded-2xl bg-lime-400 text-slate-950 text-sm font-black disabled:opacity-40 active:scale-[0.98]"
+                >
+                  {eatBusy ? t('O‘ylayapman…') : t('Tavsiya olish')}
+                </button>
+              </div>
+            </>
+          )}
+          {eatOut && (
+            <div className="space-y-2">
+              <p className="text-xs text-slate-400">
+                {t('Bugun qoldi:')} <strong className="text-white">{eatOut.remaining.kcal} {t('kkal')}</strong>, <strong className="text-white">{eatOut.remaining.protein_g} g</strong> {t('oqsil')}
+              </p>
+              {eatOut.advice ? (
+                <>
+                  {eatOut.advice.picks.map((p: any, i: number) => (
+                    <div key={i} className={`rounded-2xl p-3 border ${i === 0 ? 'bg-lime-400/10 border-lime-400/40' : 'bg-white/[0.03] border-white/10'}`}>
+                      <div className="flex justify-between gap-2">
+                        <span className="font-bold text-white text-sm">{i === 0 ? '⭐ ' : ''}{p.dish}</span>
+                        <span className="text-xs text-slate-400 shrink-0">~{p.kcal} {t('kkal')} · {p.protein_g} g</span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1">{p.how}</p>
+                    </div>
+                  ))}
+                  {eatOut.advice.avoid.length > 0 && <p className="text-xs text-rose-300">✕ {t('Qoching:')} {eatOut.advice.avoid.join('; ')}</p>}
+                  <p className="text-xs text-sky-300">🥤 {eatOut.advice.drink}</p>
+                  <p className="text-xs text-slate-400">{eatOut.advice.summary}</p>
+                </>
+              ) : (
+                eatOut.tips.map((tip: string) => <p key={tip} className="text-sm text-slate-200 bg-white/[0.03] border border-white/10 rounded-2xl p-3">{t(tip)}</p>)
+              )}
             </div>
           )}
         </div>
       )}
 
-      {/* 5. Choyxona & Kafe Survival Filtri */}
-      {activeTab === 'street' && !isLocal && (
-        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
-          <h3 className="font-bold text-sm text-white">{t('Restoran va fast-food: aqlli tanlov')}</h3>
-          <div className="space-y-2 text-[11px] text-slate-300">
-            {[t("🍔 Burger: ikkita kotlet oling, nonni salat bargiga almashtiring, kartoshka fri o'rniga salat."), t("🌯 Burrito bowl: qo'sh tovuq, guruch va loviya; kremli sous kam."), t("🍕 Pitsa: 2 bo'lak va salat; tovuq va sabzavotli turini tanlang.")].map((tip, i) => (
-              <p key={i} className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">{tip}</p>
-            ))}
-          </div>
-        </div>
-      )}
-      {activeTab === 'street' && isLocal && (
-        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-amber-400">
-            <Coffee className="w-5 h-5" />
-            <h3 className="font-bold text-sm text-white">{t("Choyxona & Kafe Survival")}</h3>
-          </div>
-          <p className="text-xs text-slate-400">
-            {t("Do'stlar bilan to'yda yoki oshdami? Eng toza tanlov uchun amaliy maslahatlar:")}
-          </p>
-
-          <div className="space-y-2 text-xs">
-            <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-lime-400 block mb-0.5">{t("🥣 To'y Oshi:")}</span>
-              <p className="text-slate-300 text-[11px]">
-                {t("1 porsiya osh yeyavering, faqat dumi va yog'li qismidan kamroq oling. Yoniga achichuk oling va gazli kola o'rniga ko'k choy iching.")}
+      {/* 6. Xarid: shaxsiy haftalik ro'yxat, olinganlarini belgilash */}
+      {activeTab === 'shopping' && (
+        <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
+          <div>
+            <h3 className="font-black text-white flex items-center gap-1.5">
+              <ShoppingCart className="w-4 h-4 text-lime-400" /> {t('Sizning 1 haftalik xaridingiz')}
+            </h3>
+            {shop && (
+              <p className="text-xs text-slate-400 mt-1">
+                {t('Kunlik me’yoringiz ({kcal} kkal, {p} g oqsil) × 7 kun bo‘yicha hisoblandi. Olganingizni belgilang — ular «Retsept»ga avtomatik qo‘shiladi.', { kcal: Math.round(shop.week_targets.kcal / 7), p: Math.round(shop.week_targets.protein_g / 7) })}
               </p>
-            </div>
-            <div className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/60">
-              <span className="font-bold text-lime-400 block mb-0.5">{t("🌯 Shawarma / Lavash:")}</span>
-              <p className="text-slate-300 text-[11px]">
-                {t("\"Maysiz, go'shti ko'p\" qilib buyurtma qiling. Shunda oqsili ~32g, yog'i esa 2 barobar kamayadi.")}
+            )}
+          </div>
+          {shopError && <p className="text-sm text-amber-300">{t(shopError)}</p>}
+          {!shop && !shopError && <p className="text-sm text-slate-500">{t('Yuklanmoqda…')}</p>}
+          {shop && (
+            <>
+              <div className="flex items-center gap-2 text-xs">
+                <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full bg-lime-400 transition-all" style={{ width: `${(shop.items.filter((i: any) => i.bought).length / shop.items.length) * 100}%` }} />
+                </div>
+                <span className="text-slate-300 font-bold">
+                  {shop.items.filter((i: any) => i.bought).length}/{shop.items.length} {t('olindi')}
+                </span>
+              </div>
+              <ul className="space-y-1.5">
+                {shop.items.map((it: any) => (
+                  <li key={it.id}>
+                    <button
+                      onClick={() => toggleItem(it.id, !it.bought)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition active:scale-[0.99] ${it.bought ? 'bg-lime-400/10 border-lime-400/30' : 'bg-white/[0.03] border-white/10'}`}
+                    >
+                      <span className={`w-6 h-6 shrink-0 rounded-lg border-2 flex items-center justify-center ${it.bought ? 'bg-lime-400 border-lime-400' : 'border-white/25'}`}>
+                        {it.bought && <Check className="w-4 h-4 text-slate-950" strokeWidth={3} />}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className={`block text-sm font-bold ${it.bought ? 'text-slate-400 line-through' : 'text-white'}`}>{t(it.name)}</span>
+                        <span className="block text-[11px] text-slate-500">
+                          {t('kuniga ~')}{it.per_day} {it.unit === 'dona' ? t('dona') : 'g'}
+                          {it.protein_g >= 20 ? ` · ${it.protein_g} g ${t('oqsil')}` : ''}
+                        </span>
+                      </span>
+                      <span className="text-sm font-black text-lime-300 shrink-0">
+                        {it.qty} {it.unit === 'dona' ? t('dona') : t('kg')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-slate-500">
+                {t('Bu ro‘yxat haftalik oqsilning ~{p} g ini yopadi (kerak: {need} g). Har dushanba yangilanadi.', { p: shop.covered.protein_g, need: shop.week_targets.protein_g })}
               </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 6. Bozorlik Ro'yxati */}
-      {activeTab === 'shopping' && !isLocal && (
-        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
-          <h3 className="font-bold text-sm text-white">{t('Haftalik savat (oqsilga boy, hamyonbop)')}</h3>
-          <div className="space-y-1.5 text-xs text-slate-300">
-            {[t('30 dona tuxum'), t("Tovuq yoki indeyka ko'kragi (2 kg)"), t('Yunon yogurti (1 kg)'), t('Suli yormasi va guruch (1 kg)'), t("Dukkaklilar: loviya, no'xat (1 kg)"), t('Muzlatilgan sabzavotlar (1 kg)')].map((x, i) => (
-              <div key={i} className="p-2 bg-slate-800/40 rounded-lg">✓ {x}</div>
-            ))}
-          </div>
-        </div>
-      )}
-      {activeTab === 'shopping' && isLocal && (
-        <div className="bg-white/[0.04] border border-white/5 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-lime-400">
-            <ShoppingCart className="w-5 h-5" />
-            <h3 className="font-bold text-sm text-white">{t("1 Haftalik Bozorlik Savati")}</h3>
-          </div>
-          <p className="text-xs text-slate-400">
-            {t("Yuqori oqsilli va arzon xaridlar:")}
-          </p>
-
-          <div className="space-y-1.5 text-xs text-slate-300">
-            <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-lime-400" />
-              <span>{t("30 dona Tuxum (Kuniga 4-5 dona)")}</span>
-            </div>
-            <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-lime-400" />
-              <span>{t("2 kg Tovuq filesi (Ko'krak qismi)")}</span>
-            </div>
-            <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-lime-400" />
-              <span>{t("1 kg Qizil Yasmiq (Sho'rva va uglevod)")}</span>
-            </div>
-            <div className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
-              <Check className="w-4 h-4 text-lime-400" />
-              <span>{t("1 kg Tvorog (Kechki kazein oqsili)")}</span>
-            </div>
-          </div>
+            </>
+          )}
         </div>
       )}
     </div>
