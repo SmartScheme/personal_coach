@@ -9,6 +9,7 @@ import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { MealItem } from '@/components/MealItem';
+import { BarcodeScanner } from '@/components/BarcodeScanner';
 
 // Joy turlari va tez tanlash uchun mashhur taomlar (andoza)
 const VENUES = [
@@ -284,6 +285,13 @@ export default function NutritionPage() {
               <Mic className="w-3 h-3" /> {t("Ovozli xabarni botning o'ziga yuboring — avtomat matnga aylanadi.")}
             </p>
           </div>
+
+          <BarcodeScanner
+            onAdded={(m) => {
+              setMeals((list) => [toMeal(m), ...list]);
+              setEatenKcal((k) => k + m.kcal);
+            }}
+          />
 
           {/* Oxirgi ovqatlar ro'yxati */}
           <div className="space-y-2 pt-2">

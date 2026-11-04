@@ -9,6 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { AvatarCard } from '@/components/AvatarCard';
 import { StrengthChart } from '@/components/StrengthChart';
+import { DailyHabits } from '@/components/DailyHabits';
 import { WEEKDAY_FULL, nextTrainingDay, todayIndex } from '@/components/SchedulePicker';
 import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { Welcome, welcomeSeen } from '@/components/Welcome';
@@ -233,6 +234,8 @@ export default function Dashboard() {
           <Plus className="w-4 h-4" /> {t('Ovqat qo‘shish')}
         </Link>
       </section>
+
+      <DailyHabits />
 
       {/* 5. Boshlash yo'li (ketma-ket qadamlar) */}
       {journeyDone < journey.length && (

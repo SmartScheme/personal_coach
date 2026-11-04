@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.deps import get_current_user, lock_user
 from app.core.ratelimit import rate_limit
-from app.core.timeutil import local_day_start_utc
+from app.core.timeutil import local_day_start_utc, local_tz
 from app.db.models import MealLog, User
 from app.services.ai_client import ai_configured
 from app.services.ai_vision import analyze_food_dish, eat_out_advice_ai, fridge_recipe_ai
@@ -19,6 +19,8 @@ from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 from app.services.shopping import FOODS, current_week, weekly_plan
+from app.services.barcode import lookup as barcode_lookup
+from app.services.programs import program_for
 
 router = APIRouter()
 
@@ -264,3 +266,98 @@ async def delete_meal(meal_id: int, user: User = Depends(get_current_user), db: 
     await db.delete(await _own_meal(db, user, meal_id))
     await db.commit()
     return {"status": "success"}
+
+
+
+# --- Suv va qadam (kunlik) ---
+def _today_key() -> str:
+    return datetime.now(local_tz()).date().isoformat()
+
+
+def _daily(user: User) -> dict:
+    return ((user.ai_profile or {}).get("daily") or {}).get(_today_key(), {"water_ml": 0, "steps": 0})
+
+
+def _save_daily(user: User, day: dict) -> None:
+    hist = dict((user.ai_profile or {}).get("daily") or {})
+    hist[_today_key()] = day
+    hist = dict(sorted(hist.items())[-14:])  # faqat oxirgi 14 kun
+    user.ai_profile = {**(user.ai_profile or {}), "daily": hist}
+
+
+def _daily_targets(user: User) -> dict:
+    prog = program_for(user.archetype_id)
+    return {"water_ml": int(round((user.weight_kg or 70) * 35, -2)), "steps": (prog.daily_steps if prog and prog.daily_steps else 8000)}
+
+
+@router.get("/daily")
+async def daily(user: User = Depends(get_current_user)):
+    return {"status": "success", "today": _daily(user), "targets": _daily_targets(user)}
+
+
+class WaterIn(BaseModel):
+    add_ml: int = Field(ge=-1000, le=2000)
+
+
+@router.post("/water")
+async def add_water(body: WaterIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    user = await lock_user(db, user)
+    day = dict(_daily(user))
+    day["water_ml"] = max(0, min(10000, day.get("water_ml", 0) + body.add_ml))
+    _save_daily(user, day)
+    await db.commit()
+    return {"status": "success", "today": day, "targets": _daily_targets(user)}
+
+
+class StepsIn(BaseModel):
+    steps: int = Field(ge=0, le=100000)
+
+
+@router.post("/steps")
+async def set_steps(body: StepsIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    user = await lock_user(db, user)
+    day = dict(_daily(user))
+    day["steps"] = body.steps
+    _save_daily(user, day)
+    await db.commit()
+    return {"status": "success", "today": day, "targets": _daily_targets(user)}
+
+
+# --- Shtrix-kod: do'kondagi mahsulot ---
+@router.get("/barcode/{code}", dependencies=[Depends(rate_limit("barcode", 20))])
+async def barcode(code: str, user: User = Depends(get_current_user)):
+    if not code.isdigit() or not 8 <= len(code) <= 14:
+        raise HTTPException(status_code=422, detail="Shtrix-kod 8–14 ta raqamdan iborat bo'ladi")
+    try:
+        product = await barcode_lookup(code)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Mahsulotlar bazasi javob bermadi. Keyinroq urinib ko'ring.")
+    if not product:
+        raise HTTPException(status_code=404, detail="Bu mahsulot bazada topilmadi. Nomi va grammini yozib kiriting.")
+    return {"status": "success", "product": product}
+
+
+class ProductLogIn(BaseModel):
+    code: str = Field(min_length=8, max_length=14)
+    grams: float = Field(gt=0, le=3000)
+
+
+@router.post("/log-product")
+async def log_product(body: ProductLogIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    product = await barcode_lookup(body.code) if body.code.isdigit() else None
+    if not product:
+        raise HTTPException(status_code=404, detail="Mahsulot topilmadi")
+    k = body.grams / 100
+    per = product["per100"]
+    meal = MealLog(
+        user_id=user.id,
+        dish_name=f"{product['name']} ({body.grams:g} g)"[:200],
+        source_type="barcode",
+        kcal=round(per["kcal"] * k),
+        protein_g=round(per["protein_g"] * k, 1),
+        carbs_g=round(per["carbs_g"] * k, 1),
+        fats_g=round(per["fats_g"] * k, 1),
+    )
+    db.add(meal)
+    await db.flush()
+    return {"status": "success", "meal": {"id": meal.id, "dish_name": meal.dish_name, "kcal": meal.kcal, "protein_g": meal.protein_g, "carbs_g": meal.carbs_g, "fats_g": meal.fats_g, "logged_at": datetime.now(timezone.utc).isoformat()}}
