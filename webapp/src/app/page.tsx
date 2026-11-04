@@ -63,7 +63,7 @@ export default function Dashboard() {
     api('/users/profile')
       .then((p) => {
         setProfile(p);
-        if (!p.archetype.id || !welcomeSeen()) setShowWelcome(true);
+        if (!p.archetype.id || !p.user.is_onboarded || !welcomeSeen()) setShowWelcome(true);
       })
       .catch(setError);
     api('/workouts/heatmap').then((h) => setHeatmap(h.heatmap)).catch(() => {});
@@ -106,9 +106,10 @@ export default function Dashboard() {
           name={firstName}
           archetypeId={arch.id}
           kcal={kcalTarget || null}
+          needsSetup={!u.is_onboarded}
           onDone={(goWorkout, newArch) => {
             setShowWelcome(false);
-            if (newArch !== arch.id) load();
+            load(); // sozlashdan keyin me'yor va reja yangilansin
             if (goWorkout) router.push('/workout');
           }}
         />

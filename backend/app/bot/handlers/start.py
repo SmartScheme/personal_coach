@@ -9,6 +9,8 @@ from app.core.database import async_session_maker
 from app.db.models import GymDuel, User
 from app.services.messages import msg
 from app.services.region_engine import detect_user_region
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from app.core.config import settings
 from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard, get_webapp_keyboard
 from app.services.progress import expire_duels
 
@@ -128,6 +130,25 @@ async def handle_start(message: Message, command: CommandObject):
     )
 
 
+HERO_INTRO = {
+    "uz": (
+        "<b>🎯 1-QADAM: TANA MAQSADINGNI TANLA</b>\n\n"
+        "Qaysi shakl sizga yaqin? Mashg'ulot va ovqat rejasi shunga moslanadi.\n"
+        "💡 Rasmli ko'rinish Mini App ichida (Profil bo'limida)."
+    ),
+    "ru": (
+        "<b>🎯 ШАГ 1: ВЫБЕРИ ЦЕЛЕВУЮ ФОРМУ ТЕЛА</b>\n\n"
+        "Какой силуэт тебе ближе? Тренировки и питание подстроятся.\n"
+        "💡 С картинками — в Mini App (раздел «Профиль»)."
+    ),
+    "en": (
+        "<b>🎯 STEP 1: PICK YOUR TARGET PHYSIQUE</b>\n\n"
+        "Which shape fits you best? Your training and nutrition adapt to it.\n"
+        "💡 See illustrated cards in the Mini App (Profile)."
+    ),
+}
+
+
 @router.callback_query(F.data.startswith("lang_"))
 async def handle_language_choice(callback: CallbackQuery):
     lang = callback.data.split("_")[1]
@@ -141,26 +162,28 @@ async def handle_language_choice(callback: CallbackQuery):
             user.lang = lang
             await session.commit()
 
-    hero_intro = {
-        "uz": (
-            "<b>🎯 1-QADAM: TANA MAQSADINGNI TANLA</b>\n\n"
-            "Qaysi shakl sizga yaqin? Mashg'ulot va ovqat rejasi shunga moslanadi.\n"
-            "💡 Rasmli ko'rinish Mini App ichida (Profil bo'limida)."
-        ),
-        "ru": (
-            "<b>🎯 ШАГ 1: ВЫБЕРИ ЦЕЛЕВУЮ ФОРМУ ТЕЛА</b>\n\n"
-            "Какой силуэт тебе ближе? Тренировки и питание подстроятся.\n"
-            "💡 С картинками — в Mini App (раздел «Профиль»)."
-        ),
-        "en": (
-            "<b>🎯 STEP 1: PICK YOUR TARGET PHYSIQUE</b>\n\n"
-            "Which shape fits you best? Your training and nutrition adapt to it.\n"
-            "💡 See illustrated cards in the Mini App (Profile)."
-        ),
-    }
+    hero_intro = HERO_INTRO
 
-    await callback.message.edit_text(
-        hero_intro.get(lang, hero_intro["uz"]),
-        reply_markup=get_archetype_keyboard(lang)
-    )
+    # Asosiy yo'l — Mini App ichida rasmli, bosqichma-bosqich sozlash; bot savollari zaxira sifatida qoladi
+    setup = {
+        "uz": ("<b>👋 Keling, tanishamiz!</b>\n\nMaqsad, tajriba, bo'y-vazn va tana turini Mini App ichida rasmlar bilan 1 daqiqada sozlaymiz 👇", "🚀 Mini App'da sozlash", "💬 Botda davom etish"),
+        "ru": ("<b>👋 Давай знакомиться!</b>\n\nЦель, опыт, рост-вес и тип фигуры настроим в Mini App с картинками за 1 минуту 👇", "🚀 Настроить в Mini App", "💬 Продолжить в боте"),
+        "en": ("<b>👋 Let's get you set up!</b>\n\nGoal, experience, height/weight and physique — set up in the Mini App with pictures in 1 minute 👇", "🚀 Set up in Mini App", "💬 Continue in the bot"),
+    }
+    text, app_btn, bot_btn = setup.get(lang, setup["uz"])
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=app_btn, web_app=WebAppInfo(url=settings.WEBAPP_URL))],
+        [InlineKeyboardButton(text=bot_btn, callback_data=f"botsetup_{lang}")],
+    ])
+    if settings.WEBAPP_URL.startswith("https://"):
+        await callback.message.edit_text(text, reply_markup=kb)
+    else:  # lokal http manzilni Telegram ochmaydi — bot savollari bilan davom etamiz
+        await callback.message.edit_text(hero_intro.get(lang, hero_intro["uz"]), reply_markup=get_archetype_keyboard(lang))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("botsetup_"))
+async def handle_bot_setup(callback: CallbackQuery):
+    lang = callback.data.split("_")[1]
+    await callback.message.edit_text(HERO_INTRO.get(lang, HERO_INTRO["uz"]), reply_markup=get_archetype_keyboard(lang))
     await callback.answer()

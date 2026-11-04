@@ -4,6 +4,7 @@ from typing import Dict, Optional
 GOAL_ADJUST = {"fat_loss": 0.80, "recomp": 0.95, "strength": 1.05, "muscle_gain": 1.10}
 PROTEIN_PER_KG = {"fat_loss": 2.2, "recomp": 2.0, "strength": 1.8, "muscle_gain": 1.9}
 ACTIVITY = 1.55  # haftada 3-5 mashq
+TEEN_MIN_MULT = 0.95
 
 
 # Spek 4-bo'lim: qahramonning ratsion strategiyasi (tip — o'zbekcha kalit, frontend tarjima qiladi)
@@ -22,7 +23,10 @@ def compute_targets(sex: str, height_cm: float, weight_kg: float, age: int, goal
     """Mifflin-St Jeor asosida kunlik KBJU; qahramon strategiyasi (oqsil, uglevod ulushi, kaloriya) ustiga qo'llanadi."""
     diet = ARCHETYPE_DIET.get(archetype_id or "", {})
     bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + (5 if sex == "male" else -161)
-    kcal = round(bmr * ACTIVITY * GOAL_ADJUST[goal] * diet.get("kcal_mult", 1.0) / 10) * 10
+    mult = GOAL_ADJUST[goal] * diet.get("kcal_mult", 1.0)
+    if age < 18:  # o'sayotgan organizm: keskin defitsit yo'q (saqlash darajasidan ko'pi bilan 5% kam)
+        mult = max(mult, TEEN_MIN_MULT)
+    kcal = round(bmr * ACTIVITY * mult / 10) * 10
     protein = round(weight_kg * max(PROTEIN_PER_KG[goal], diet.get("protein_per_kg", 0)))
     if "carb_share" in diet:
         carbs = round(kcal * diet["carb_share"] / 4)

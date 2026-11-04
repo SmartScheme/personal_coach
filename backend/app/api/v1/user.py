@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
-from app.db.models import User, Archetype, BodyScan, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
+from app.db.models import AthleteTier, User, Archetype, BodyScan, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
 from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
@@ -71,6 +71,7 @@ async def get_user_profile(
         ).scalar_one() > 0,
         "user": {
             "tg_id": user.tg_id,
+            "is_onboarded": user.is_onboarded,
             "full_name": user.full_name,
             "username": user.username,
             "lang": user.lang,
@@ -220,3 +221,31 @@ async def set_schedule(body: ScheduleIn, user: User = Depends(get_current_user),
     user.ai_profile = {**(user.ai_profile or {}), "schedule": days}
     await db.commit()
     return {"status": "success", "schedule": days}
+
+
+
+class OnboardingIn(BaseModel):
+    goal: Literal["fat_loss", "recomp", "muscle_gain", "strength"]
+    tier: Literal["rookie", "warrior", "titan"]
+    equipment: Literal["full_gym", "dumbbells_only", "home_calisthenics"]
+    injury: Literal["none", "spine"]
+    sex: Literal["male", "female"]
+    height_cm: float = Field(ge=120, le=230)
+    weight_kg: float = Field(ge=30, le=250)
+    age: int = Field(ge=12, le=80)
+
+
+@router.post("/onboarding")
+async def onboarding(body: OnboardingIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Botdagi savolnoma bilan bir xil sozlash — to'liq Mini App ichida."""
+    user = await lock_user(db, user)
+    user.ai_profile = {
+        **{k: v for k, v in (user.ai_profile or {}).items() if k != "step"},
+        "goal": body.goal, "equipment": body.equipment, "injury": body.injury, "sex": body.sex,
+    }
+    user.athlete_tier = AthleteTier(body.tier)
+    user.height_cm, user.weight_kg, user.age = body.height_cm, body.weight_kg, body.age
+    apply_targets(user)
+    user.is_onboarded = True
+    await db.commit()
+    return {"status": "success", "targets": {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}}
