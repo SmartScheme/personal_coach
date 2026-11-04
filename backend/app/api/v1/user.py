@@ -12,11 +12,12 @@ from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
 from app.services.ai_goal import apply_goal, infer_goal
 from app.services.loads import RECORD_LIFTS
+from app.services.nutrition_targets import apply_targets
 from datetime import datetime, timezone
 
 from sqlalchemy import func
 
-from app.db.models import User, Archetype, BodyScan, MealLog, UnitSystem, WorkoutSession
+from app.db.models import User, Archetype, BodyScan, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
 from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
@@ -63,6 +64,10 @@ async def get_user_profile(
         "transformation": await transformation(db, user),
         "inspiration": (user.ai_profile or {}).get("inspiration"),
         "strength": (user.ai_profile or {}).get("strength"),
+        "body": {"height_cm": user.height_cm, "weight_kg": user.weight_kg, "age": user.age, "sex": (user.ai_profile or {}).get("sex", "male")},
+        "has_avatar": (
+            await db.execute(select(func.count()).select_from(ProgressPhoto).where(ProgressPhoto.user_id == user.id, ProgressPhoto.kind == "avatar"))
+        ).scalar_one() > 0,
         "user": {
             "tg_id": user.tg_id,
             "full_name": user.full_name,
@@ -149,6 +154,7 @@ async def update_settings(
         if archetype_id != user.archetype_id:
             user.ai_profile = {k: v for k, v in (user.ai_profile or {}).items() if k != "inspiration"}
         user.archetype_id = archetype_id
+        apply_targets(user)  # maqsad o'zgarsa ovqat me'yori ham o'zgaradi
 
     return {"status": "success", "message": "Settings updated"}
 
@@ -176,6 +182,7 @@ async def set_inspiration(
     if not (await db.execute(select(Archetype.id).where(Archetype.id == goal.archetype_id))).scalar_one_or_none():
         raise HTTPException(status_code=503, detail="Goal could not be matched")
     apply_goal(user, goal, text, bool(file))
+    apply_targets(user)
     await db.commit()
     return {"archetype_id": goal.archetype_id, "focus_muscles": goal.focus_muscles, "summary": goal.summary}
 

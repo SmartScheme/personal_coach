@@ -44,3 +44,14 @@ def daily_targets(base: Dict[str, int], archetype_id: Optional[str], trained_tod
         out["kcal"] = base["kcal"] + (carbs - base["carbs_g"]) * 4
         out["carbs_g"] = carbs
     return {"targets": out, "strategy": {"archetype": archetype_id, "tip": diet.get("tip"), "carb_cycle": cycle}}
+
+
+def apply_targets(user) -> bool:
+    """Bo'y/vazn/yosh/maqsad o'zgarganda kunlik KBJU ni qayta hisoblaydi. Ma'lumot yetarli bo'lmasa — False."""
+    if not (user.height_cm and user.weight_kg and user.age):
+        return False
+    profile = user.ai_profile or {}
+    goal = profile.get("goal") if profile.get("goal") in GOAL_ADJUST else "recomp"
+    for field, val in compute_targets(profile.get("sex", "male"), user.height_cm, user.weight_kg, user.age, goal, user.archetype_id).items():
+        setattr(user, field, val)
+    return True

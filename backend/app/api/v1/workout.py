@@ -98,7 +98,7 @@ async def get_today_workout(
     profile = user.ai_profile or {}
     allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
     safe_spine = profile.get("injury") == "spine"
-    focus = set((profile.get("inspiration") or {}).get("focus_muscles") or [])
+    focus = set((profile.get("inspiration") or {}).get("focus_muscles") or []) | set(profile.get("progress_focus") or [])
     exercises = [
         e for e in exercises
         if (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")

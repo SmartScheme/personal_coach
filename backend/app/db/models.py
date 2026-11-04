@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Optional, List, Dict, Any
 from sqlalchemy import (
     BigInteger, String, Integer, Float, Boolean, 
-    ForeignKey, DateTime, Text, Enum as SQLEnum
+    ForeignKey, DateTime, Text, LargeBinary, Enum as SQLEnum
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -131,6 +131,20 @@ class Archetype(Base):
 
 
 # --- 3. AI BODY SCAN TARIXI ---
+class ProgressPhoto(Base):
+    """Foydalanuvchi roziligi bilan saqlanadigan rasmlar: profil rasmi yoki oldin/keyin progress rasmi."""
+    __tablename__ = "progress_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # avatar | progress
+    image: Mapped[bytes] = mapped_column(LargeBinary)
+    weight_kg: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    scan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("body_scans.id", ondelete="SET NULL"), nullable=True)
+    comparison: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
 class BodyScan(Base):
     __tablename__ = "body_scans"
 

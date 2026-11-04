@@ -16,7 +16,7 @@ from app.core.redis import get_redis
 from app.db.models import AthleteTier, User
 from app.services.ai_coach import process_coach_conversation
 from app.services.ai_goal import apply_goal, infer_goal
-from app.services.nutrition_targets import GOAL_ADJUST, compute_targets
+from app.services.nutrition_targets import GOAL_ADJUST, apply_targets, compute_targets
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -289,6 +289,7 @@ async def handle_goal(message: Message):
             await message.answer(t(user.lang, "ai_off"))
             return
         apply_goal(user, goal, query, False)
+        apply_targets(user)
         await session.commit()
         lang = user.lang
     await message.answer(html.escape(goal.summary), reply_markup=get_webapp_keyboard(lang))

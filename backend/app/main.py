@@ -7,7 +7,7 @@ from aiogram.types import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach, chat
+from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach, chat, body
 from app.bot.bot_instance import bot, dp
 from app.bot.handlers import coach as coach_bot, onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
@@ -100,6 +100,7 @@ app.include_router(coach.router, prefix="/api/v1/coach", tags=["Coach"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Coach chat"])
 app.include_router(arena.router, prefix="/api/v1/arena", tags=["Arena & RPG"])
 app.include_router(user.router, prefix="/api/v1/users", tags=["Users"])
+app.include_router(body.router, prefix="/api/v1/users", tags=["Body & progress"])
 
 
 @app.get("/health")

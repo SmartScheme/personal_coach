@@ -297,3 +297,39 @@ async def form_check_ai(exercise_name: str, cues: List[str], frames: List[BytesI
         res.verdict = "fix"
     res.score = max(0, min(10, res.score))
     return res
+
+
+# --- 7. OLDIN / KEYIN: ikki progress rasmini taqqoslash va rejani kuchaytirish ---
+class ProgressComparison(BaseModel):
+    summary: str = Field(description="2-3 gap: nima o'zgardi, rag'batlantiruvchi va halol")
+    improved: List[str] = Field(description="Yaxshilangan joylar (qisqa, foydalanuvchi tilida)")
+    still_lagging: List[str] = Field(description="Hali orqada qolgan mushaklar: FAQAT berilgan kalitlar ro'yxatidan")
+    plan_advice: str = Field(description="Keyingi bosqich uchun 1-2 gap: nimani kuchaytirish kerak")
+
+
+async def compare_progress_ai(
+    before: BytesIO, after: BytesIO, days: int, weight_before: Optional[float], weight_after: Optional[float], goal_name: str, muscle_keys: List[str], lang: str = "uz"
+) -> ProgressComparison:
+    """Ikkala rasm ham RAM'dan yuboriladi. Odamni aniqlamaymiz — faqat tana o'zgarishini baholaymiz."""
+    names = {"uz": "Uzbek", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    system = (
+        f"You are an honest physique coach. Image 1 is BEFORE, image 2 is AFTER, {days} days apart. "
+        f"Body weight: {weight_before or 'unknown'} kg -> {weight_after or 'unknown'} kg. Target physique: {goal_name}. "
+        "Compare visible muscle size, definition and body fat; lighting/pose differences must not be mistaken for progress. "
+        f"still_lagging must use ONLY these keys: {muscle_keys}. Never identify the person. "
+        f"Write summary, improved and plan_advice strictly in {names}."
+    )
+    content: list = [{"type": "text", "text": "Compare my before and after."}]
+    for img in (before, after):
+        content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(img.getvalue()).decode()}", "detail": "low"}})
+    resp = await get_openai_client().beta.chat.completions.parse(
+        model=settings.AI_VISION_MODEL,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+        response_format=ProgressComparison,
+        temperature=0.3,
+    )
+    res = resp.choices[0].message.parsed
+    if res is None:
+        raise ValueError("no comparison")
+    res.still_lagging = [m for m in dict.fromkeys(res.still_lagging) if m in muscle_keys][:4]
+    return res
