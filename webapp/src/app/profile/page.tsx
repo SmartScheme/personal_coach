@@ -11,6 +11,9 @@ import Link from 'next/link';
 import { ErrorCard } from '@/components/ErrorCard';
 import { PhysiquePicker } from '@/components/PhysiquePicker';
 import { PhysiqueArt } from '@/components/PhysiqueArt';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { BodyStatsCard, BodyStats } from '@/components/BodyStatsCard';
+import { ProgressPhotos } from '@/components/ProgressPhotos';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -21,6 +24,9 @@ export default function ProfilePage() {
   const [lang, setLang] = useState('uz');
   const [selectedHero, setSelectedHero] = useState('');
   const [pickGoal, setPickGoal] = useState(false);
+  const [body, setBody] = useState<BodyStats | null>(null);
+  const [hasAvatar, setHasAvatar] = useState(false);
+  const [kcal, setKcal] = useState<number | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
@@ -43,6 +49,9 @@ export default function ProfilePage() {
         if (profile.archetype.id) setSelectedHero(profile.archetype.id);
         setMatchPct(profile.archetype.match_pct);
         setScan(profile.last_scan);
+        setBody(profile.body);
+        setHasAvatar(!!profile.has_avatar);
+        setKcal(profile.user.targets?.kcal ?? null);
         setHeroes(arch.archetypes);
       })
       .catch(setLoadError);
@@ -99,9 +108,7 @@ export default function ProfilePage() {
       {/* 1. Profil Asosiy Kartochkasi */}
       <div className="bg-white/[0.04] border border-white/5 p-4 rounded-2xl flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-lime-500 to-emerald-400 p-0.5 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg">
-            ⚡️
-          </div>
+          <ProfileAvatar hasAvatar={hasAvatar} />
           <div>
             <h2 className="font-extrabold text-base text-white">{me?.full_name || 'Athlete'}{me?.is_pro ? ' 👑' : ''}</h2>
             <p className="text-xs text-slate-400">{me?.username ? `@${me.username} • ` : ''}{me?.region ?? ''}</p>
@@ -129,6 +136,10 @@ export default function ProfilePage() {
           👥 {t('Trener kabineti')}
         </Link>
       )}
+
+      {body && <BodyStatsCard initial={body} kcal={kcal} onSaved={setKcal} />}
+
+      <ProgressPhotos weightKg={body?.weight_kg ?? null} onTargets={setKcal} />
 
       {/* 2. Maqsad tana turi: faqat tanlangani; o'zgartirish ataylab bosilgandagina ochiladi */}
       {(() => {

@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+function authed(path: string, init: RequestInit = {}): Promise<Response> {
   const initData = getTelegramWebApp()?.initData as string | undefined;
   const headers = new Headers(init.headers);
   if (initData) headers.set('X-Telegram-Init-Data', initData);
@@ -20,7 +20,11 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
   let url = `${API_BASE}/api/v1${path}`;
   if (!initData && DEV_TG_ID) url += `${url.includes('?') ? '&' : '?'}tg_id=${encodeURIComponent(DEV_TG_ID)}`;
 
-  const res = await fetch(url, { ...init, headers });
+  return fetch(url, { ...init, headers });
+}
+
+export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await authed(path, init);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const d = body.detail;
@@ -36,3 +40,9 @@ export const apiPost = <T = any>(path: string, body?: unknown) =>
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+
+// Himoyalangan rasm (profil/progress): <img> sarlavha yubora olmaydi, shuning uchun blob URL qaytaramiz
+export async function apiBlobUrl(path: string): Promise<string | null> {
+  const res = await authed(path);
+  return res.ok ? URL.createObjectURL(await res.blob()) : null;
+}

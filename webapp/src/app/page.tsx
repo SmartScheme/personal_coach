@@ -53,6 +53,7 @@ export default function Dashboard() {
   const [plan, setPlan] = useState<any>(null);
   const [planError, setPlanError] = useState<unknown>(null);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [progress, setProgress] = useState<{ has_baseline: boolean; due: boolean; checkin_days: number } | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -64,6 +65,7 @@ export default function Dashboard() {
       .catch(setError);
     api('/workouts/heatmap').then((h) => setHeatmap(h.heatmap)).catch(() => {});
     api('/nutrition/today').then(setNut).catch(() => {});
+    api('/users/progress').then(setProgress).catch(() => {});
     setPlan(null);
     setPlanError(null);
     api('/workouts/today?mode=middle').then(setPlan).catch(setPlanError);
@@ -87,7 +89,7 @@ export default function Dashboard() {
     { done: !!arch.id, title: 'Maqsadni tanlash', hint: 'Qanday tanani xohlaysiz', href: '/profile' },
     { done: u.workouts_done > 0, title: 'Birinchi mashqni bajarish', hint: '15–45 daqiqa, telefon qo‘lingizda', href: '/workout' },
     { done: (nut?.meals.length ?? 0) > 0, title: 'Bugungi ovqatni kiritish', hint: 'Taom rasmini yoki nomini yuboring', href: '/nutrition' },
-    { done: !!profile.last_scan, title: 'Tanani skanerlash', hint: 'Botga /scan yozib, oyna oldidagi rasmni yuboring', href: null },
+    { done: !!progress?.has_baseline, title: 'Boshlang‘ich (oldin) rasm', hint: '4 haftadan keyin taqqoslab, natijani ko‘rsatamiz', href: '/profile#progress' },
   ];
   const journeyDone = journey.filter((j) => j.done).length;
 
@@ -177,6 +179,19 @@ export default function Dashboard() {
         )}
       </section>
 
+      {progress?.has_baseline && progress.due && (
+        <Link href="/profile#progress" className="flex items-center gap-3 p-4 rounded-3xl bg-amber-400/10 border border-amber-400/30 active:scale-[0.99] transition">
+          <span className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+            <Camera className="w-5 h-5" />
+          </span>
+          <div className="flex-1">
+            <p className="font-bold text-white">{t('Progress rasm vaqti!')}</p>
+            <p className="text-xs text-slate-400">{t('{d} kun o‘tdi: rasm yuklang — oldingisi bilan taqqoslab, rejani kuchaytiramiz', { d: progress.checkin_days })}</p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-slate-500" />
+        </Link>
+      )}
+
       {/* 4. Ovqat */}
       <section className="rounded-3xl p-4 bg-white/[0.04] border border-white/5">
         <div className="flex items-center gap-4">
@@ -233,7 +248,7 @@ export default function Dashboard() {
       <h2 className="font-black text-white pt-2 px-1">{t('Progressingiz')}</h2>
       {profile.avatar && <AvatarCard avatar={profile.avatar} />}
 
-      {profile.transformation && (
+      {profile.transformation?.days > 0 && (
         <div className="rounded-3xl p-4 bg-white/[0.04] border border-white/5 text-sm text-slate-300 space-y-1">
           <span className="text-xs font-bold text-lime-300">{t('{n} kunlik o‘zgarish', { n: profile.transformation.days })}</span>
           <p>

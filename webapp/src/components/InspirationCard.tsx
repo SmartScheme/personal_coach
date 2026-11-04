@@ -6,22 +6,12 @@ import { api } from '@/lib/api';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 import { muscleLabel } from '@/lib/muscles';
+import { shrinkImage } from '@/lib/image';
 
 export interface InspirationResult {
   archetype_id: string;
   focus_muscles: string[];
   summary: string;
-}
-
-// Katta rasmni yuklashdan oldin kichraytiramiz (tez yuklanadi, 5 MB limitga tushmaydi)
-async function shrink(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('image'))), 'image/jpeg', 0.85));
 }
 
 // "Kimga o'xshamoqchisiz?" — personaj/sportchi nomi yoki namuna rasm -> AI maqsadni belgilaydi
@@ -42,7 +32,7 @@ export function InspirationCard({ onDone }: { onDone: (r: InspirationResult) => 
     try {
       const fd = new FormData();
       if (text.trim()) fd.append('text', text.trim());
-      if (photo) fd.append('file', await shrink(photo), 'ref.jpg');
+      if (photo) fd.append('file', await shrinkImage(photo), 'ref.jpg');
       const r: InspirationResult = await api('/users/inspiration', { method: 'POST', body: fd });
       setResult(r);
       onDone(r);
