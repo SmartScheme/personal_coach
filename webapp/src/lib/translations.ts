@@ -1,5 +1,6 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Xariddan olinganlar avtomatik qo‘shildi. Yana qo‘shish:": "Купленное добавлено автоматически. Добавить ещё:",
   "O'z vazn": "Свой вес",
   "{d} / {n} mashq bajarildi": "{d} / {n} упражнений выполнено",
   "Dam taymerini to‘xtatish": "Остановить таймер отдыха",
@@ -507,6 +508,7 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Xariddan olinganlar avtomatik qo‘shildi. Yana qo‘shish:": "Bought items were added automatically. Add more:",
   "O'z vazn": "Bodyweight",
   "kg": "kg",
   "{d} / {n} mashq bajarildi": "{d} / {n} exercises done",

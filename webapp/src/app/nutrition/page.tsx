@@ -52,6 +52,12 @@ export default function NutritionPage() {
     }
   }, [activeTab, shop, shopError]);
 
+  // Retsept ochilganda: xariddan olinganlar masalliqlar maydoniga avtomatik yoziladi (foydalanuvchi o'zi yozmagan bo'lsa)
+  const boughtKey = bought.join(', ');
+  useEffect(() => {
+    if (activeTab === 'fridge' && boughtKey && !fridgeIngredients.trim()) setFridgeIngredients(boughtKey.slice(0, 300));
+  }, [activeTab, boughtKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleItem = async (id: string, value: boolean) => {
     triggerHaptic('light');
     setShop((s: any) => ({ ...s, items: s.items.map((i: any) => (i.id === id ? { ...i, bought: value } : i)) }));
@@ -315,7 +321,7 @@ export default function NutritionPage() {
           </div>
           {bought.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-xs font-bold text-lime-300">{t('Xariddan olinganlar (bosib qo‘shing):')}</span>
+              <span className="text-xs font-bold text-lime-300">{t('Xariddan olinganlar avtomatik qo‘shildi. Yana qo‘shish:')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {bought.map((name) => (
                   <button
