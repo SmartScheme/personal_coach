@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Play, CheckCircle2, RotateCcw, RefreshCw, ChevronDown, 
-  ChevronUp, Zap, Clock, Dumbbell, AlertTriangle, Trophy
+  ChevronUp, Zap, Clock, Dumbbell, AlertTriangle, Trophy, Camera
 } from 'lucide-react';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import Link from 'next/link';
@@ -15,6 +15,9 @@ import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { useI18n } from '@/lib/i18n';
 import { StrengthSetup } from '@/components/StrengthSetup';
 import { FormCheck } from '@/components/FormCheck';
+import dynamic from 'next/dynamic';
+// Jonli kamera faqat ochilganda yuklanadi (MediaPipe og'ir)
+const LiveCoach = dynamic(() => import('@/components/LiveCoach').then((m) => m.LiveCoach), { ssr: false });
 
 interface WorkoutSet {
   id: number;
@@ -100,6 +103,7 @@ export default function WorkoutPage() {
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [strengthSet, setStrengthSet] = useState(true);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [editStrength, setEditStrength] = useState<{ experience: string; records: Record<string, number> } | null | undefined>(undefined);
   const [program, setProgram] = useState<{ style: string; day: string; finisher: string | null; daily_steps: number | null } | null>(null);
 
@@ -260,6 +264,20 @@ export default function WorkoutPage() {
     }
   };
 
+
+  // Jonli kameradan kelgan takror soni navbatdagi bajarilmagan setga yoziladi
+  const saveLiveSet = (reps: number) => {
+    const updated = [...exercises];
+    const ex = updated[activeExIndex];
+    const idx = ex.workingSets.findIndex((s) => !s.isDone);
+    if (idx >= 0) {
+      ex.workingSets[idx] = { ...ex.workingSets[idx], reps, isDone: true };
+      setExercises(updated);
+      startRestTimer(ex.rest || restSeconds);
+      triggerNotificationFeedback('success');
+    }
+    setLiveOpen(false);
+  };
 
   const openStrength = () => {
     api('/users/profile')
@@ -465,6 +483,21 @@ export default function WorkoutPage() {
             </button>
           )}
 
+          <button
+            onClick={() => { triggerHaptic('medium'); setLiveOpen(true); }}
+            className="w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-black flex items-center justify-center gap-2 active:scale-[0.98] shadow-[0_8px_24px_rgba(56,189,248,0.25)]"
+          >
+            <Camera className="w-5 h-5" /> {t('Jonli kamera: texnikani real vaqtda tekshirish')}
+          </button>
+          {liveOpen && (
+            <LiveCoach
+              exerciseId={currentExercise.id}
+              exerciseName={currentExercise.name}
+              targetReps={currentExercise.repsRange}
+              onClose={() => setLiveOpen(false)}
+              onSave={saveLiveSet}
+            />
+          )}
           <FormCheck exerciseId={currentExercise.id} />
 
           {program?.finisher && <p className="text-xs text-slate-400">🏁 {t('Oxirida:')} {t(program.finisher)}</p>}

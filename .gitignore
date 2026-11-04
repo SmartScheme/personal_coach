@@ -29,3 +29,5 @@ yarn-error.log*
 Thumbs.db
 *.tsbuildinfo
 backups/
+webapp/public/mediapipe/wasm/
+webapp/.pose-test/
