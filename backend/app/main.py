@@ -28,6 +28,7 @@ async def setup_bot_ui() -> None:
             BotCommand(command="goal", description="Set goal from inspiration"),
             BotCommand(command="coach", description="Coach cabinet"),
             BotCommand(command="help", description="Help"),
+            BotCommand(command="privacy", description="Privacy policy"),
             BotCommand(command="start", description="Start / setup"),
         ])
         if settings.WEBAPP_URL.startswith("https://"):

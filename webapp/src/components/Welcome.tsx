@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Home, Dumbbell, MessageCircle, Sparkles, User, UtensilsCrossed, Camera, Target, Check } from 'lucide-react';
+import Link from 'next/link';
 import { api, apiPost } from '@/lib/api';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
@@ -111,6 +112,9 @@ export function Welcome({ name, archetypeId, kcal, onDone }: Props) {
                 </li>
               ))}
             </ul>
+            <p className="text-[11px] text-slate-500">
+              {t('Davom etib, siz')} <Link href="/legal" className="underline">{t('maxfiylik siyosati va shartlarga')}</Link> {t('rozilik bildirasiz.')}
+            </p>
           </div>
         )}
 

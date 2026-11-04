@@ -3,16 +3,17 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.nutrition import read_image_upload
 from app.core.database import get_db
 from app.core.deps import get_current_user, lock_user
 from app.core.ratelimit import rate_limit
-from app.db.models import Archetype, BodyScan, ProgressPhoto, User
+from app.core.redis import get_redis
+from app.db.models import Archetype, BodyScan, GymDuel, PaymentOrder, ProgressPhoto, User
 from app.services.ai_vision import analyze_physique_ram_only, compare_progress_ai
 from app.services.nutrition_targets import apply_targets
 from app.services.photos import AVATAR_PX, PROGRESS_PX, normalize_jpeg
@@ -210,3 +211,26 @@ async def delete_progress_photo(photo_id: int, user: User = Depends(get_current_
         raise HTTPException(status_code=404, detail="Not found")
     await db.commit()
     return {"status": "success"}
+
+
+# --- Hisobni butunlay o'chirish (maxfiylik siyosati: foydalanuvchi huquqi) ---
+@router.delete("/me")
+async def delete_account(confirm: str = Query(..., max_length=20), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Barcha shaxsiy ma'lumotlar o'chiriladi: profil, mashqlar, ovqatlar, skanlar, rasmlar, suhbat tarixi.
+    To'lov yozuvlari qonun va to'lov tizimi talabi bilan anonim (egasiz) holda qoladi."""
+    if confirm != "DELETE":
+        raise HTTPException(status_code=422, detail="confirm=DELETE kerak")
+    user = await lock_user(db, user)
+    await db.execute(delete(GymDuel).where(or_(GymDuel.challenger_id == user.id, GymDuel.opponent_id == user.id)))
+    await db.execute(update(User).where(User.coach_id == user.tg_id).values(coach_id=None))  # coach_id = trenerning tg_id si
+    await db.execute(update(PaymentOrder).where(PaymentOrder.user_id == user.id, PaymentOrder.state == "pending").values(state="cancelled"))
+    await db.execute(update(PaymentOrder).where(PaymentOrder.user_id == user.id).values(user_id=None))
+    tg_id, uid = user.tg_id, user.id
+    # ORM o'chirishi bolalarni NULL qilishga urinadi — bazaning o'zi CASCADE bilan o'chiradi (rasmlar, skanlar, mashqlar, ovqatlar)
+    await db.execute(delete(User).where(User.id == uid))
+    await db.commit()
+    try:
+        await get_redis().delete(f"coach:{tg_id}")
+    except Exception:
+        pass
+    return {"status": "deleted"}

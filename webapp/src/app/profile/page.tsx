@@ -14,6 +14,7 @@ import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { BodyStatsCard, BodyStats } from '@/components/BodyStatsCard';
 import { ProgressPhotos } from '@/components/ProgressPhotos';
+import { DeleteAccount } from '@/components/DeleteAccount';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -356,6 +357,10 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+      <Link href="/legal" className="block text-center text-xs text-slate-400 underline underline-offset-4 min-h-[40px] pt-2">
+        {t('Maxfiylik siyosati va foydalanish shartlari')}
+      </Link>
+      <DeleteAccount />
     </div>
   );
 }

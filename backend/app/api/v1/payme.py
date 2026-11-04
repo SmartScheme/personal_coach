@@ -108,7 +108,9 @@ async def perform(db: AsyncSession, p: dict) -> dict:
     if o.payme_state == 1:
         if _now_ms() - o.payme_create_time > EXPIRE_MS:
             await _expire(db, o)
-        user = (await db.execute(select(User).where(User.id == o.user_id).with_for_update())).scalar_one()
+        user = (await db.execute(select(User).where(User.id == o.user_id).with_for_update())).scalar_one_or_none()
+        if user is None:  # hisob o'chirilgan: pul yechilmasin
+            await _expire(db, o)
         grant_pro(user)
         o.payme_state, o.payme_perform_time, o.state = 2, _now_ms(), "paid"
     elif o.payme_state != 2:
@@ -120,8 +122,9 @@ async def cancel(db: AsyncSession, p: dict) -> dict:
     o = await _tx(db, p.get("id"))
     if o.payme_state in (1, 2):
         if o.payme_state == 2:  # pul qaytariladi => PRO kunlari qaytarib olinadi
-            user = (await db.execute(select(User).where(User.id == o.user_id).with_for_update())).scalar_one()
-            revoke_pro(user)
+            user = (await db.execute(select(User).where(User.id == o.user_id).with_for_update())).scalar_one_or_none()
+            if user:
+                revoke_pro(user)
         o.payme_state = -1 if o.payme_state == 1 else -2
         o.payme_reason, o.payme_cancel_time, o.state = p.get("reason"), _now_ms(), "cancelled"
     return {"transaction": str(o.id), "cancel_time": o.payme_cancel_time, "state": o.payme_state}

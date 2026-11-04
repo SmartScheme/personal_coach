@@ -256,6 +256,19 @@ async def handle_app(message: Message):
     await message.answer("🚀", reply_markup=get_webapp_keyboard(lang))
 
 
+PRIVACY = {
+    "uz": "🔒 Maxfiylik siyosati va foydalanish shartlari — qanday ma'lumot yig'amiz va uni qanday o'chirish mumkin:",
+    "ru": "🔒 Политика конфиденциальности и условия — какие данные мы собираем и как их удалить:",
+    "en": "🔒 Privacy policy and terms — what we collect and how to delete it:",
+}
+
+
+@router.message(Command("privacy"))
+async def handle_privacy(message: Message):
+    lang = await _lang_of(message.from_user.id)
+    await message.answer(PRIVACY.get(lang, PRIVACY["uz"]), reply_markup=get_webapp_keyboard(lang, "/legal"))
+
+
 @router.message(Command("help"))
 async def handle_help(message: Message):
     await message.answer(t(await _lang_of(message.from_user.id), "help"))

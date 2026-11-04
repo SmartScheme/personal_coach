@@ -165,7 +165,8 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-lime-400" />
             <span>
               <Lock className="w-3 h-3 inline mr-1" />
-              {t('Rasmim taqqoslash uchun saqlanishiga roziman. Uni faqat men ko‘raman va istalgan payt o‘chira olaman.')}
+              {t('Rasmim taqqoslash uchun saqlanishiga roziman. Uni faqat men ko‘raman va istalgan payt o‘chira olaman.')}{' '}
+              <a href="/legal" className="underline">{t('Batafsil')}</a>
             </span>
           </label>
           <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />

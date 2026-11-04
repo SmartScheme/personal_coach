@@ -251,7 +251,8 @@ class PaymentOrder(Base):
     __tablename__ = "payment_orders"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Hisob o'chirilsa ham to'lov yozuvi buxgalteriya va Payme so'rovlari uchun anonim holda qoladi
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
     provider: Mapped[str] = mapped_column(String(16), default="payme")
     amount_tiyin: Mapped[int] = mapped_column(BigInteger)  # 1 so'm = 100 tiyin
     state: Mapped[str] = mapped_column(String(16), default="pending")  # pending, paid, cancelled
