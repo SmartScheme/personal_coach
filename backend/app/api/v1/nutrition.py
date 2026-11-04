@@ -3,6 +3,7 @@ from io import BytesIO
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,23 +66,23 @@ async def analyze_food(
         if image_io:
             image_io.close()
 
-    db.add(
-        MealLog(
-            user_id=user.id,
-            dish_name=result.dish_name,
-            source_type="photo_ai" if file else "manual",
-            kcal=result.calories,
-            protein_g=result.protein_g,
-            carbs_g=result.carbs_g,
-            fats_g=result.fats_g,
-            ai_comment=result.coach_nutrition_tip,
-        )
+    meal = MealLog(
+        user_id=user.id,
+        dish_name=result.dish_name,
+        source_type="photo_ai" if file else "manual",
+        kcal=result.calories,
+        protein_g=result.protein_g,
+        carbs_g=result.carbs_g,
+        fats_g=result.fats_g,
+        ai_comment=result.coach_nutrition_tip,
     )
+    db.add(meal)
     streak_info = update_daily_streak(user)
     if streak_info["status"] != "already_active":  # duelda kuniga 1 ball
         await add_duel_point(db, user)
+    await db.flush()  # haqiqiy id: frontend yozuvni keyin tuzata yoki o'chira olsin
 
-    return {"status": "success", "nutrition": result.model_dump(), "streak_info": streak_info}
+    return {"status": "success", "meal_id": meal.id, "nutrition": result.model_dump(), "streak_info": streak_info}
 
 
 @router.get("/today")
@@ -222,3 +223,44 @@ async def eat_out(
     finally:
         if image_io:
             image_io.close()
+
+
+
+# --- Ovqat yozuvini tuzatish / o'chirish (AI xato hisoblasa) ---
+class MealEdit(BaseModel):
+    dish_name: Optional[str] = Field(None, min_length=1, max_length=200)
+    scale: Optional[float] = Field(None, ge=0.1, le=5)  # porsiya: 0.5 = yarim, 2 = ikki baravar
+    kcal: Optional[int] = Field(None, ge=0, le=5000)
+    protein_g: Optional[float] = Field(None, ge=0, le=500)
+    carbs_g: Optional[float] = Field(None, ge=0, le=1000)
+    fats_g: Optional[float] = Field(None, ge=0, le=500)
+
+
+async def _own_meal(db: AsyncSession, user: User, meal_id: int) -> MealLog:
+    meal = (await db.execute(select(MealLog).where(MealLog.id == meal_id, MealLog.user_id == user.id))).scalar_one_or_none()
+    if not meal:
+        raise HTTPException(status_code=404, detail="Meal not found")
+    return meal
+
+
+@router.patch("/meals/{meal_id}")
+async def edit_meal(meal_id: int, body: MealEdit, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    meal = await _own_meal(db, user, meal_id)
+    if body.scale:
+        meal.kcal = round(meal.kcal * body.scale)
+        meal.protein_g = round(meal.protein_g * body.scale, 1)
+        meal.carbs_g = round(meal.carbs_g * body.scale, 1)
+        meal.fats_g = round(meal.fats_g * body.scale, 1)
+    for field in ("dish_name", "kcal", "protein_g", "carbs_g", "fats_g"):
+        val = getattr(body, field)
+        if val is not None:
+            setattr(meal, field, val)
+    await db.commit()
+    return {"status": "success", "meal": {"id": meal.id, "dish_name": meal.dish_name, "kcal": meal.kcal, "protein_g": meal.protein_g, "carbs_g": meal.carbs_g, "fats_g": meal.fats_g}}
+
+
+@router.delete("/meals/{meal_id}")
+async def delete_meal(meal_id: int, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await db.delete(await _own_meal(db, user, meal_id))
+    await db.commit()
+    return {"status": "success"}

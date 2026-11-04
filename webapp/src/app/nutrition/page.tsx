@@ -8,6 +8,7 @@ import {
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { MealItem } from '@/components/MealItem';
 
 // Joy turlari va tez tanlash uchun mashhur taomlar (andoza)
 const VENUES = [
@@ -95,7 +96,7 @@ export default function NutritionPage() {
       const res = await apiPost(`/nutrition/analyze-food?notes=${encodeURIComponent(mealText.trim())}`);
       const n = res.nutrition;
       setMeals((prev) => [
-        { id: Date.now(), name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
+        { id: res.meal_id, name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
         ...prev,
       ]);
@@ -138,7 +139,7 @@ export default function NutritionPage() {
       const res = await api('/nutrition/analyze-food', { method: 'POST', body: form });
       const n = res.nutrition;
       setMeals((prev) => [
-        { id: Date.now(), name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
+        { id: res.meal_id, name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
         ...prev,
       ]);
@@ -291,20 +292,14 @@ export default function NutritionPage() {
             </span>
 
             {meals.map((m) => (
-              <div key={m.id} className="bg-white/[0.04] border border-white/5 rounded-xl p-3 flex justify-between items-center">
-                <div>
-                  <h4 className="font-bold text-xs text-white">{m.name}</h4>
-                  <div className="flex gap-2 text-[10px] text-slate-400 mt-1">
-                    <span>🥩 {m.p}{t("g Oqsil")}</span>
-                    <span>🍞 {m.c}{t("g Uglevod")}</span>
-                    <span>🥑 {m.f}{t("g Yog'")}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="font-extrabold text-xs text-lime-400">{m.kcal} {t("kkal")}</span>
-                  <span className="text-[10px] text-slate-500 block">{m.time}</span>
-                </div>
-              </div>
+              <MealItem
+                key={m.id}
+                meal={m}
+                onChange={(next) => {
+                  setMeals((list) => (next ? list.map((x) => (x.id === m.id ? next : x)) : list.filter((x) => x.id !== m.id)));
+                  setEatenKcal((k) => k - m.kcal + (next?.kcal ?? 0));
+                }}
+              />
             ))}
           </div>
         </div>
