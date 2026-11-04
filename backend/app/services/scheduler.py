@@ -90,6 +90,43 @@ async def send_transformation_reports() -> None:
             )
 
 
+CHECKIN_TEXT = {
+    "uz": "📸 {d} kun o'tdi — progress rasm vaqti! Bir xil joy va yorug'likda rasm yuklang: oldingisi bilan taqqoslab, rejangizni kuchaytiraman.",
+    "ru": "📸 Прошло {d} дней — время прогресс-фото! Загрузите фото в том же месте и свете: сравню с прошлым и усилю план.",
+    "en": "📸 {d} days passed — progress photo time! Upload one in the same spot and light: I'll compare and strengthen your plan.",
+}
+
+
+async def send_checkin_reminders() -> None:
+    """Oxirgi progress rasmidan CHECKIN_DAYS o'tganlarga eslatma (har foydalanuvchiga 3 kunda ko'pi bilan bir marta)."""
+    from datetime import timedelta, timezone
+
+    from sqlalchemy import func
+
+    from app.api.v1.body import CHECKIN_DAYS
+    from app.bot.keyboards import get_webapp_keyboard
+    from app.db.models import ProgressPhoto
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=CHECKIN_DAYS)
+    async with async_session_maker() as session:
+        due = (
+            await session.execute(
+                select(User.id, User.tg_id, User.lang)
+                .join(ProgressPhoto, (ProgressPhoto.user_id == User.id) & (ProgressPhoto.kind == "progress"))
+                .group_by(User.id)
+                .having(func.max(ProgressPhoto.created_at) <= cutoff)
+            )
+        ).all()
+    for uid, tg_id, lang in due:
+        if not await get_redis().set(f"checkin:{uid}", "1", nx=True, ex=3 * 86400):
+            continue
+        try:
+            await bot.send_message(tg_id, CHECKIN_TEXT.get(lang, CHECKIN_TEXT["uz"]).format(d=CHECKIN_DAYS), reply_markup=get_webapp_keyboard(lang, "/profile#progress"))
+        except TelegramAPIError as exc:
+            log.warning("checkin reminder to %s failed: %s", tg_id, exc)
+        await asyncio.sleep(0.05)
+
+
 async def run_scheduler() -> None:
     """Har daqiqada tekshiradi; Redis NX kaliti bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
     tz = ZoneInfo(settings.TIMEZONE)
@@ -99,6 +136,8 @@ async def run_scheduler() -> None:
             slot = now.strftime("%H:%M")
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
+            if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
+                await send_checkin_reminders()
             if slot in NUDGES or slot == "09:00":
                 key = f"nudge:{now.date()}:{slot}"
                 if await get_redis().set(key, "1", nx=True, ex=7200):
