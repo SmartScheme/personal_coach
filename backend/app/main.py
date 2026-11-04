@@ -11,7 +11,6 @@ from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach, 
 from app.bot.bot_instance import bot, dp
 from app.bot.handlers import coach as coach_bot, onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
-from app.core.database import init_db
 from app.core.redis import close_redis
 from app.db.seed import seed_reference_data
 from app.services.scheduler import run_scheduler
@@ -45,8 +44,7 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("Production'da WEBHOOK_SECRET (>=16 belgi) ni o'zgartiring (.env)")
         if settings.TELEGRAM_BOT_TOKEN.startswith("1234567890:"):
             raise RuntimeError("Production'da haqiqiy TELEGRAM_BOT_TOKEN kerak (.env)")
-    if settings.ENVIRONMENT == "development":
-        await init_db()  # prod'da sxemani `alembic upgrade head` yaratadi
+    # Sxemani har doim Alembic yaratadi (dev: start_dev.sh, prod: Dockerfile) — create_all bilan migratsiya tarixi buzilmasin
     await seed_reference_data()
     dp.include_router(start.router)
     dp.include_router(voice_photo.router)

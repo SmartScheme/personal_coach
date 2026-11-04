@@ -36,6 +36,8 @@ if [ ! -x .venv/bin/python ]; then
     "$(command -v python3.12 || command -v python3.11 || command -v python3)" -m venv .venv && .venv/bin/pip install -q -r backend/requirements.txt || { echo "❌ pip install xato"; [ -n "$NGROK_PID" ] && kill $NGROK_PID; exit 1; }
 fi
 source .venv/bin/activate
+echo "🗄  Baza migratsiyasi..."
+(cd backend && python3 -m alembic upgrade head) || { echo "❌ migratsiya xato (yuqoridagi xabarga qarang)"; [ -n "$NGROK_PID" ] && kill $NGROK_PID; exit 1; }
 [ -d webapp/node_modules ] || (cd webapp && npm install)
 (cd backend && ENVIRONMENT=development python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --reload) &
 BACKEND_PID=$!
