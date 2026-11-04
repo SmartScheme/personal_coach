@@ -161,6 +161,7 @@ async def get_today_workout(
         item["warmup_sets"] = generate_warmup_sets(ex.is_compound, weight)
         item["load_note"] = {"key": note_key, "value": note_val}
         item["primary_muscle"] = ex.primary_muscle
+        item["name_en"] = ex.name_en  # YouTube'da texnika videosini qidirish uchun
         item["video_webm_url"] = ex.video_webm_url
         item["cues"] = getattr(ex, f"cues_{lang}", ex.cues_uz)
         item["equipment"] = ex.equipment

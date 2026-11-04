@@ -4,6 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, SwitchCamera, CheckCircle2 } from 'lucide-react';
 import { CUE_TEXT, Cue, RepTracker, type Pt } from '@/lib/pose';
 import { triggerHaptic } from '@/lib/telegram';
+import { apiBlobUrl } from '@/lib/api';
+
+import { getCoachAudio } from '@/lib/coachAudio';
 import { useI18n } from '@/lib/i18n';
 
 // Model va WASM o'z domenimizdan (tashqi CDN mobil internetda ishonchsiz): scripts/copy-mediapipe.mjs
@@ -38,7 +41,8 @@ export function LiveCoach({ exerciseId, exerciseName, targetReps, onClose, onSav
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trackerRef = useRef(new RepTracker(exerciseId));
-  const audioRef = useRef<AudioContext | null>(null);
+  // Ovoz konteksti tugma bosilgan paytda ochiladi (iPhone shunisiz ovoz chiqarmaydi) — getCoachAudio()
+  const audioRef = useRef<AudioContext | null>(getCoachAudio());
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   const [status, setStatus] = useState<'loading' | 'countdown' | 'live' | 'error' | 'done'>('loading');
   const [error, setError] = useState('');
@@ -52,6 +56,33 @@ export function LiveCoach({ exerciseId, exerciseName, targetReps, onClose, onSav
     let cancelled = false;
     let lastSpoken = 0;
     let lastCue: Cue | null = null;
+
+    const buffers = new Map<string, Promise<AudioBuffer | null>>();
+    const loadCue = (text: string) => {
+      if (!buffers.has(text)) {
+        buffers.set(
+          text,
+          (async () => {
+            const ctx = audioRef.current;
+            const url = await apiBlobUrl(`/chat/tts?text=${encodeURIComponent(text)}`);
+            if (!ctx || !url) return null;
+            const buf = await (await fetch(url)).arrayBuffer();
+            URL.revokeObjectURL(url);
+            return ctx.decodeAudioData(buf);
+          })().catch(() => null),
+        );
+      }
+      return buffers.get(text)!;
+    };
+    const speak = async (text: string) => {
+      const ctx = audioRef.current;
+      const buf = await loadCue(text);
+      if (!ctx || !buf || cancelled) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start();
+    };
 
     const start = async () => {
       try {
@@ -74,9 +105,8 @@ export function LiveCoach({ exerciseId, exerciseName, targetReps, onClose, onSav
           if (cancelled) return;
         }
         setStatus('live');
-        try {
-          audioRef.current = new AudioContext();
-        } catch {}
+        // Ko'rsatmalarni oldindan yuklab qo'yamiz — xato paytida ovoz kechikmasin
+        (Object.keys(CUE_TEXT) as Cue[]).forEach((c) => loadCue(t(CUE_TEXT[c])));
 
         let lastTs = -1;
         const loop = () => {
@@ -116,11 +146,9 @@ export function LiveCoach({ exerciseId, exerciseName, targetReps, onClose, onSav
                 beep(audioRef.current, r.lastRep.good);
                 triggerHaptic(r.lastRep.good ? 'light' : 'heavy');
               }
-              // Ovozli ko'rsatma (rus/ingliz ovozlari bor; o'zbekchada faqat ekran va signal)
-              if (r.cue && r.cue !== 'not_visible' && r.cue !== lastCue && ts - lastSpoken > 3000 && lang !== 'uz' && 'speechSynthesis' in window) {
-                const u = new SpeechSynthesisUtterance(t(CUE_TEXT[r.cue]));
-                u.lang = lang === 'ru' ? 'ru-RU' : 'en-US';
-                window.speechSynthesis.speak(u);
+              // Ovozli ko'rsatma: Azure neyron ovozi (o'zbekcha ham), 3 soniyada ko'pi bilan bir marta
+              if (r.cue && r.cue !== 'not_visible' && r.cue !== lastCue && ts - lastSpoken > 3000) {
+                speak(t(CUE_TEXT[r.cue]));
                 lastSpoken = ts;
               }
               lastCue = r.cue;
@@ -150,8 +178,7 @@ export function LiveCoach({ exerciseId, exerciseName, targetReps, onClose, onSav
       try {
         landmarker?.close();
       } catch {}
-      audioRef.current?.close().catch(() => {});
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
     };
   }, [facing]); // eslint-disable-line react-hooks/exhaustive-deps
 

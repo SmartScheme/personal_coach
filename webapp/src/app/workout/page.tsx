@@ -5,7 +5,7 @@ import {
   Play, CheckCircle2, RotateCcw, RefreshCw, ChevronDown, 
   ChevronUp, Zap, Clock, Dumbbell, AlertTriangle, Trophy, Camera
 } from 'lucide-react';
-import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost, ApiError } from '@/lib/api';
@@ -16,6 +16,7 @@ import { useI18n } from '@/lib/i18n';
 import { StrengthSetup } from '@/components/StrengthSetup';
 import { FormCheck } from '@/components/FormCheck';
 import dynamic from 'next/dynamic';
+import { unlockCoachAudio } from '@/lib/coachAudio';
 // Jonli kamera faqat ochilganda yuklanadi (MediaPipe og'ir)
 const LiveCoach = dynamic(() => import('@/components/LiveCoach').then((m) => m.LiveCoach), { ssr: false });
 
@@ -50,6 +51,7 @@ interface Exercise {
   swaps: SwapOption[];
   repsRange: string;
   rest: number;
+  nameEn: string;
   loadNote: { key: string; value: string | null } | null;
   bodyweight: boolean;
 }
@@ -69,6 +71,7 @@ const toExercise = (x: any, idx: number): Exercise => ({
   })),
   swaps: x.swap_options ?? [],
   repsRange: String(x.reps_range),
+  nameEn: x.name_en ?? x.exercise_name,
   rest: x.rest_seconds,
   loadNote: x.load_note ?? null,
   bodyweight: x.equipment === 'bodyweight',
@@ -205,6 +208,7 @@ export default function WorkoutPage() {
       ...currentExercise,
       id: opt.id,
       name: opt.name,
+      nameEn: opt.name,
       equipment: opt.equipment,
       muscle: opt.primary_muscle ?? currentExercise.muscle,
       cues: opt.cues ?? currentExercise.cues,
@@ -396,6 +400,17 @@ export default function WorkoutPage() {
         </div>
 
         <div className="p-4 space-y-4">
+          <button
+            onClick={() => {
+              const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${currentExercise.nameEn} proper form`)}`;
+              const tg = getTelegramWebApp();
+              if (tg?.openLink) tg.openLink(url);
+              else window.open(url, '_blank');
+            }}
+            className="w-full min-h-[44px] rounded-2xl bg-red-500/15 border border-red-400/30 text-red-200 text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98]"
+          >
+            <Play className="w-4 h-4 fill-red-300" /> {t('Texnikani videoda ko‘rish (YouTube)')}
+          </button>
           <div>
             <span className="text-xs font-bold text-slate-500">{t('{i} / {n} mashq', { i: activeExIndex + 1, n: exercises.length })}</span>
             <h2 className="text-xl font-black text-white leading-tight">{currentExercise.name}</h2>
@@ -486,7 +501,7 @@ export default function WorkoutPage() {
           )}
 
           <button
-            onClick={() => { triggerHaptic('medium'); setLiveOpen(true); }}
+            onClick={() => { triggerHaptic('medium'); unlockCoachAudio(); setLiveOpen(true); }}
             className="w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-black flex items-center justify-center gap-2 active:scale-[0.98] shadow-[0_8px_24px_rgba(56,189,248,0.25)]"
           >
             <Camera className="w-5 h-5" /> {t('Jonli kamera: texnikani real vaqtda tekshirish')}
