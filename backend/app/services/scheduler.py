@@ -127,6 +127,88 @@ async def send_checkin_reminders() -> None:
         await asyncio.sleep(0.05)
 
 
+WEEKLY = {
+    "uz": ("📊 <b>Haftalik hisobot</b>\n\n🏋️ Mashg'ulotlar: <b>{w}</b>{plan}\n✅ Bajarilgan setlar: <b>{sets}</b>\n🍽 Ovqat kiritilgan kunlar: <b>{md}/7</b>{kcal}\n🔥 Olov: <b>{streak}</b> kun{lift}\n\n🎯 Keyingi hafta: {goal}",
+           " (reja: {p})", " • o'rtacha {k} kkal (me'yor {t})", "\n📈 {name}: {a} → {b} kg",
+           "{p} ta mashg'ulot va har kuni ovqatni kiritish", "rejani to'liq bajarish — {p} ta mashg'ulot"),
+    "ru": ("📊 <b>Итоги недели</b>\n\n🏋️ Тренировки: <b>{w}</b>{plan}\n✅ Выполнено подходов: <b>{sets}</b>\n🍽 Дни с записью еды: <b>{md}/7</b>{kcal}\n🔥 Серия: <b>{streak}</b> дн.{lift}\n\n🎯 На следующую неделю: {goal}",
+           " (план: {p})", " • в среднем {k} ккал (норма {t})", "\n📈 {name}: {a} → {b} кг",
+           "{p} тренировки и запись еды каждый день", "выполнить план полностью — {p} тренировки"),
+    "en": ("📊 <b>Weekly report</b>\n\n🏋️ Workouts: <b>{w}</b>{plan}\n✅ Sets completed: <b>{sets}</b>\n🍽 Days with food logged: <b>{md}/7</b>{kcal}\n🔥 Streak: <b>{streak}</b> days{lift}\n\n🎯 Next week: {goal}",
+           " (plan: {p})", " • avg {k} kcal (target {t})", "\n📈 {name}: {a} → {b} kg",
+           "{p} workouts and log food every day", "hit the full plan — {p} workouts"),
+}
+
+
+async def build_weekly_report(session, u: User, now) -> str:
+    """Oxirgi 7 kun: mashg'ulotlar, setlar, ovqat, olov va eng ko'p o'sgan mashq."""
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from app.db.models import Exercise, MealLog, WorkoutSession
+
+    since = now - timedelta(days=7)
+    sessions = (
+        await session.execute(
+            select(WorkoutSession.exercises_log).where(WorkoutSession.user_id == u.id, WorkoutSession.is_completed.is_(True), WorkoutSession.created_at >= since)
+        )
+    ).scalars().all()
+    sets = sum(1 for log in sessions for item in log or [] for st in item.get("working_sets", []) if st.get("done"))
+    meal_rows = (
+        await session.execute(
+            select(func.date(MealLog.logged_at), func.sum(MealLog.kcal)).where(MealLog.user_id == u.id, MealLog.logged_at >= since).group_by(func.date(MealLog.logged_at))
+        )
+    ).all()
+    # Hafta boshidagi va oxiridagi eng og'ir vazn — eng ko'p o'sgan mashq
+    first, last = {}, {}
+    for log in sessions:
+        for item in log or []:
+            ws = [st["weight"] for st in item.get("working_sets", []) if st.get("done") and st.get("weight", 0) > 0]
+            if ws:
+                first.setdefault(item["exercise_id"], max(ws))
+                last[item["exercise_id"]] = max(ws)
+    gains = sorted(((last[k] - first[k], k) for k in last), reverse=True)
+    lang = u.lang if u.lang in WEEKLY else "uz"
+    tpl, plan_t, kcal_t, lift_t, goal_more, goal_keep = WEEKLY[lang]
+    plan_days = len((u.ai_profile or {}).get("schedule") or [])
+    lift = ""
+    if gains and gains[0][0] > 0:
+        ex = await session.get(Exercise, gains[0][1])
+        name = getattr(ex, f"name_{lang}", None) or gains[0][1] if ex else gains[0][1]
+        lift = lift_t.format(name=name, a=f"{first[gains[0][1]]:g}", b=f"{last[gains[0][1]]:g}")
+    target_sessions = plan_days or 3
+    return tpl.format(
+        w=len(sessions),
+        plan=plan_t.format(p=plan_days) if plan_days else "",
+        sets=sets,
+        md=len(meal_rows),
+        kcal=kcal_t.format(k=round(sum(r[1] for r in meal_rows) / len(meal_rows)), t=u.target_kcal) if meal_rows else "",
+        streak=u.current_streak_days,
+        lift=lift,
+        goal=(goal_keep if len(sessions) >= target_sessions else goal_more).format(p=target_sessions),
+    )
+
+
+async def send_weekly_reports() -> None:
+    from datetime import timezone
+
+    from app.bot.keyboards import get_webapp_keyboard
+
+    now = datetime.now(timezone.utc)
+    async with async_session_maker() as session:
+        users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
+        for u in users:
+            try:
+                text = await build_weekly_report(session, u, now)
+                await bot.send_message(u.tg_id, text, reply_markup=get_webapp_keyboard(u.lang))
+            except TelegramAPIError as exc:
+                log.warning("weekly report to %s failed: %s", u.tg_id, exc)
+            except Exception:
+                log.exception("weekly report build failed for %s", u.tg_id)
+            await asyncio.sleep(0.05)
+
+
 async def run_scheduler() -> None:
     """Har daqiqada tekshiradi; Redis NX kaliti bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
     tz = ZoneInfo(settings.TIMEZONE)
@@ -136,6 +218,8 @@ async def run_scheduler() -> None:
             slot = now.strftime("%H:%M")
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
+            if now.weekday() == 6 and slot == "19:00" and await get_redis().set(f"weekly:{now.date()}", "1", nx=True, ex=86400):
+                await send_weekly_reports()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
                 await send_checkin_reminders()
             if slot in NUDGES or slot == "09:00":

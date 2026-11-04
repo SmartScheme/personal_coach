@@ -8,7 +8,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from aiogram.types import BufferedInputFile
+
 from app.api.v1.nutrition import read_image_upload
+from app.bot.bot_instance import bot
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, lock_user
 from app.core.ratelimit import rate_limit
@@ -234,3 +238,26 @@ async def delete_account(confirm: str = Query(..., max_length=20), user: User = 
     except Exception:
         pass
     return {"status": "deleted"}
+
+
+
+SHARE_CAPTION = {
+    "uz": "💪 Mening natijam! Sen ham boshlab ko'r: https://t.me/{bot}",
+    "ru": "💪 Мой результат! Попробуй и ты: https://t.me/{bot}",
+    "en": "💪 My progress! Start yours: https://t.me/{bot}",
+}
+
+
+@router.post("/share-card", dependencies=[Depends(rate_limit("share_card", 5))])
+async def share_card(file: UploadFile = File(...), user: User = Depends(get_current_user)):
+    """Oldin/keyin kartasini bot foydalanuvchining o'ziga rasm qilib yuboradi — u yerdan istalgan joyga ulashadi. Serverda saqlanmaydi."""
+    jpeg = await _normalized(file, 1350)
+    try:
+        await bot.send_photo(
+            user.tg_id,
+            BufferedInputFile(jpeg, filename="peak-progress.jpg"),
+            caption=SHARE_CAPTION.get(user.lang, SHARE_CAPTION["uz"]).format(bot=settings.BOT_USERNAME),
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Telegram'ga yuborib bo'lmadi. Botni bloklamaganingizni tekshiring.")
+    return {"status": "sent"}

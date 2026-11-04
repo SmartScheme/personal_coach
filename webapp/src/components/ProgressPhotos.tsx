@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CalendarClock, TrendingUp, Trash2, Lock } from 'lucide-react';
+import { Camera, CalendarClock, TrendingUp, Trash2, Lock, Share2 } from 'lucide-react';
 import { api, apiBlobUrl } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
 import { muscleLabel } from '@/lib/muscles';
@@ -24,6 +24,68 @@ interface State {
   days_left: number;
   photos: Photo[];
   focus: string[];
+}
+
+const loadImg = (src: string) =>
+  new Promise<HTMLImageElement>((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = rej;
+    i.src = src;
+  });
+
+// Ulashish kartasi (1080x1350, Instagram formati): oldin/keyin rasmlari, o'zgarish va bot havolasi
+async function buildShareCard(first: Photo, latest: Photo, labels: { before: string; now: string; days: string; weight: string; bf: string }): Promise<Blob> {
+  const [u1, u2] = await Promise.all([apiBlobUrl(`/users/progress-photo/${first.id}`), apiBlobUrl(`/users/progress-photo/${latest.id}`)]);
+  if (!u1 || !u2) throw new Error('photo');
+  const [a, b] = await Promise.all([loadImg(u1), loadImg(u2)]);
+  const c = document.createElement('canvas');
+  c.width = 1080;
+  c.height = 1350;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#07090f';
+  x.fillRect(0, 0, 1080, 1350);
+  const grad = x.createRadialGradient(540, -100, 50, 540, -100, 900);
+  grad.addColorStop(0, 'rgba(163,230,53,0.25)');
+  grad.addColorStop(1, 'rgba(163,230,53,0)');
+  x.fillStyle = grad;
+  x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = '#a3e635';
+  x.font = '900 64px system-ui, -apple-system, sans-serif';
+  x.textAlign = 'center';
+  x.fillText('PEAK AI COACH', 540, 120);
+  // rasmni kesib (cover) joylashtiramiz
+  const cover = (img: HTMLImageElement, dx: number) => {
+    const W = 490, H = 720, r = Math.max(W / img.width, H / img.height);
+    const sw = W / r, sh = H / r;
+    x.save();
+    x.beginPath();
+    if (x.roundRect) x.roundRect(dx, 190, W, H, 36);
+    else x.rect(dx, 190, W, H); // eski WebView
+    x.clip();
+    x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, dx, 190, W, H);
+    x.restore();
+  };
+  cover(a, 40);
+  cover(b, 550);
+  x.font = '800 44px system-ui, sans-serif';
+  x.fillStyle = '#ffffff';
+  x.fillText(labels.before, 285, 980);
+  x.fillText(labels.now, 795, 980);
+  x.font = '500 32px system-ui, sans-serif';
+  x.fillStyle = '#94a3b8';
+  x.fillText(first.date, 285, 1025);
+  x.fillText(latest.date, 795, 1025);
+  x.font = '800 46px system-ui, sans-serif';
+  x.fillStyle = '#a3e635';
+  const lines = [labels.days, labels.weight, labels.bf].filter(Boolean);
+  lines.forEach((l, i) => x.fillText(l, 540, 1120 + i * 60));
+  x.font = '600 30px system-ui, sans-serif';
+  x.fillStyle = '#64748b';
+  x.fillText(`t.me/${process.env.NEXT_PUBLIC_BOT_USERNAME || 'peak_coach_bot'}`, 540, 1310);
+  URL.revokeObjectURL(u1);
+  URL.revokeObjectURL(u2);
+  return new Promise((res, rej) => c.toBlob((bl) => (bl ? res(bl) : rej(new Error('canvas'))), 'image/jpeg', 0.9));
 }
 
 function Thumb({ id, label, sub }: { id: number; label: string; sub: string }) {
@@ -56,6 +118,31 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
   const [err, setErr] = useState('');
   const [last, setLast] = useState<any>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const [shareState, setShareState] = useState<'idle' | 'busy' | 'sent'>('idle');
+
+  const share = async (first: Photo, latest: Photo) => {
+    triggerHaptic('medium');
+    setShareState('busy');
+    setErr('');
+    try {
+      const days = Math.max(1, Math.round((new Date(latest.date).getTime() - new Date(first.date).getTime()) / 86400000));
+      const blob = await buildShareCard(first, latest, {
+        before: t('OLDIN'),
+        now: t('HOZIR'),
+        days: t('{d} kunda', { d: days }),
+        weight: first.weight_kg && latest.weight_kg ? `${t('Vazn')}: ${first.weight_kg} → ${latest.weight_kg} kg` : '',
+        bf: first.bf != null && latest.bf != null ? `${t("Yog'")}: ${first.bf}% → ${latest.bf}%` : '',
+      });
+      const fd = new FormData();
+      fd.append('file', blob, 'card.jpg');
+      await api('/users/share-card', { method: 'POST', body: fd });
+      setShareState('sent');
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setShareState('idle');
+      setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+    }
+  };
 
   const load = useCallback(() => api('/users/progress').then(setState).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
@@ -124,6 +211,16 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
           </div>
         </div>
       ) : null}
+
+      {photos.length >= 2 && (
+        <button
+          onClick={() => share(first, latest)}
+          disabled={shareState === 'busy'}
+          className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-fuchsia-500 to-orange-400 text-white font-black flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+        >
+          <Share2 className="w-4 h-4" /> {shareState === 'busy' ? t('Karta tayyorlanmoqda…') : shareState === 'sent' ? t('Bot chatga yubordi — u yerdan ulashing ✓') : t('Natijani ulashish (Instagram, do‘stlar)')}
+        </button>
+      )}
 
       {cmp && (
         <div className="rounded-2xl bg-lime-400/10 border border-lime-400/25 p-3 space-y-2 text-sm">
