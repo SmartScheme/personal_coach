@@ -11,7 +11,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
-from app.services.programs import program_for, todays_day
+from app.services.programs import Slot, program_for, resolve_slots, slot_count, todays_day
 from app.services.progress import BOSS_XP, add_duel_point, boss_done_this_month, boss_target, rank_info
 from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
@@ -89,55 +89,33 @@ async def get_today_workout(
 
     tier, lang = user.athlete_tier, user.lang
     program = program_for(user.archetype_id)
-    day = todays_day(program, completed) if program else None
+    day = todays_day(program, completed)
     matrix = TIER_DIFFICULTY_MATRIX[tier][mode]
-    recovery = get_current_recovery_heatmap(user.muscle_fatigue_state or {})
 
     exercises = list((await db.execute(select(Exercise))).scalars().all())
     by_id = {e.id: e for e in exercises}
     profile = user.ai_profile or {}
     allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
     safe_spine = profile.get("injury") == "spine"
-    focus = set((profile.get("inspiration") or {}).get("focus_muscles") or []) | set(profile.get("progress_focus") or [])
-    exercises = [
-        e for e in exercises
-        if (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
-    ]
-    def sort_key(e: Exercise):
-        return (
-            0 if day and e.primary_muscle in day.muscles else 1,  # qahramon dasturining bugungi kuni mushaklari birinchi
-            0 if e.primary_muscle in focus else 1,  # ilhom maqsadidan olingan urg'u mushaklari
-            0 if program and e.id in program.boost_ids else 1,
-            0 if program and e.equipment in program.prefer_equipment else 1,
-            -recovery.get(e.primary_muscle, {"recovery_pct": 100})["recovery_pct"],
-        )
 
-    exercises.sort(key=sort_key)
+    def allowed(e: Exercise) -> bool:
+        return (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
 
-    def pick(is_compound: bool, n: int) -> List[Exercise]:
-        chosen, seen = [], set()
-        pool = [e for e in exercises if day and e.primary_muscle in day.muscles]
-        if sum(1 for e in pool if e.is_compound == is_compound) < n:
-            pool = exercises  # kun mushaklari yetmasa (jihoz/jarohat filtri) umumiy ro'yxat
-        for ex in pool:
-            if ex.is_compound == is_compound and ex.primary_muscle not in seen:
-                chosen.append(ex)
-                seen.add(ex.primary_muscle)
-            if len(chosen) == n:
-                break
-        # Yetarli turli mushak bo'lmasa (filtr/jihoz), qolganlarni shu turdagi boshqa mashqlar bilan to'ldiramiz
-        for ex in pool:
-            if len(chosen) >= n:
-                break
-            if ex.is_compound == is_compound and ex not in chosen:
-                chosen.append(ex)
-        return chosen
-
-    selected = pick(True, matrix["compounds"]) + pick(False, matrix["isolations"])
+    # Murabbiy shabloni: kun mashqlari belgilangan tartibda; rejim/daraja faqat sonini va setlarni o'zgartiradi
+    chosen = resolve_slots(day.slots, by_id, allowed, exclude=profile.get("avoid_exercises") or [])
+    chosen = chosen[: slot_count(len(chosen), tier.value, mode.value)]
+    focus = list(dict.fromkeys(list(profile.get("progress_focus") or []) + list((profile.get("inspiration") or {}).get("focus_muscles") or [])))
+    covered = {e.primary_muscle for e, _ in chosen}
+    lagging = next((m for m in focus if m not in covered), None)
+    if lagging and mode != DifficultyMode.EASY:  # skan/ilhomdan kelgan orqada qolgan mushak uchun qo'shimcha mashq
+        extra = sorted((e for e in by_id.values() if e.primary_muscle == lagging and allowed(e) and e.id not in {c.id for c, _ in chosen}),
+                       key=lambda e: (e.is_compound, e.id))
+        if extra:
+            chosen.append((extra[0], Slot((extra[0].id,), 3, "10-15", 60)))
     last_weights = await _last_weights(db, user)
 
     scaled_list = []
-    for ex in selected:
+    for ex, slot in chosen:
         scaled = scale_exercise(
             exercise_dict={"id": ex.id, f"name_{lang}": getattr(ex, f"name_{lang}", ex.name_uz), "is_compound": ex.is_compound},
             tier=tier,
@@ -146,14 +124,11 @@ async def get_today_workout(
             lang=lang,
         )
         item = scaled.model_dump()
-        if program:  # qahramon dasturining set/rep/dam qoidalari
-            if (ex.is_compound and program.compound_sets) or program.force_reps or (ex.is_compound and program.compound_reps):
-                sets = program.compound_sets if (ex.is_compound and program.compound_sets) else item["working_sets_count"]
-                reps = program.force_reps or (program.compound_reps if ex.is_compound and program.compound_reps else item["reps_range"])
-                item["working_sets_count"], item["reps_range"] = sets, reps
-            if program.rest_seconds:
-                item["rest_seconds"] = program.rest_seconds
-            item["short_badge"] = f"{item['working_sets_count']} x {item['reps_range']} | RPE {item['target_rpe']} | ⏱ {item['rest_seconds']}s"
+        sets = max(2, slot.sets - 1) if mode == DifficultyMode.EASY else slot.sets + (1 if mode == DifficultyMode.SURVIVAL and not ex.is_compound else 0)
+        rest = program.rest_seconds or slot.rest
+        item["working_sets_count"], item["reps_range"], item["rest_seconds"] = sets, slot.reps, rest
+        item["is_dropset_enabled"] = matrix["dropset"] and not ex.is_compound  # drop-set faqat izolyatsiyada xavfsiz
+        item["short_badge"] = f"{sets} x {slot.reps} | RPE {item['target_rpe']} | ⏱ {rest}s"
         weight, note_key, note_val = working_weight(
             ex.id, ex.equipment, ex.is_compound, item["reps_range"], user.weight_kg, profile.get("strength"), last_weights.get(ex.id)
         )

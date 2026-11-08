@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ScanBarcode, X } from 'lucide-react';
-import { api, apiPost } from '@/lib/api';
+import { api, apiPost, ApiError } from '@/lib/api';
+import { shrinkImage } from '@/lib/image';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -18,18 +19,22 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const labelRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canScan = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
   const lookup = async (c: string) => {
     setBusy(true);
     setErr('');
+    setNotFound(false);
     setProduct(null);
     try {
       const r = await api(`/nutrition/barcode/${c}`);
       setProduct(r.product);
       triggerNotificationFeedback('success');
     } catch (e: any) {
+      if (e instanceof ApiError && e.status === 404) setNotFound(true);
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
     } finally {
       setBusy(false);
@@ -56,7 +61,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
         const Native = (window as any).BarcodeDetector;
         const nativeOk = Native && (await Native.getSupportedFormats?.().catch(() => []))?.includes('ean_13');
         if (nativeOk) {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
           stop = () => stream.getTracks().forEach((tr) => tr.stop());
           if (cancelled) return stop();
           v.srcObject = stream;
@@ -76,9 +81,9 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
           tick();
         } else {
           const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
-          const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]]);
+          const hints = new Map<any, any>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]], [DecodeHintType.TRY_HARDER, true]]);
           const reader = new BrowserMultiFormatReader(hints);
-          const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' }, audio: false }, v, (res) => {
+          const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, v, (res) => {
             if (res) found(res.getText());
           });
           stop = () => controls.stop();
@@ -95,6 +100,24 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
       stop();
     };
   }, [scanning]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Bazada yo'q mahsulot: qadoqdagi tarkib jadvalini AI o'qiydi (har qanday tilda)
+  const readLabel = async (f: File) => {
+    setBusy(true);
+    setErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', await shrinkImage(f, 1600, 0.9), 'label.jpg');
+      const r = await api(`/nutrition/barcode/${code}/label`, { method: 'POST', body: fd });
+      setProduct(r.product);
+      setNotFound(false);
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const add = async () => {
     if (!product) return;
@@ -148,6 +171,15 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
         <button onClick={() => { setErr(''); setScanning(true); }} className="w-full min-h-[44px] rounded-xl bg-white/[0.06] text-white text-sm font-bold">📷 {t('Kamera bilan skanerlash')}</button>
       )}
       {err && <p className="text-xs text-amber-300">{err}</p>}
+      {notFound && !product && (
+        <>
+          <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readLabel(f); }} />
+          <button onClick={() => labelRef.current?.click()} disabled={busy} className="w-full min-h-[48px] rounded-xl bg-lime-400 text-slate-950 text-sm font-black disabled:opacity-40">
+            {busy ? t('O‘qilmoqda…') : `📸 ${t('Tarkib yorlig‘ini suratga olish')}`}
+          </button>
+          <p className="text-[11px] text-slate-500">{t('Qadoqdagi “Пищевая ценность / Nutrition Facts” jadvali. AI 100 g uchun KBJU ni o‘qiydi.')}</p>
+        </>
+      )}
       {product && (
         <div className="rounded-xl bg-lime-400/10 border border-lime-400/30 p-3 space-y-2">
           <p className="text-sm font-bold text-white">{product.name}{product.brand ? <span className="text-slate-400 font-normal"> · {product.brand}</span> : null}</p>

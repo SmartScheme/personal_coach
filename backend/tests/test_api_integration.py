@@ -139,3 +139,20 @@ def test_shopping_list_toggle_persists_and_validates():
         assert bought == [first]
 
     run(t)
+
+
+def test_plan_edit_and_professional_workout():
+    async def t(c, maker, cur):
+        await _mk_user(maker, BASE_TG + 40, is_pro=True, height_cm=180, weight_kg=80, age=25, ai_profile={"goal": "recomp"})
+        cur["tg"] = BASE_TG + 40
+        assert (await c.patch("/users/plan", json={"equipment": "spaceship"})).status_code == 422
+        r = (await c.patch("/users/plan", json={"goal": "fat_loss", "avoid_exercise_ids": ["barbell_squat"]})).json()
+        assert set(r["changed"]) == {"goal", "exercises"} and r["plan"]["avoid"][0]["id"] == "barbell_squat"
+        w = (await c.get("/workouts/today?mode=hard")).json()
+        ids = [e["exercise_id"] for e in w["exercises"]]
+        assert w["program"]["day"] == "Kuch kuni" and "barbell_squat" not in ids and ids[1] == "flat_barbell_bench"
+        assert w["exercises"][0]["reps_range"] == "4-6"
+        prof = (await c.get("/users/profile")).json()
+        assert prof["plan"]["goal"] == "fat_loss" and prof["plan"]["days"][0] == "Kuch kuni"
+
+    run(t)

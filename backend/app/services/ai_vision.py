@@ -9,28 +9,101 @@ from app.core.config import settings
 from app.services.ai_client import ai_configured, get_ai_client as get_openai_client  # noqa: E402
 
 # --- 1. PYDANTIC SCHEMAS FOR STRUCTURED OUTPUTS ---
+MUSCLE_KEYS = ("chest", "upper_chest", "lats", "traps", "lower_back", "front_delts", "side_delts", "rear_delts",
+               "biceps", "triceps", "forearms", "quads", "hamstrings", "calves", "abs")
+
+
 class BodyScanResult(BaseModel):
-    estimated_bf_min: float = Field(description="Tahminiy minimal yog' foizi, masalan 16.5")
-    estimated_bf_max: float = Field(description="Tahminiy maksimal yog' foizi, masalan 18.5")
-    somatotype: str = Field(description="Skinny-Fat, Athletic Base, Muscular, Endomorph, Ectomorph")
-    strong_muscles: List[str] = Field(description="Yaxshi rivojlangan mushak guruhlari: biceps, quads, front_delts")
-    lagging_muscles: List[str] = Field(description="Orqada qolgan mushaklar: upper_chest, rear_delts, lats, core")
-    posture_issues: List[str] = Field(description="Qomat nuqsonlari: rounded_shoulders, anterior_pelvic_tilt, none")
-    hero_match_score: int = Field(description="Tanlangan maqsad tana turi bilan foizdagi moslik (0-100)")
-    gap_analysis: str = Field(description="Qahramon formasiga yetish uchun qaysi mushakka urg'u berish kerakligi")
-    coach_diagnosis_message: str = Field(description="Tanlangan tilda (uz/ru/en) xuddi haqiqiy zal murabbiyi kabi yozilgan tahlil")
-    first_coach_question: str = Field(description="Suhbatni davom ettirish uchun 1-aniq savol (jarohat va maqsad haqida)")
+    # Avval ko'rganini yozadi, keyin raqam beradi — shunda foiz rasmga bog'liq bo'ladi, shablonga emas
+    body_visible: bool = Field(description="True only if a real person's torso is clearly visible in the photo")
+    visual_evidence: str = Field(description="English, concrete: ab outline, vascularity, waist vs shoulders, fat on lower back/chest, muscle separation, lighting")
+    muscularity: int = Field(description="Muscle mass/development 1-10 (1 untrained, 5 trains ~1 year, 8 advanced, 10 elite bodybuilder)")
+    estimated_bf_min: float = Field(description="Lower bound of body fat percent derived from the evidence")
+    estimated_bf_max: float = Field(description="Upper bound of body fat percent derived from the evidence")
+    somatotype: str = Field(description="One of: Skinny-Fat, Athletic Base, Muscular, Endomorph, Ectomorph")
+    strong_muscles: List[str] = Field(description="Well developed muscle keys")
+    lagging_muscles: List[str] = Field(description="Lagging muscle keys")
+    posture_issues: List[str] = Field(description="rounded_shoulders, anterior_pelvic_tilt, forward_head, none")
+    hero_match_score: int = Field(description="Ignored: computed by the server")
+    gap_analysis: str = Field(description="Which muscles to build to reach the target physique")
+    coach_diagnosis_message: str = Field(description="Diagnosis written like a real gym coach, in the requested language")
+    first_coach_question: str = Field(description="One concrete follow-up question")
+
+
+# Maqsad tana uchun kerakli mushak darajasi (1-10); yog' maqsadi bazadagi target_body_fat_pct dan olinadi
+MUSCULARITY_NEED = {"guts_berserk": 9, "cbum_classic": 9, "baki_hanma": 8, "toji_fushiguro": 7,
+                    "fight_club": 6, "athletic_hourglass": 6, "toned_lean": 5}
+
+
+def hero_match(bf_mid: float, muscularity: int, target_bf: Optional[float], need: int) -> int:
+    """Moslik foizi rasmdagi haqiqiy ko'rsatkichlardan: yog' farqi va mushak yetishmasligi uchun jarima."""
+    bf_pen = min(55.0, abs(bf_mid - target_bf) * 3.5) if target_bf else 0.0
+    muscle_pen = max(0, need - muscularity) * 7.0
+    return int(round(max(5.0, min(98.0, 100.0 - bf_pen - muscle_pen))))
+
+
+def _sanitize_scan(res: BodyScanResult, target_bf: Optional[float], need: int) -> BodyScanResult:
+    lo, hi = sorted((float(res.estimated_bf_min), float(res.estimated_bf_max)))
+    lo, hi = max(3.0, min(lo, 55.0)), max(4.0, min(hi, 60.0))
+    if hi - lo < 1.5:  # rasmdan aniqroq bo'lishi mumkin emas — kamida ±0.75
+        mid = (lo + hi) / 2
+        lo, hi = round(mid - 1.0, 1), round(mid + 1.0, 1)
+    res.estimated_bf_min, res.estimated_bf_max = round(lo, 1), round(hi, 1)
+    res.muscularity = max(1, min(10, int(res.muscularity)))
+    res.strong_muscles = [m for m in dict.fromkeys(res.strong_muscles) if m in MUSCLE_KEYS][:4]
+    res.lagging_muscles = [m for m in dict.fromkeys(res.lagging_muscles) if m in MUSCLE_KEYS and m not in res.strong_muscles][:4]
+    res.hero_match_score = hero_match((lo + hi) / 2, res.muscularity, target_bf, need)
+    return res
+
+
+class FoodItem(BaseModel):
+    name: str = Field(description="Component name in the user's language")
+    grams: int = Field(description="Estimated cooked weight in grams")
+    kcal: int
+    protein_g: float
+    carbs_g: float
+    fats_g: float
+
 
 class FoodNutritionResult(BaseModel):
-    dish_name: str = Field(description="Taom nomi (masalan: 1 porsiya To'y oshi achichuk bilan)")
-    estimated_weight_g: int = Field(description="Grammdagi og'irligi")
-    calories: int = Field(description="Umumiy kaloriya (kkal)")
-    protein_g: float = Field(description="Oqsil (gramm)")
-    carbs_g: float = Field(description="Uglevod (gramm)")
-    fats_g: float = Field(description="Yog' (gramm)")
-    coach_nutrition_tip: str = Field(description="Tanlangan tilda sportchi uchun qisqa maslahat")
+    is_food: bool = Field(default=True, description="False if the photo/text contains no food or drink")
+    items: List[FoodItem] = Field(default_factory=list, description="Every visible component separately (main, side, sauce, bread, drink)")
+    dish_name: str = Field(description="Short name of the whole meal in the user's language")
+    estimated_weight_g: int = Field(description="Total grams")
+    calories: int = Field(description="Total kcal")
+    protein_g: float
+    carbs_g: float
+    fats_g: float
+    coach_nutrition_tip: str = Field(description="One short practical tip for an athlete, in the user's language")
+
+
+def _sum_items(res: FoodNutritionResult) -> FoodNutritionResult:
+    """Jami — komponentlar yig'indisi (model jamini noto'g'ri qo'shsa ham). Kaloriya makrolarga mos bo'lishi shart."""
+    items = [i for i in res.items if i.grams > 0][:12]
+    if items:
+        res.items = items
+        res.estimated_weight_g = sum(i.grams for i in items)
+        res.protein_g = round(sum(i.protein_g for i in items), 1)
+        res.carbs_g = round(sum(i.carbs_g for i in items), 1)
+        res.fats_g = round(sum(i.fats_g for i in items), 1)
+        res.calories = int(round(sum(i.kcal for i in items)))
+    macro_kcal = res.protein_g * 4 + res.carbs_g * 4 + res.fats_g * 9
+    if macro_kcal > 0 and not 0.8 <= res.calories / max(macro_kcal, 1) <= 1.25:
+        res.calories = int(round(macro_kcal))  # alkogol/tola chetlanishi bundan kichik — kattasi xato
+    return res
+
 
 # --- 2. RAM-ONLY BODY SCANNER (Maxfiylik Kafolatlangan) ---
+BF_REFERENCE = """BODY FAT VISUAL REFERENCE (men; women add ~7-9 points):
+- 6-8%: deep ab separation, striations, veins over abdomen.
+- 10-12%: clear six-pack, visible obliques, some veins on arms.
+- 13-15%: upper abs visible, lower abs faint, waist tight.
+- 16-19%: abs only outlined in good light, soft lower belly, no obliques.
+- 20-24%: no abs, smooth torso, small love handles.
+- 25-30%: belly protrudes, chest fat, clear love handles.
+- 30%+: large round belly, fat folds on back and sides."""
+
+
 async def analyze_physique_ram_only(
     image_bytes: BytesIO,
     archetype_id: str,
@@ -38,29 +111,27 @@ async def analyze_physique_ram_only(
     lang: str = "uz",
     height_cm: Optional[float] = None,
     weight_kg: Optional[float] = None,
+    archetype_key: Optional[str] = None,
+    target_bf_pct: Optional[float] = None,
+    sex: str = "male",
 ) -> BodyScanResult:
-    """
-    Rasm fayli SSD/HDD diskka aslo yozilmaydi.
-    Faqat operativ xotirada (RAM) base64 formatda AI Vision modeliga uzatiladi
-    va darhol BytesIO yopiladi.
-    """
+    """Rasm diskka yozilmaydi: RAM'dan modelga yuboriladi. body_visible=False bo'lsa ValueError."""
     b64_image = base64.b64encode(image_bytes.getvalue()).decode("utf-8")
     image_bytes.close()  # RAM xotirani darhol tozalash
+    names = {"uz": "Uzbek", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    bmi = f"{weight_kg / (height_cm / 100) ** 2:.1f}" if height_cm and weight_kg else "unknown"
 
-    system_prompt = f"""
-You are an elite bodybuilding judge, biomechanics specialist, and personal conditioning coach.
-Analyze the user's physique photo in comparison to their desired Archetype: '{archetype_id}'.
-The archetype focuses especially on: {archetype_focus_muscles}.
+    system_prompt = f"""You are an experienced physique judge and coach. Estimate THIS person's body composition from THIS photo only.
+Sex: {sex}. Height: {height_cm or 'unknown'} cm, weight: {weight_kg or 'unknown'} kg, BMI {bmi} (BMI cannot tell fat from muscle; use it only as a sanity check).
 
-USER STATS:
-Height: {height_cm or 'Unknown'} cm, Weight: {weight_kg or 'Unknown'} kg.
+{BF_REFERENCE}
 
-STRICT LANGUAGE RULE: Respond strictly in language: '{lang}'.
-- If 'uz': Use natural Uzbek gym slang ('jim leja', 'stanoviya', 'karkas', 'relyef', 'upper chest', 'orqa yelka', 'otkaz').
-- Point out lagging muscles honestly and constructively.
-- Calculate realistic 'hero_match_score' (usually between 30% and 65% for typical trainees).
-- State exactly which muscles must be built to match the archetype.
-"""
+METHOD: first fill visual_evidence with what you actually see, then choose the band from the reference that matches that evidence.
+Do not default to a typical value: a lean person and an overweight person must get clearly different numbers. Range width 1.5-4 points.
+If no person's torso is visible (object, food, face only, fully clothed), set body_visible=false.
+Muscle keys allowed: {list(MUSCLE_KEYS)}.
+Target physique: '{archetype_id}' (focus: {archetype_focus_muscles}). Explain the gap honestly.
+Write gap_analysis, coach_diagnosis_message and first_coach_question in {names}{" using natural Uzbek gym words" if lang == "uz" else ""}. Never identify the person."""
 
     client = get_openai_client()
     response = await client.beta.chat.completions.parse(
@@ -70,91 +141,76 @@ STRICT LANGUAGE RULE: Respond strictly in language: '{lang}'.
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Diagnose my current physique and calculate Hero Match."},
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:image/jpeg;base64,{b64_image}",
-                            "detail": "low"
-                        }
-                    }
-                ]
-            }
+                    {"type": "text", "text": "Analyze my physique."},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_image}", "detail": "high"}},
+                ],
+            },
         ],
         response_format=BodyScanResult,
-        temperature=0.4
+        temperature=0.2,
     )
+    res = response.choices[0].message.parsed
+    if res is None or not res.body_visible:
+        raise ValueError("no physique visible")
+    return _sanitize_scan(res, target_bf_pct, MUSCULARITY_NEED.get(archetype_key or "", 7))
 
-    return response.choices[0].message.parsed
+# --- 3. VISION & VOICE CALORIE TRACKER (har qanday oshxona: o'zbek, yevropa, osiyo, fast-food...) ---
+FOOD_SYSTEM = """You are a registered sports dietitian who estimates meals from photos and descriptions for users worldwide.
+Recognize ANY cuisine (Central Asian, Russian, Turkish, Arabic, Indian, Chinese, Japanese, Korean, European, American, Latin, fast food, packaged snacks, drinks, desserts).
 
-# --- 3. VISION & VOICE CALORIE TRACKER (Mahalliy O'zbek Oshxonasi + Global Menyu) ---
+METHOD:
+1. List every component separately (main, side, sauce/oil, bread, drink). Hidden oil/butter in fried or pilaf-type dishes counts as its own item.
+2. Estimate grams from visual cues: a dinner plate is ~26 cm, a bowl ~15 cm, a fork ~19 cm, a hand ~18 cm, a can 330 ml. If the user gives grams or counts, use them exactly.
+3. Use standard composition tables (USDA / national tables) per 100 g for the cooked state and scale to grams.
+4. kcal must match 4*protein + 4*carbs + 9*fat within ~10%.
+Reference portions: Uzbek plov 350 g ~ 800 kcal; meat somsa 150 g ~ 420 kcal; Big Mac 215 g ~ 550 kcal; 150 g cooked white rice ~ 195 kcal; 100 g grilled chicken breast ~ 165 kcal.
+If there is no food or drink, set is_food=false and leave items empty.
+Write dish_name, item names and coach_nutrition_tip in {lang_name}."""
+
+
+def _food_jpeg(image_bytes: BytesIO) -> str:
+    """PNG/WebP/HEIC-dan konvertatsiya va telefon burilishini to'g'rilash: model aniq JPEG oladi."""
+    from app.services.photos import normalize_jpeg  # lazy: Pillow faqat rasm kelganda
+
+    raw = image_bytes.getvalue()
+    try:
+        raw = normalize_jpeg(raw, 1280)
+    except Exception:
+        pass
+    return base64.b64encode(raw).decode("utf-8")
+
+
 async def _analyze_food_ai(
     image_bytes: Optional[BytesIO] = None,
     text_or_voice_input: Optional[str] = None,
     lang: str = "uz",
-    region: str = "UZ"
+    region: str = "UZ",
 ) -> FoodNutritionResult:
-    """
-    O'zbekiston (palov, somsa, sho'rva) va Global (fast-food, steak, bowls, sushi)
-    bo'yicha mintaqaviy kalibrlangan KBJU tahlilchisi.
-    """
-    system_prompt = f"""
-You are an expert sports nutritionist specialized in both Central Asian (Uzbek) cuisine and International (Western, European, Asian) diet.
-You accurately estimate Calories, Protein, Carbs, and Fats (KBJU).
-
-ACTIVE USER REGION: {region}
-
-CALIBRATION BENCHMARKS BY REGION:
-1. UZBEK & CENTRAL ASIAN:
-- 1 standard plate of Uzbek Plov (To'y oshi, ~350g-400g): ~750-850 kcal, ~22-26g Protein, ~85-95g Carbs, ~35-42g Fat.
-- 1 Tandir Somsa (Go'shtli, ~150g): ~420 kcal, ~14g Protein, ~32g Carbs, ~26g Fat.
-- 1 Bowl of Mastava / Lagman: ~550 kcal, ~20g Protein, ~60g Carbs, ~22g Fat.
-- 1 Street Shawarma / Lavash (Standard): ~650-750 kcal, ~28-34g Protein, ~65g Carbs, ~28g Fat.
-- 1 Bowl of Lentil soup (Yasmiq sho'rva, 300ml): ~220 kcal, ~14g Protein, ~32g Carbs, ~3g Fat.
-
-2. GLOBAL & WESTERN:
-- Double Cheeseburger + medium fries: ~850-950 kcal, ~32g Protein, ~80g Carbs, ~45g Fat.
-- Grilled Chicken Breast (200g) + White Rice (200g) + Broccoli: ~480 kcal, ~52g Protein, ~56g Carbs, ~5g Fat.
-- Salmon Fillet (200g) + Sweet Potato: ~520 kcal, ~42g Protein, ~38g Carbs, ~22g Fat.
-- Chipotle-style Burrito Bowl with double chicken: ~750 kcal, ~58g Protein, ~65g Carbs, ~24g Fat.
-
-LANGUAGE: Respond in '{lang}'. If 'uz', write in native Uzbek gym slang. If 'ru', Russian. If 'en', English.
-"""
-
-    messages: list = [{"role": "system", "content": system_prompt}]
-
+    lang_name = {"uz": "Uzbek", "ru": "Russian", "en": "English"}.get(lang, "Uzbek")
+    messages: list = [{"role": "system", "content": FOOD_SYSTEM.format(lang_name=lang_name) + f"\nUser country code (hint only): {region}."}]
     if image_bytes:
-        b64_img = base64.b64encode(image_bytes.getvalue()).decode("utf-8")
+        b64_img = _food_jpeg(image_bytes)
         image_bytes.close()
         messages.append({
             "role": "user",
             "content": [
-                {"type": "text", "text": f"Analyze this meal. Extra notes: {text_or_voice_input or 'None'}"},
-                {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"data:image/jpeg;base64,{b64_img}",
-                        "detail": "low"
-                    }
-                }
-            ]
+                {"type": "text", "text": f"Analyze this meal. User notes: {text_or_voice_input or 'none'}"},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_img}", "detail": "high"}},
+            ],
         })
     else:
-        messages.append({
-            "role": "user",
-            "content": f"Analyze meal from user description: {text_or_voice_input}"
-        })
+        messages.append({"role": "user", "content": f"Analyze this meal description: {text_or_voice_input}"})
 
-    client = get_openai_client()
-    response = await client.beta.chat.completions.parse(
-        model=settings.AI_CHAT_MODEL,
+    response = await get_openai_client().beta.chat.completions.parse(
+        model=settings.AI_VISION_MODEL if image_bytes else settings.AI_CHAT_MODEL,
         messages=messages,
         response_format=FoodNutritionResult,
-        temperature=0.3
+        temperature=0.1,
     )
-
-    return response.choices[0].message.parsed
-
+    res = response.choices[0].message.parsed
+    if res is None or not res.is_food:
+        raise ValueError("food not recognized")
+    return _sum_items(res)
 
 
 async def analyze_food_dish(

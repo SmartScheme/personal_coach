@@ -16,6 +16,7 @@ import { BodyStatsCard, BodyStats } from '@/components/BodyStatsCard';
 import { ProgressPhotos } from '@/components/ProgressPhotos';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { SchedulePicker } from '@/components/SchedulePicker';
+import { PlanCard, Plan } from '@/components/PlanCard';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -30,6 +31,7 @@ export default function ProfilePage() {
   const [hasAvatar, setHasAvatar] = useState(false);
   const [kcal, setKcal] = useState<number | null>(null);
   const [schedule, setSchedule] = useState<number[]>([]);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
 
   const [heroes, setHeroes] = useState<{ id: string; name: string; title: string }[]>([]);
@@ -54,6 +56,7 @@ export default function ProfilePage() {
         setScan(profile.last_scan);
         setBody(profile.body);
         setSchedule(profile.schedule ?? []);
+        setPlan(profile.plan ?? null);
         setHasAvatar(!!profile.has_avatar);
         setKcal(profile.user.targets?.kcal ?? null);
         setHeroes(arch.archetypes);
@@ -142,6 +145,8 @@ export default function ProfilePage() {
       )}
 
       {body && <BodyStatsCard initial={body} kcal={kcal} onSaved={setKcal} />}
+
+      {plan && <PlanCard initial={plan} onTargets={(k) => k && setKcal(k)} />}
 
       <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
         <span className="text-xs font-bold text-lime-300">{t('Mashq jadvali')}</span>

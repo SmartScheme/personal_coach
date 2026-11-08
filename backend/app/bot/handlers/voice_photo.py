@@ -112,6 +112,9 @@ async def handle_photo(message: Message):
                     lang=lang,
                     height_cm=user.height_cm,
                     weight_kg=user.weight_kg,
+                    archetype_key=hero_id,
+                    target_bf_pct=arch.target_body_fat_pct if arch else None,
+                    sex=(user.ai_profile or {}).get("sex", "male"),
                 )
             except Exception:
                 log.exception("body scan failed")
@@ -192,7 +195,9 @@ async def handle_photo(message: Message):
         await message.answer(
             f"🍽 <b>{html.escape(nutrition.dish_name.upper())}</b>\n━━━━━━━━━━━━━━━━━━━\n"
             f"🔥 <code>{nutrition.calories} kkal</code>\n"
-            f"🥩 <code>{nutrition.protein_g}g</code> • 🍞 <code>{nutrition.carbs_g}g</code> • 🥑 <code>{nutrition.fats_g}g</code>\n\n"
+            f"🥩 <code>{nutrition.protein_g}g</code> • 🍞 <code>{nutrition.carbs_g}g</code> • 🥑 <code>{nutrition.fats_g}g</code>\n"
+            + "".join(f"• {html.escape(i.name)} ~{i.grams} g — {i.kcal} kkal\n" for i in nutrition.items)
+            + "\n"
             f"💡 <i>{html.escape(nutrition.coach_nutrition_tip)}</i>\n\n{streak_message(streak, lang)}",
             reply_markup=get_webapp_keyboard(lang),
         )
@@ -227,5 +232,5 @@ async def handle_voice(message: Message):
         if not text.strip():
             await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
             return
-        reply = await coach_reply(user, text)
+        reply = await coach_reply(user, text, session)
     await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{html.escape(reply)}")

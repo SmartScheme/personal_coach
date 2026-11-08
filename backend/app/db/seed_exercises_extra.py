@@ -67,6 +67,14 @@ _ROWS = [
     ("farmer_walk", "Fermer yurishi", "Прогулка фермера", "Farmer's Walk", "forearms", "dumbbell", True),
     ("cable_crunch", "Blokda press burish", "Скручивания на блоке", "Cable Crunch", "abs", "cable", False),
     ("ab_wheel_rollout", "G'ildirak bilan press", "Ролик для пресса", "Ab Wheel Rollout", "abs", "bodyweight", False),
+    # --- uyda (jihozsiz) shug'ullanuvchilar uchun ---
+    ("bodyweight_squat", "O'z vazn bilan skvat", "Приседания без веса", "Bodyweight Squat", "quads", "bodyweight", True),
+    ("reverse_lunge_bw", "Orqaga lanj (o'z vazn)", "Обратные выпады", "Bodyweight Reverse Lunge", "quads", "bodyweight", True),
+    ("glute_bridge", "Dumba ko'prigi", "Ягодичный мостик", "Glute Bridge", "hamstrings", "bodyweight", False),
+    ("single_leg_rdl_bw", "Bir oyoqda rumin tortish", "Румынская тяга на одной ноге", "Single-Leg Romanian Deadlift", "hamstrings", "bodyweight", True),
+    ("pike_push_up", "Pike otjimaniya (yelka uchun)", "Отжимания пайк", "Pike Push-Up", "front_delts", "bodyweight", True),
+    ("inverted_row", "Gorizontal tortilish (avstraliya)", "Австралийские подтягивания", "Inverted Row", "lats", "bodyweight", True),
+    ("single_leg_calf_raise", "Bir oyoqda boldir ko'tarish", "Подъём на носок на одной ноге", "Single-Leg Calf Raise", "calves", "bodyweight", False),
 ]
 
 _HIGH_SPINAL = {"front_squat", "good_morning", "rack_pull", "trap_bar_deadlift", "sumo_deadlift", "pendlay_row", "t_bar_row", "romanian_deadlift_db"}

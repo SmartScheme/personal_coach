@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
+import { shrinkImage } from '@/lib/image';
 import { useI18n } from '@/lib/i18n';
 import { MealItem } from '@/components/MealItem';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
@@ -27,6 +28,7 @@ export default function NutritionPage() {
   const [fridgeIngredients, setFridgeIngredients] = useState('');
   const [fridgeRecipe, setFridgeRecipe] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [lastFood, setLastFood] = useState<{ name: string; kcal: number; tip: string; items: { name: string; grams: number; kcal: number }[] } | null>(null);
 
   const [meals, setMeals] = useState<{ id: number; name: string; kcal: number; p: number; c: number; f: number; time: string }[]>([]);
   const [targetKcal, setTargetKcal] = useState(0);
@@ -80,7 +82,7 @@ export default function NutritionPage() {
       const fd = new FormData();
       fd.append('venue', venue);
       if (want.trim()) fd.append('want', want.trim());
-      if (menuPhoto) fd.append('file', menuPhoto);
+      if (menuPhoto) fd.append('file', await shrinkImage(menuPhoto, 1600, 0.88).catch(() => menuPhoto), 'menu.jpg');
       setEatOut(await api('/nutrition/eat-out', { method: 'POST', body: fd }));
     } catch (e: any) {
       setError(t(e?.message ?? 'Xatolik'));
@@ -96,6 +98,7 @@ export default function NutritionPage() {
     try {
       const res = await apiPost(`/nutrition/analyze-food?notes=${encodeURIComponent(mealText.trim())}`);
       const n = res.nutrition;
+      setLastFood({ name: n.dish_name, kcal: n.calories, tip: n.coach_nutrition_tip, items: n.items ?? [] });
       setMeals((prev) => [
         { id: res.meal_id, name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
@@ -136,9 +139,11 @@ export default function NutritionPage() {
     setError(null);
     try {
       const form = new FormData();
-      form.append('file', file);
+      // Telefon rasmi 5 MB dan oshishi mumkin: brauzerda kichraytirib, burilishini to'g'rilab yuboramiz
+      form.append('file', await shrinkImage(file, 1600, 0.88).catch(() => file), 'meal.jpg');
       const res = await api('/nutrition/analyze-food', { method: 'POST', body: form });
       const n = res.nutrition;
+      setLastFood({ name: n.dish_name, kcal: n.calories, tip: n.coach_nutrition_tip, items: n.items ?? [] });
       setMeals((prev) => [
         { id: res.meal_id, name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
@@ -237,7 +242,7 @@ export default function NutritionPage() {
                 {t("Taomni rasmga oling")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                {t("Palov, somsa yoki ovqatingizni rasmga oling — AI KBJU hisoblaydi.")}
+                {t("Istalgan taomni rasmga oling — AI har bir qismini alohida hisoblaydi.")}
               </p>
             </div>
             <button
@@ -262,6 +267,16 @@ export default function NutritionPage() {
             />
           </div>
           {error && <p className="text-xs text-red-400">{error}</p>}
+          {lastFood && (
+            <div className="rounded-xl bg-lime-400/10 border border-lime-400/25 p-3 space-y-1.5">
+              <div className="flex justify-between gap-2 text-sm font-bold text-white"><span>{lastFood.name}</span><span className="shrink-0">{lastFood.kcal} {t('kkal')}</span></div>
+              {lastFood.items.map((i, k) => (
+                <div key={k} className="flex justify-between gap-2 text-xs text-slate-300"><span>• {i.name} ~{i.grams} g</span><span className="shrink-0">{i.kcal} {t('kkal')}</span></div>
+              ))}
+              {lastFood.tip && <p className="text-[11px] text-slate-400 italic">💡 {lastFood.tip}</p>}
+              <p className="text-[10px] text-slate-500">{t('Noto‘g‘ri bo‘lsa, pastdagi ro‘yxatda taomni tahrirlang.')}</p>
+            </div>
+          )}
 
           {/* Matn bilan kiritish */}
           <div className="bg-white/[0.04] border border-white/5 rounded-xl p-3 space-y-2">

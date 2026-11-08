@@ -7,6 +7,7 @@ import json
 import httpx
 
 from app.core.config import settings
+from app.services.plan import PlanChange
 
 from app.services.ai_client import get_ai_client as get_openai_client  # noqa: E402
 
@@ -23,6 +24,9 @@ class CoachChatResponse(BaseModel):
     reply_message: str = Field(description="Tanlangan tilda trener ohangida yozilgan javob va navbatdagi 1 ta savol")
     updated_profile: CollectedCoachProfile = Field(description="Suhbat davomida aniqlangan yangi ma'lumotlar")
     is_onboarding_complete: bool = Field(description="Barcha ma'lumotlar to'liq yig'ilganda True qaytaradi")
+    plan_change: Optional[PlanChange] = Field(
+        default=None, description="Fill ONLY when the user explicitly asks to change their plan; otherwise null"
+    )
 
 # --- 2. 3 TILLI NATIVE SYSTEM PROMPT ---
 def get_coach_chat_prompt(lang: str, body_scan_summary: str, archetype_name: str) -> str:
@@ -64,6 +68,11 @@ CRITICAL RULES:
 - Ask only 1 or maximum 2 related questions per turn. Never overwhelm the user.
 - Acknowledge their body scan and chosen archetype in your advice.
 - When all fields are determined, summarize their plan, set `is_onboarding_complete = True`, and invite them to open the Telegram Mini App.
+- PLAN EDITS: when the user clearly asks to change something in their plan (goal, experience level, where they train/equipment,
+  back problems, training weekdays, body weight, or to remove/replace/bring back an exercise), fill `plan_change` with ONLY the fields to change
+  and confirm in reply_message exactly what changed. To remove an exercise use ids from the catalog below; the app automatically substitutes
+  the best alternative for the same muscle. Never change anything the user did not ask for. For questions, leave plan_change null.
+  Weekdays: 0=Monday, 1=Tuesday, 2=Wednesday, 3=Thursday, 4=Friday, 5=Saturday, 6=Sunday.
 - If the findings above say onboarding is COMPLETE, SKIP the intake entirely: do not ask about goal, injuries, equipment or frequency again. Answer the user's actual question directly with concrete, practical coaching (sets, reps, exercise swaps, nutrition), using the profile given, and keep it under 120 words.
 """
 

@@ -19,7 +19,7 @@ from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 from app.services.shopping import FOODS, current_week, weekly_plan
-from app.services.barcode import lookup as barcode_lookup
+from app.services.barcode import lookup as barcode_lookup, read_label
 from app.services.programs import program_for
 
 router = APIRouter()
@@ -329,11 +329,28 @@ async def barcode(code: str, user: User = Depends(get_current_user)):
     if not code.isdigit() or not 8 <= len(code) <= 14:
         raise HTTPException(status_code=422, detail="Shtrix-kod 8–14 ta raqamdan iborat bo'ladi")
     try:
-        product = await barcode_lookup(code)
+        product = await barcode_lookup(code, user.id)
     except Exception:
         raise HTTPException(status_code=503, detail="Mahsulotlar bazasi javob bermadi. Keyinroq urinib ko'ring.")
     if not product:
-        raise HTTPException(status_code=404, detail="Bu mahsulot bazada topilmadi. Nomi va grammini yozib kiriting.")
+        raise HTTPException(status_code=404, detail="Bu mahsulot bazada topilmadi. Qadoqdagi tarkib yorlig'ini suratga oling.")
+    return {"status": "success", "product": product}
+
+
+@router.post("/barcode/{code}/label", dependencies=[Depends(rate_limit("barcode_label", 6))])
+async def barcode_label(code: str, file: UploadFile = File(...), user: User = Depends(get_current_user)):
+    """Bazada yo'q mahsulot: qadoqdagi tarkib yorlig'i rasmidan KBJU (rasm RAM'da, saqlanmaydi)."""
+    if not code.isdigit() or not 8 <= len(code) <= 14:
+        raise HTTPException(status_code=422, detail="Shtrix-kod 8–14 ta raqamdan iborat bo'ladi")
+    image_io = await read_image_upload(file)
+    try:
+        product = await read_label(code, image_io, user.id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Yorliq o'qilmadi. Jadvalni yaqinroqdan, yorug'da, tekis suratga oling.")
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Keyinroq urinib ko'ring.")
+    finally:
+        image_io.close()
     return {"status": "success", "product": product}
 
 
@@ -344,7 +361,7 @@ class ProductLogIn(BaseModel):
 
 @router.post("/log-product")
 async def log_product(body: ProductLogIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    product = await barcode_lookup(body.code) if body.code.isdigit() else None
+    product = await barcode_lookup(body.code, user.id) if body.code.isdigit() else None
     if not product:
         raise HTTPException(status_code=404, detail="Mahsulot topilmadi")
     k = body.grams / 100

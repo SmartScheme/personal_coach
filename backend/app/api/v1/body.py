@@ -151,6 +151,7 @@ async def upload_progress_photo(
         scan = await analyze_physique_ram_only(
             image_bytes=BytesIO(jpeg), archetype_id=goal_name, archetype_focus_muscles=arch.focus_muscles if arch else ["lats", "upper_chest", "abs"],
             lang=user.lang, height_cm=user.height_cm, weight_kg=user.weight_kg,
+            archetype_key=user.archetype_id, target_bf_pct=arch.target_body_fat_pct if arch else None, sex=(user.ai_profile or {}).get("sex", "male"),
         )
         scan_row = BodyScan(
             user_id=user.id, estimated_bf_min=scan.estimated_bf_min, estimated_bf_max=scan.estimated_bf_max, somatotype=scan.somatotype,

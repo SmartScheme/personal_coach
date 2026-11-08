@@ -17,7 +17,9 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
-from app.db.models import AthleteTier, User, Archetype, BodyScan, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
+from app.db.models import AthleteTier, User, Archetype, BodyScan, Exercise, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
+from app.services.plan import EQUIPMENT, GOALS, INJURIES, TIERS, PlanChange, apply_plan_change
+from app.services.programs import program_for
 from app.services.progress import avatar_for, transformation
 
 router = APIRouter()
@@ -65,6 +67,7 @@ async def get_user_profile(
         "inspiration": (user.ai_profile or {}).get("inspiration"),
         "strength": (user.ai_profile or {}).get("strength"),
         "schedule": (user.ai_profile or {}).get("schedule"),
+        "plan": await _plan_view(db, user),
         "body": {"height_cm": user.height_cm, "weight_kg": user.weight_kg, "age": user.age, "sex": (user.ai_profile or {}).get("sex", "male")},
         "has_avatar": (
             await db.execute(select(func.count()).select_from(ProgressPhoto).where(ProgressPhoto.user_id == user.id, ProgressPhoto.kind == "avatar"))
@@ -135,6 +138,41 @@ async def list_archetypes(
             for a in rows
         ]
     }
+
+
+async def _plan_view(db: AsyncSession, user: User) -> dict:
+    p = user.ai_profile or {}
+    program = program_for(user.archetype_id)
+    avoid = p.get("avoid_exercises") or []
+    names = dict((await db.execute(select(Exercise.id, getattr(Exercise, f"name_{user.lang}", Exercise.name_uz)).where(Exercise.id.in_(avoid)))).all()) if avoid else {}
+    return {
+        "goal": p.get("goal"), "tier": user.athlete_tier.value, "equipment": p.get("equipment", "full_gym"), "injury": p.get("injury", "none"),
+        "style": program.style, "days": [d.name for d in program.days],
+        "avoid": [{"id": i, "name": names.get(i, i)} for i in avoid],
+    }
+
+
+class PlanIn(PlanChange):
+    pass
+
+
+@router.patch("/plan")
+async def update_plan(body: PlanIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Profildagi "Tahrirlash": maqsad, daraja, jihoz, jarohat, kunlar, olib tashlangan mashqlar (faqat yuborilganlari o'zgaradi)."""
+    for field, allowed in (("goal", GOALS), ("tier", TIERS), ("equipment", EQUIPMENT), ("injury", INJURIES)):
+        val = getattr(body, field)
+        if val is not None and val not in allowed:
+            raise HTTPException(status_code=422, detail=f"{field} must be one of {', '.join(allowed)}")
+    if body.schedule_days is not None and (not body.schedule_days or any(not 0 <= d <= 6 for d in body.schedule_days)):
+        raise HTTPException(status_code=422, detail="schedule_days must be 0..6")
+    if body.weight_kg is not None and not 30 <= body.weight_kg <= 250:
+        raise HTTPException(status_code=422, detail="weight_kg must be 30..250")
+    user = await lock_user(db, user)
+    ids = (await db.execute(select(Exercise.id))).scalars().all()
+    changed = apply_plan_change(user, body, ids)
+    await db.commit()
+    return {"status": "success", "changed": changed, "plan": await _plan_view(db, user),
+            "targets": {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}}
 
 
 @router.post("/update-settings")

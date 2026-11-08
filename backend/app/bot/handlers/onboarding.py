@@ -13,7 +13,9 @@ from app.bot.keyboards import get_webapp_keyboard
 from app.core.database import async_session_maker
 from app.core.ratelimit import allowed
 from app.core.redis import get_redis
-from app.db.models import AthleteTier, User
+from app.db.models import AthleteTier, Exercise, User
+from app.services.plan import apply_plan_change
+from app.services.programs import program_for
 from app.services.ai_coach import process_coach_conversation
 from app.services.ai_goal import apply_goal, infer_goal
 from app.services.nutrition_targets import GOAL_ADJUST, apply_targets, compute_targets
@@ -170,8 +172,16 @@ def parse_stats(text: str):
     return h, w, int(a)
 
 
-async def coach_reply(user: User, text: str) -> str:
-    """Erkin savol-javob: AI murabbiy, oxirgi 10 ta xabar Redis'da saqlanadi."""
+CHANGED = {
+    "uz": {"goal": "maqsad", "tier": "daraja", "equipment": "jihoz", "injury": "jarohat", "schedule": "mashq kunlari", "exercises": "mashqlar", "weight_kg": "vazn"},
+    "ru": {"goal": "цель", "tier": "уровень", "equipment": "инвентарь", "injury": "травма", "schedule": "дни тренировок", "exercises": "упражнения", "weight_kg": "вес"},
+    "en": {"goal": "goal", "tier": "level", "equipment": "equipment", "injury": "injury", "schedule": "training days", "exercises": "exercises", "weight_kg": "weight"},
+}
+UPDATED = {"uz": "✅ Reja yangilandi", "ru": "✅ План обновлён", "en": "✅ Plan updated"}
+
+
+async def coach_reply(user: User, text: str, session=None) -> str:
+    """Erkin savol-javob: AI murabbiy, oxirgi 10 ta xabar Redis'da. session berilsa — murabbiy rejani ham o'zgartira oladi."""
     if not await allowed("coach", user.tg_id, 15, 60):
         return t(user.lang, "slow_down")
     key = f"coach:{user.tg_id}"
@@ -182,25 +192,40 @@ async def coach_reply(user: User, text: str) -> str:
         r, history = None, []
     history.append({"role": "user", "content": text})
     p = user.ai_profile or {}
+    catalog, ids = "", []
+    if session is not None:
+        rows = (await session.execute(select(Exercise.id, Exercise.name_en))).all()
+        ids = [i for i, _ in rows]
+        catalog = "\nEXERCISE CATALOG (id: name): " + "; ".join(f"{i}: {n}" for i, n in rows)
+    program = program_for(user.archetype_id)
     summary = (
         f"Onboarding is COMPLETE: answer the user's questions directly as their coach, do not run an intake. "
         f"Goal: {p.get('goal')}, level: {user.athlete_tier.value}, equipment: {p.get('equipment')}, "
-        f"injury: {p.get('injury')}, targets: {user.target_kcal} kcal / {user.target_protein_g} g protein, "
-        f"hero match: {user.hero_match_pct}%."
+        f"injury: {p.get('injury')}, weight: {user.weight_kg} kg, training weekdays: {p.get('schedule')}, "
+        f"removed exercises: {p.get('avoid_exercises') or []}, program: {program.style} ({', '.join(d.name for d in program.days)}), "
+        f"targets: {user.target_kcal} kcal / {user.target_protein_g} g protein, hero match: {user.hero_match_pct}%."
+        + catalog
     )
     try:
         resp = await process_coach_conversation(user.lang, summary, user.archetype_id or "Champion", history)
     except Exception:
         log.exception("coach chat failed")
         return t(user.lang, "ai_off")
+    reply = resp.reply_message
+    if session is not None and resp.plan_change is not None:
+        changed = apply_plan_change(user, resp.plan_change, ids)
+        if changed:
+            await session.commit()
+            labels = CHANGED.get(user.lang, CHANGED["uz"])
+            reply += f"\n\n{UPDATED.get(user.lang, UPDATED['uz'])}: {', '.join(labels[c] for c in changed)}"
     if r:
         try:
-            await r.rpush(key, json.dumps({"role": "user", "content": text}), json.dumps({"role": "assistant", "content": resp.reply_message}))
+            await r.rpush(key, json.dumps({"role": "user", "content": text}), json.dumps({"role": "assistant", "content": reply}))
             await r.ltrim(key, -20, -1)
             await r.expire(key, 7 * 24 * 3600)
         except Exception:
             pass
-    return resp.reply_message
+    return reply
 
 
 @router.message(F.text & ~F.text.startswith("/"))
@@ -240,7 +265,7 @@ async def handle_text(message: Message):
                 await message.answer(t(lang, step), reply_markup=_keyboard(lang, step))
             return
 
-        text = await coach_reply(user, message.text)
+        text = await coach_reply(user, message.text, session)
     await message.answer(html.escape(text))
 
 

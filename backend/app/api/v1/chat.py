@@ -5,6 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from app.bot.handlers.onboarding import coach_reply
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.ratelimit import rate_limit
 from app.core.redis import get_redis
@@ -29,8 +32,11 @@ async def history(user: User = Depends(get_current_user)):
 
 
 @router.post("/send", dependencies=[Depends(rate_limit("coach_chat", 15))])
-async def send(body: ChatIn, user: User = Depends(get_current_user)):
-    return {"reply": await coach_reply(user, body.text.strip())}
+async def send(body: ChatIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Murabbiy javobi; foydalanuvchi so'rasa reja ham o'zgaradi (javobda plan_updated=True)."""
+    before = (dict(user.ai_profile or {}), user.athlete_tier, user.weight_kg)
+    reply = await coach_reply(user, body.text.strip(), db)
+    return {"reply": reply, "plan_updated": before != (dict(user.ai_profile or {}), user.athlete_tier, user.weight_kg)}
 
 
 @router.get("/tts", dependencies=[Depends(rate_limit("tts", 40))])

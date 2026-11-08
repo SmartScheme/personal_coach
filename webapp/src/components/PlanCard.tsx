@@ -1,0 +1,137 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { Pencil, MessageCircle, RotateCcw } from 'lucide-react';
+import { api } from '@/lib/api';
+import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { useI18n } from '@/lib/i18n';
+
+export interface Plan {
+  goal: string | null;
+  tier: string;
+  equipment: string;
+  injury: string;
+  style: string;
+  days: string[];
+  avoid: { id: string; name: string }[];
+}
+
+type Field = 'goal' | 'tier' | 'equipment' | 'injury';
+// Welcome savolnomasi bilan bir xil variantlar va yozuvlar (tarjimalar allaqachon bor)
+const OPTIONS: [Field, string, [string, string][]][] = [
+  ['goal', 'Asosiy maqsadingiz', [['fat_loss', '🔥 Yog‘ yoqish'], ['recomp', '⚖️ Yog‘ ↓, mushak ↑'], ['muscle_gain', '💪 Massa olish'], ['strength', '🏋️ Kuch']]],
+  ['tier', 'Zaldagi tajribangiz', [['rookie', '🌱 0–6 oy'], ['warrior', '⚔️ 6–24 oy'], ['titan', '🗿 2+ yil']]],
+  ['equipment', 'Qayerda shug‘ullanasiz', [['full_gym', '🏢 To‘liq zal'], ['dumbbells_only', '🏠 Faqat gantel'], ['home_calisthenics', '🤸 Uyda, o‘z vazn']]],
+  ['injury', 'Bel yoki umurtqada muammo bormi', [['none', '✅ Yo‘q'], ['spine', '⚠️ Bor']]],
+];
+
+// Profil: joriy reja + "Tahrirlash" (o'zi o'zgartiradi) yoki murabbiy chatida gaplashib o'zgartirish
+export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kcal: number | null) => void }) {
+  const { t } = useI18n();
+  const [plan, setPlan] = useState(initial);
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState<Record<Field, string>>({ goal: initial.goal ?? 'recomp', tier: initial.tier, equipment: initial.equipment, injury: initial.injury });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const patch = async (body: object) => {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api('/users/plan', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      setPlan(r.plan);
+      onTargets(r.targets?.kcal ?? null);
+      triggerNotificationFeedback('success');
+      return true;
+    } catch (e: any) {
+      setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+      triggerNotificationFeedback('error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = (f: Field, v: string | null) => {
+    const o = OPTIONS.find(([k]) => k === f)?.[2].find(([val]) => val === v);
+    return o ? t(o[1]) : '—';
+  };
+
+  return (
+    <div className="bg-white/[0.04] border border-white/5 rounded-3xl p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold text-lime-300">{t('Mening rejam')}</span>
+        <button
+          onClick={() => { triggerHaptic('light'); setEdit((v) => !v); setErr(''); }}
+          className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white/10 text-slate-200 active:scale-95 flex items-center gap-1 min-h-[36px]"
+        >
+          <Pencil className="w-3.5 h-3.5" /> {edit ? t('Yopish') : t('Tahrirlash')}
+        </button>
+      </div>
+
+      {!edit ? (
+        <>
+          <p className="text-sm font-bold text-white">{t(plan.style)}</p>
+          <p className="text-xs text-slate-400">{plan.days.map((d) => t(d)).join(' → ')}</p>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            {OPTIONS.map(([f, title]) => (
+              <div key={f} className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
+                <span className="text-[10px] text-slate-400 block">{t(title)}</span>
+                <span className="font-bold text-white">{label(f, plan[f])}</span>
+              </div>
+            ))}
+          </div>
+          {plan.avoid.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-[11px] text-slate-400">{t('Rejadan olib tashlangan mashqlar:')}</span>
+              {plan.avoid.map((a) => (
+                <div key={a.id} className="flex items-center justify-between text-xs text-slate-200 bg-slate-800/40 rounded-xl px-3 py-1">
+                  <span>{a.name}</span>
+                  <button onClick={() => patch({ restore_exercise_ids: [a.id] })} disabled={busy} className="flex items-center gap-1 text-lime-300 font-bold min-h-[36px]">
+                    <RotateCcw className="w-3.5 h-3.5" /> {t('Qaytarish')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="space-y-3">
+          {OPTIONS.map(([key, title, opts]) => (
+            <div key={key} className="space-y-1.5">
+              <span className="text-sm font-bold text-white">{t(title)}</span>
+              <div className={`grid gap-1.5 ${opts.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                {opts.map(([v, l]) => (
+                  <button
+                    key={v}
+                    onClick={() => setDraft((d) => ({ ...d, [key]: v }))}
+                    aria-pressed={draft[key] === v}
+                    className={`min-h-[44px] rounded-xl text-sm font-bold px-2 border transition ${draft[key] === v ? 'bg-lime-400 text-slate-950 border-lime-300' : 'bg-white/[0.04] border-white/10 text-slate-200'}`}
+                  >
+                    {t(l)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <button
+            onClick={async () => { if (await patch(draft)) setEdit(false); }}
+            disabled={busy}
+            className="w-full min-h-[48px] rounded-2xl bg-lime-400 text-slate-950 font-black disabled:opacity-40"
+          >
+            {busy ? t('Saqlanmoqda…') : t('Saqlash')}
+          </button>
+        </div>
+      )}
+
+      {err && <p className="text-xs text-red-400">{err}</p>}
+      <Link
+        href={`/chat?ask=${encodeURIComponent(t('Rejamni o‘zgartirmoqchiman: '))}`}
+        className="flex items-center justify-center gap-2 w-full min-h-[44px] rounded-xl border border-lime-400/30 text-lime-300 text-sm font-bold"
+      >
+        <MessageCircle className="w-4 h-4" /> {t('Murabbiy bilan gaplashib o‘zgartirish')}
+      </Link>
+    </div>
+  );
+}

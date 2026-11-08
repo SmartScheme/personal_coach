@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { api, apiPost } from '@/lib/api';
-import { triggerHaptic } from '@/lib/telegram';
+import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
 interface Msg {
@@ -21,6 +21,8 @@ export default function ChatPage() {
 
   useEffect(() => {
     api('/chat/history').then((d) => setMsgs(d.messages)).catch(() => {});
+    const ask = new URLSearchParams(window.location.search).get('ask'); // profildan "Murabbiy bilan o'zgartirish"
+    if (ask) setText(ask.slice(0, 1000));
   }, []);
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -37,6 +39,7 @@ export default function ChatPage() {
     try {
       const r = await apiPost('/chat/send', { text: q });
       setMsgs((m) => [...m, { role: 'assistant', content: r.reply }]);
+      if (r.plan_updated) triggerNotificationFeedback('success');
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
     } finally {
@@ -51,9 +54,9 @@ export default function ChatPage() {
         {msgs.length === 0 && (
           <div className="pt-6 space-y-3">
             <p className="text-sm text-slate-400 text-center">
-              {t('Savol bering: mashq, ovqat, jarohat yoki maqsad haqida. Murabbiy sizning profilingizni biladi.')}
+              {t('Savol bering yoki rejani o‘zgartirishni so‘rang: mashq, kunlar, maqsad, jihoz. Murabbiy profilingizni biladi va rejani o‘zi yangilaydi.')}
             </p>
-            {['Bugun nima yesam bo‘ladi?', 'Yangi boshlovchiman, haftasiga necha kun mashq qilay?', 'Belim og‘riyapti, qaysi mashqlarni qilmasligim kerak?'].map((q) => (
+            {['Bugun nima yesam bo‘ladi?', 'Rejamdan shtanga bilan tortishni olib tashla, boshqasiga almashtir', 'Endi uyda faqat gantel bilan shug‘ullanaman, rejani moslab ber', 'Belim og‘riyapti, qaysi mashqlarni qilmasligim kerak?'].map((q) => (
               <button
                 key={q}
                 onClick={() => send(t(q))}
