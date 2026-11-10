@@ -111,7 +111,7 @@ export function CardCheckout({ onPaid }: { onPaid: () => void }) {
         <div className="text-center space-y-2 py-2">
           <div className="w-8 h-8 mx-auto rounded-full border-2 border-lime-400 border-t-transparent animate-spin" />
           <p className="text-sm font-bold text-white">{t('To‘lov tekshirilmoqda…')}</p>
-          <p className="text-xs text-slate-400">{t('Odatda 1–15 daqiqa. PRO yoqilishi bilan botdan xabar keladi — bu oynani yopsangiz ham bo‘ladi.')}</p>
+          <p className="text-xs text-slate-400">{t('Admin to‘lovni qo‘lda tekshiradi — odatda tez, ko‘pi bilan 24 soat ichida. PRO yoqilishi bilan botdan xabar keladi, bu oynani yopsangiz ham bo‘ladi.')}</p>
         </div>
       ) : (
         <>
@@ -120,7 +120,7 @@ export function CardCheckout({ onPaid }: { onPaid: () => void }) {
           {row('Humo karta', order.card_number.replace(/\s/g, '').replace(/(\d{4})(?=\d)/g, '$1 '), order.card_number.replace(/\s/g, ''))}
           {order.card_holder && <p className="text-[11px] text-slate-400">{t('Karta egasi:')} {order.card_holder}</p>}
           <p className="text-[11px] text-amber-300">⚠ {t('Summani yaxlitlamang: oxirgi raqamlar to‘lovingizni avtomatik topish uchun kerak.')}</p>
-          <p className="text-xs text-slate-300 pt-1">{t('2. O‘tkazgandan keyin “To‘ladim” ni bosing. Chek rasmi ixtiyoriy, lekin tekshiruvni tezlashtiradi.')}</p>
+          <p className="text-xs text-slate-300 pt-1">{t('2. O‘tkazgandan keyin “To‘ladim” ni bosing va chek rasmini qo‘shing — admin ko‘pi bilan 24 soat ichida tekshirib, PRO ni yoqadi.')}</p>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
           <button onClick={() => fileRef.current?.click()} className="w-full py-2 rounded-xl border border-dashed border-slate-700 text-xs text-slate-300 min-h-[44px]">
             {receipt ? `📎 ${receipt.name}` : `📷 ${t('Chek rasmini qo‘shish (ixtiyoriy)')}`}

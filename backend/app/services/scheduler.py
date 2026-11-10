@@ -68,19 +68,26 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
             await _send(u.tg_id, text)
 
 
-async def send_trial_ending() -> None:
-    """Bepul sinov tugashiga 24 soatdan kam qolganlarga bir marta eslatma (kuniga bir marta ishga tushadi)."""
+async def send_pro_expiry_notices() -> None:
+    """Kuniga bir marta: tugashiga 24 soatdan kam qolganlarga eslatma; muddati o'tganlarni FREE ga o'tkazib, "PRO tugadi" xabari.
+    is_pro=False qilingani uchun "tugadi" xabari bir martagina boradi (server bir necha kun o'chiq bo'lsa ham o'tkazib yuborilmaydi)."""
     from datetime import timedelta, timezone
 
     now = datetime.now(timezone.utc)
     async with async_session_maker() as session:
-        users = (
-            await session.execute(
-                select(User).where(User.subscription_tier == SubscriptionTier.TRIAL, User.pro_expires_at > now, User.pro_expires_at <= now + timedelta(days=1))
-            )
-        ).scalars().all()
-    for u in users:
-        await _send(u.tg_id, msg("trial_ending", u.lang))
+        ending = (await session.execute(
+            select(User).where(User.is_pro.is_(True), User.pro_expires_at > now, User.pro_expires_at <= now + timedelta(days=1))
+        )).scalars().all()
+        ended = (await session.execute(
+            select(User).where(User.is_pro.is_(True), User.pro_expires_at <= now).with_for_update()
+        )).scalars().all()
+        notes = [(u.tg_id, msg("trial_ending" if u.subscription_tier == SubscriptionTier.TRIAL else "pro_ending", u.lang)) for u in ending]
+        for u in ended:
+            u.is_pro, u.subscription_tier = False, SubscriptionTier.FREE
+            notes.append((u.tg_id, msg("pro_ended", u.lang)))
+        await session.commit()
+    for tg_id, text in notes:
+        await _send(tg_id, text)
 
 
 async def send_transformation_reports() -> None:
@@ -233,7 +240,7 @@ async def run_scheduler() -> None:
             slot = now.strftime("%H:%M")
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
-                await send_trial_ending()
+                await send_pro_expiry_notices()
             if now.weekday() == 6 and slot == "19:00" and await get_redis().set(f"weekly:{now.date()}", "1", nx=True, ex=86400):
                 await send_weekly_reports()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):

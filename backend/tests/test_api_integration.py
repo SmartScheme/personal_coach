@@ -228,7 +228,7 @@ def test_payme_full_flow_grants_and_refund_revokes_pro(monkeypatch):
     run(t)
 
 
-def test_trial_ending_reminder_targets_only_last_day_trials(monkeypatch):
+def test_pro_expiry_notices_and_downgrade(monkeypatch):
     async def t(c, maker, cur):
         from datetime import datetime, timedelta, timezone
 
@@ -246,8 +246,16 @@ def test_trial_ending_reminder_targets_only_last_day_trials(monkeypatch):
 
         monkeypatch.setattr(scheduler, "_send", fake_send)
         monkeypatch.setattr(scheduler, "async_session_maker", maker)
-        await scheduler.send_trial_ending()
-        assert [x for x in sent if BASE_TG <= x < BASE_TG + 100] == [BASE_TG + 70]
+        await _mk_user(maker, BASE_TG + 73, is_pro=True, subscription_tier=SubscriptionTier.PRO, pro_expires_at=now - timedelta(hours=2))
+        await scheduler.send_pro_expiry_notices()
+        mine = sorted(x for x in sent if BASE_TG <= x < BASE_TG + 100)
+        assert mine == [BASE_TG + 70, BASE_TG + 72, BASE_TG + 73]  # 2 ta "ertaga tugaydi" + 1 ta "tugadi"; 3 kun qolgani — yo'q
+        async with maker() as s:
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 73))).scalar_one()
+            assert u.is_pro is False and u.subscription_tier == SubscriptionTier.FREE
+        sent.clear()
+        await scheduler.send_pro_expiry_notices()  # ertasi kuni "tugadi" qayta yuborilmaydi
+        assert BASE_TG + 73 not in sent
 
     run(t)
 
