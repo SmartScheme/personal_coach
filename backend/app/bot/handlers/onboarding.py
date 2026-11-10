@@ -14,6 +14,7 @@ from app.core.database import async_session_maker
 from app.core.ratelimit import allowed
 from app.core.redis import get_redis
 from app.db.models import AthleteTier, Exercise, User
+from app.services.limits import consume_free, limit_text, refund_free
 from app.services.plan import apply_plan_change
 from app.services.programs import program_for
 from app.services.ai_coach import process_coach_conversation
@@ -180,10 +181,12 @@ CHANGED = {
 UPDATED = {"uz": "✅ Reja yangilandi", "ru": "✅ План обновлён", "en": "✅ Plan updated"}
 
 
-async def coach_reply(user: User, text: str, session=None) -> str:
+async def coach_reply(user: User, text: str, session=None, count_free: bool = True) -> str:
     """Erkin savol-javob: AI murabbiy, oxirgi 10 ta xabar Redis'da. session berilsa — murabbiy rejani ham o'zgartira oladi."""
     if not await allowed("coach", user.tg_id, 15, 60):
         return t(user.lang, "slow_down")
+    if count_free and not await consume_free(user, "chat"):
+        return limit_text("chat", user.lang)
     key = f"coach:{user.tg_id}"
     try:
         r = get_redis()
@@ -210,6 +213,7 @@ async def coach_reply(user: User, text: str, session=None) -> str:
         resp = await process_coach_conversation(user.lang, summary, user.archetype_id or "Champion", history)
     except Exception:
         log.exception("coach chat failed")
+        await refund_free(user, "chat")  # API'da ham hisoblangan bo'lsa, xato uchun limit yo'qolmasin
         return t(user.lang, "ai_off")
     reply = resp.reply_message
     if session is not None and resp.plan_change is not None:

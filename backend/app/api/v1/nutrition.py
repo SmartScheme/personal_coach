@@ -20,6 +20,7 @@ from app.services.progress import add_duel_point
 from app.services.retention_engine import update_daily_streak
 from app.services.shopping import FOODS, current_week, weekly_plan
 from app.services.barcode import lookup as barcode_lookup, read_label
+from app.services.limits import consume_free, limit_text, refund_free
 from app.services.programs import program_for
 
 router = APIRouter()
@@ -52,6 +53,9 @@ async def analyze_food(
         raise HTTPException(status_code=422, detail="Send a photo or notes")
 
     image_io = await read_image_upload(file) if file else None
+    if image_io and not await consume_free(user, "food_photo"):
+        image_io.close()
+        raise HTTPException(status_code=402, detail=limit_text("food_photo", user.lang))
 
     try:
         result = await analyze_food_dish(
@@ -61,8 +65,12 @@ async def analyze_food(
             region=user.region.value,
         )
     except ValueError:
+        if file:
+            await refund_free(user, "food_photo")
         raise HTTPException(status_code=422, detail="Taomni tanimadim. Nomini va gramm/sonini yozing, masalan: 200g tovuq, 2 ta somsa")
     except Exception:
+        if file:
+            await refund_free(user, "food_photo")
         raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Matn bilan yozib ko'ring (masalan: 200g tovuq)")
     finally:
         if image_io:
@@ -343,11 +351,16 @@ async def barcode_label(code: str, file: UploadFile = File(...), user: User = De
     if not code.isdigit() or not 8 <= len(code) <= 14:
         raise HTTPException(status_code=422, detail="Shtrix-kod 8–14 ta raqamdan iborat bo'ladi")
     image_io = await read_image_upload(file)
+    if not await consume_free(user, "food_photo"):
+        image_io.close()
+        raise HTTPException(status_code=402, detail=limit_text("food_photo", user.lang))
     try:
         product = await read_label(code, image_io, user.id)
     except ValueError:
+        await refund_free(user, "food_photo")
         raise HTTPException(status_code=422, detail="Yorliq o'qilmadi. Jadvalni yaqinroqdan, yorug'da, tekis suratga oling.")
     except Exception:
+        await refund_free(user, "food_photo")
         raise HTTPException(status_code=503, detail="AI vaqtincha ishlamayapti. Keyinroq urinib ko'ring.")
     finally:
         image_io.close()

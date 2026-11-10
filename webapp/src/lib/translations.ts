@@ -699,6 +699,16 @@ const ru: Record<string, string> = {
   "Buyurtma yopilgan. Yangisini oching.": "Заказ закрыт. Откройте новый.",
   "Birinchi mijozlarimiz uchun maxsus narx": "Специальная цена для первых клиентов",
   "keyinroq narx oshadi.": "позже цена вырастет.",
+  "Har kunlik professional mashq rejasi va progressiv yuklama": "Ежедневный профессиональный план тренировок и прогрессия весов",
+  "bepul: faqat 1-mashq": "бесплатно: только 1-я тренировка",
+  "Jonli kamera murabbiy va texnika tekshiruvi": "Живой тренер по камере и проверка техники",
+  "bepul: faqat 1-mashqda": "бесплатно: только на 1-й тренировке",
+  "Cheksiz ovqat rasmi tahlili": "Безлимитный анализ фото еды",
+  "bepul: kuniga {n} ta": "бесплатно: {n} в день",
+  "Cheksiz murabbiy chati": "Безлимитный чат с тренером",
+  "bepul: kuniga {n} ta xabar": "бесплатно: {n} сообщений в день",
+  "Tana skani va oldin/keyin taqqoslash": "Скан тела и сравнение до/после",
+  "bepul: oyiga {n} ta": "бесплатно: {n} в месяц",
 };
 
 const en: Record<string, string> = {
@@ -1395,6 +1405,16 @@ const en: Record<string, string> = {
   "Buyurtma yopilgan. Yangisini oching.": "This order is closed. Open a new one.",
   "Birinchi mijozlarimiz uchun maxsus narx": "Special price for our first customers",
   "keyinroq narx oshadi.": "the price will go up later.",
+  "Har kunlik professional mashq rejasi va progressiv yuklama": "Daily professional training plan and progressive overload",
+  "bepul: faqat 1-mashq": "free: first workout only",
+  "Jonli kamera murabbiy va texnika tekshiruvi": "Live camera coach and form check",
+  "bepul: faqat 1-mashqda": "free: first workout only",
+  "Cheksiz ovqat rasmi tahlili": "Unlimited food photo analysis",
+  "bepul: kuniga {n} ta": "free: {n} a day",
+  "Cheksiz murabbiy chati": "Unlimited coach chat",
+  "bepul: kuniga {n} ta xabar": "free: {n} messages a day",
+  "Tana skani va oldin/keyin taqqoslash": "Body scan and before/after comparison",
+  "bepul: oyiga {n} ta": "free: {n} a month",
 };
 
 export const TRANSLATIONS: Record<'ru' | 'en', Record<string, string>> = { ru, en };

@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     PRO_LAUNCH_OFFER: bool = True  # "Birinchi mijozlar uchun maxsus narx" belgisi; narx oshganda false qiling
     PRO_STARS_PRICE: int = 250  # PRO / oy (Telegram Stars)
     PRO_DAYS: int = 30
+    # Bepul foydalanuvchi limitlari (PRO — cheksiz)
+    FREE_FOOD_PHOTOS_PER_DAY: int = 3
+    FREE_CHAT_PER_DAY: int = 5
+    FREE_SCANS_PER_MONTH: int = 1
 
     # AI: OpenAI-mos har qanday provayder. Bo'sh qoldirsangiz OpenAI ishlatiladi.
     # Misollar: Ollama http://localhost:11434/v1 | GitHub Models https://models.github.ai/inference | Groq https://api.groq.com/openai/v1

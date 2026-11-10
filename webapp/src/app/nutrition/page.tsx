@@ -11,6 +11,7 @@ import { shrinkImage } from '@/lib/image';
 import { useI18n } from '@/lib/i18n';
 import { MealItem } from '@/components/MealItem';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
+import { ProLink } from '@/components/ProLink';
 
 // Joy turlari va tez tanlash uchun mashhur taomlar (andoza)
 const VENUES = [
@@ -28,6 +29,7 @@ export default function NutritionPage() {
   const [fridgeIngredients, setFridgeIngredients] = useState('');
   const [fridgeRecipe, setFridgeRecipe] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [limit, setLimit] = useState(false);
   const [lastFood, setLastFood] = useState<{ name: string; kcal: number; tip: string; items: { name: string; grams: number; kcal: number }[] } | null>(null);
 
   const [meals, setMeals] = useState<{ id: number; name: string; kcal: number; p: number; c: number; f: number; time: string }[]>([]);
@@ -153,6 +155,7 @@ export default function NutritionPage() {
       triggerNotificationFeedback('success');
     } catch (e: any) {
       setError(t(e.message ?? 'Tahlil amalga oshmadi'));
+      setLimit(e?.status === 402);
       triggerNotificationFeedback('error');
     } finally {
       setIsAnalyzing(false);
@@ -267,6 +270,7 @@ export default function NutritionPage() {
             />
           </div>
           {error && <p className="text-xs text-red-400">{error}</p>}
+          {limit && <ProLink />}
           {lastFood && (
             <div className="rounded-xl bg-lime-400/10 border border-lime-400/25 p-3 space-y-1.5">
               <div className="flex justify-between gap-2 text-sm font-bold text-white"><span>{lastFood.name}</span><span className="shrink-0">{lastFood.kcal} {t('kkal')}</span></div>

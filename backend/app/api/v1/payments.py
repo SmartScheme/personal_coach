@@ -16,6 +16,7 @@ from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
 from app.services.billing import start_trial
 from app.services.card_pay import ORDER_TTL, admin_ids, card_enabled, create_order, match_notification
+from app.services.limits import KINDS, limit_of
 from app.services.messages import msg
 from app.services.region_engine import REGION_CONFIGS
 
@@ -48,6 +49,7 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "price_uzs": settings.PRO_PRICE_UZS,
         "trial_available": (not user.trial_used) and not pro_active(user),
         "card_enabled": card_enabled(),
+        "free_limits": {k: limit_of(k) for k in KINDS},
     }
 
 

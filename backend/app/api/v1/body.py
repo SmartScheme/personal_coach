@@ -19,6 +19,7 @@ from app.core.ratelimit import rate_limit
 from app.core.redis import get_redis
 from app.db.models import Archetype, BodyScan, GymDuel, PaymentOrder, ProgressPhoto, User
 from app.services.ai_vision import analyze_physique_ram_only, compare_progress_ai
+from app.services.limits import consume_free, limit_text, refund_free
 from app.services.nutrition_targets import apply_targets
 from app.services.photos import AVATAR_PX, PROGRESS_PX, normalize_jpeg
 from app.services.programs import ALL_MUSCLES
@@ -141,6 +142,8 @@ async def upload_progress_photo(
         raise HTTPException(status_code=422, detail="Rasmni saqlash uchun rozilik kerak")
     jpeg = await _normalized(file, PROGRESS_PX)
     user = await lock_user(db, user)
+    if not await consume_free(user, "scan"):
+        raise HTTPException(status_code=402, detail=limit_text("scan", user.lang))
     if weight_kg:
         user.weight_kg = weight_kg
     arch = (await db.execute(select(Archetype).where(Archetype.id == user.archetype_id))).scalar_one_or_none() if user.archetype_id else None
@@ -163,6 +166,7 @@ async def upload_progress_photo(
         await db.flush()
     except Exception:
         scan = None  # AI band bo'lsa ham rasm saqlanadi — taqqoslash keyingi safar ishlaydi
+        await refund_free(user, "scan")
 
     prev = (
         await db.execute(

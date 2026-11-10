@@ -6,6 +6,7 @@ import { api, apiPost, ApiError } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
+import { ProLink } from '@/components/ProLink';
 
 interface Product { code: string; name: string; brand: string; per100: { kcal: number; protein_g: number; carbs_g: number; fats_g: number } }
 
@@ -20,6 +21,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
   const [err, setErr] = useState('');
   const [scanning, setScanning] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [limit, setLimit] = useState(false);
   const labelRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canScan = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
@@ -114,6 +116,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
       triggerNotificationFeedback('success');
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+      setLimit(e?.status === 402);
     } finally {
       setBusy(false);
     }
@@ -171,6 +174,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
         <button onClick={() => { setErr(''); setScanning(true); }} className="w-full min-h-[44px] rounded-xl bg-white/[0.06] text-white text-sm font-bold">📷 {t('Kamera bilan skanerlash')}</button>
       )}
       {err && <p className="text-xs text-amber-300">{err}</p>}
+      {limit && <ProLink />}
       {notFound && !product && (
         <>
           <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readLabel(f); }} />

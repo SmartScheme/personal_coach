@@ -5,6 +5,7 @@ import { Send } from 'lucide-react';
 import { api, apiPost } from '@/lib/api';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
+import { ProLink } from '@/components/ProLink';
 
 interface Msg {
   role: 'user' | 'assistant';
@@ -17,6 +18,7 @@ export default function ChatPage() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [limit, setLimit] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function ChatPage() {
       if (r.plan_updated) triggerNotificationFeedback('success');
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+      setLimit(e?.status === 402);
     } finally {
       setBusy(false);
     }
@@ -76,6 +79,7 @@ export default function ChatPage() {
         ))}
         {busy && <p className="text-xs text-slate-500">{t('Murabbiy yozmoqda…')}</p>}
         {err && <p className="text-xs text-red-400">{err}</p>}
+        {limit && <ProLink />}
         <div ref={endRef} />
       </div>
       <form

@@ -40,7 +40,7 @@ export default function ProfilePage() {
   const [matchPct, setMatchPct] = useState<number | null>(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [payme, setPayme] = useState<{ enabled: boolean; card: boolean; launch: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, card: false, launch: false, price: 0, stars: 0, headline: '', trial: false });
+  const [payme, setPayme] = useState<{ limits: Record<string, number>; enabled: boolean; card: boolean; launch: boolean; price: number; stars: number; headline: string; trial: boolean }>({ limits: {}, enabled: false, card: false, launch: false, price: 0, stars: 0, headline: '', trial: false });
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
@@ -48,7 +48,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
       .then(([profile, arch, cfg]) => {
-        setPayme({ launch: !!cfg.launch_offer && cfg.region === 'UZ', card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
+        setPayme({ limits: cfg.free_limits ?? {}, launch: !!cfg.launch_offer && cfg.region === 'UZ', card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
@@ -308,22 +308,18 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-2 text-xs text-slate-300">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
-                <span>{t("Cheksiz ovqat rasm/ovoz tahlili (KBJU Vision)")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
-                <span>{t("To'liq 10 talik Titan Survival rejimlari & Razminkalar")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
-                <span>{t("Mushaklar tiklanishi xaritasi (Heatmap)")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
-                <span>{t("Xolodilnik retseptlari va Choyxona filtri")}</span>
-              </div>
+              {[
+                [t('Har kunlik professional mashq rejasi va progressiv yuklama'), t('bepul: faqat 1-mashq')],
+                [t('Jonli kamera murabbiy va texnika tekshiruvi'), t('bepul: faqat 1-mashqda')],
+                [t('Cheksiz ovqat rasmi tahlili'), t('bepul: kuniga {n} ta', { n: payme.limits.food_photo ?? 3 })],
+                [t('Cheksiz murabbiy chati'), t('bepul: kuniga {n} ta xabar', { n: payme.limits.chat ?? 5 })],
+                [t('Tana skani va oldin/keyin taqqoslash'), t('bepul: oyiga {n} ta', { n: payme.limits.scan ?? 1 })],
+              ].map(([title, free]) => (
+                <div key={title} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0 mt-0.5" />
+                  <span>{title} <span className="text-slate-500">({free})</span></span>
+                </div>
+              ))}
             </div>
 
             {/* Narxlar */}

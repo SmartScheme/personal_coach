@@ -23,6 +23,9 @@ def run(test):
     """Har test o'z event-loop'ida: asyncpg ulanishlari loop'ga bog'liq."""
 
     async def wrapper():
+        import app.core.redis as rd
+
+        rd.redis_client = None  # Redis klienti ham loop'ga bog'liq: har test o'zinikini oladi
         engine = create_async_engine(DB_URL)
         maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         current: dict = {}
@@ -361,5 +364,45 @@ def test_humo_card_flow_unique_amounts_auto_match_and_admin(monkeypatch):
                 (await s.get(PaymentOrder, oid)).amount_tiyin = 7777  # test tozalashi uchun
             await s.commit()
         assert a
+
+    run(t)
+
+
+def test_free_limits_food_chat_scan_and_pro_unlimited():
+    async def t(c, maker, cur):
+        from datetime import datetime, timedelta, timezone
+
+        from app.core.redis import get_redis
+        from app.services.limits import _key, consume_free, refund_free
+
+        free_id = await _mk_user(maker, BASE_TG + 95)
+        await _mk_user(maker, BASE_TG + 96, is_pro=True, pro_expires_at=datetime.now(timezone.utc) + timedelta(days=5))
+        async with maker() as s:
+            free = (await s.execute(select(User).where(User.tg_id == BASE_TG + 95))).scalar_one()
+            pro = (await s.execute(select(User).where(User.tg_id == BASE_TG + 96))).scalar_one()
+        r = get_redis()
+        for kind in ("food_photo", "chat", "scan"):
+            await r.delete(_key(kind, free.id)[0], _key(kind, pro.id)[0])
+        try:
+            assert [await consume_free(free, "food_photo") for _ in range(4)] == [True, True, True, False]
+            await refund_free(free, "food_photo")  # AI xato bergan urinish qaytariladi
+            assert await consume_free(free, "food_photo") is True and await consume_free(free, "food_photo") is False
+            assert all([await consume_free(pro, "food_photo") for _ in range(10)])
+            assert await r.get(_key("food_photo", pro.id)[0]) is None  # PRO hisoblanmaydi
+
+            cur["tg"] = BASE_TG + 95  # limit tugagan: API AI'ni chaqirmasdan 402 qaytaradi
+            jpeg = b"\xff\xd8\xff\xe0" + b"0" * 100
+            r1 = await c.post("/nutrition/analyze-food", files={"file": ("a.jpg", jpeg, "image/jpeg")})
+            assert r1.status_code == 402 and "3" in r1.json()["detail"]
+            for _ in range(5):
+                assert await consume_free(free, "chat")
+            assert (await c.post("/chat/send", json={"text": "salom"})).status_code == 402
+            assert await consume_free(free, "scan") is True and await consume_free(free, "scan") is False
+            cfg = (await c.get("/payments/config")).json()
+            assert cfg["free_limits"] == {"food_photo": 3, "chat": 5, "scan": 1}
+            assert free_id
+        finally:
+            for kind in ("food_photo", "chat", "scan"):
+                await r.delete(_key(kind, free.id)[0], _key(kind, pro.id)[0])
 
     run(t)

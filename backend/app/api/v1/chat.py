@@ -12,6 +12,7 @@ from app.core.deps import get_current_user
 from app.core.ratelimit import rate_limit
 from app.core.redis import get_redis
 from app.db.models import User
+from app.services.limits import consume_free, limit_text
 from app.services.tts import synthesize
 
 router = APIRouter()
@@ -34,8 +35,10 @@ async def history(user: User = Depends(get_current_user)):
 @router.post("/send", dependencies=[Depends(rate_limit("coach_chat", 15))])
 async def send(body: ChatIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Murabbiy javobi; foydalanuvchi so'rasa reja ham o'zgaradi (javobda plan_updated=True)."""
+    if not await consume_free(user, "chat"):
+        raise HTTPException(status_code=402, detail=limit_text("chat", user.lang))
     before = (dict(user.ai_profile or {}), user.athlete_tier, user.weight_kg)
-    reply = await coach_reply(user, body.text.strip(), db)
+    reply = await coach_reply(user, body.text.strip(), db, count_free=False)
     return {"reply": reply, "plan_updated": before != (dict(user.ai_profile or {}), user.athlete_tier, user.weight_kg)}
 
 

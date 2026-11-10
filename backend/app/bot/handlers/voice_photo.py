@@ -13,6 +13,7 @@ from app.core.ratelimit import allowed
 from app.core.database import async_session_maker
 from app.db.models import Archetype, BodyScan, MealLog, User
 from app.services.ai_coach import transcribe_voice
+from app.services.limits import consume_free, limit_text, refund_free
 from app.services.ai_vision import analyze_food_dish, analyze_physique_ram_only
 from app.services.progress import add_duel_point, transformation
 from app.services.retention_engine import streak_message, update_daily_streak
@@ -101,6 +102,9 @@ async def handle_photo(message: Message):
         file_io.seek(0)
 
         rescan = bool((user.ai_profile or {}).get("rescan"))
+        if user.is_onboarded and rescan and not await consume_free(user, "scan"):  # birinchi (onboarding) skan doim bepul
+            await message.answer(limit_text("scan", lang))
+            return
         if not user.is_onboarded or rescan:
             wait_msg = await message.answer("🔍 <i>AI scanning…</i>")
             arch = (await session.execute(select(Archetype).where(Archetype.id == hero_id))).scalar_one_or_none()
@@ -118,6 +122,8 @@ async def handle_photo(message: Message):
                 )
             except Exception:
                 log.exception("body scan failed")
+                if user.is_onboarded:
+                    await refund_free(user, "scan")
                 await wait_msg.delete()
                 await message.answer(SCAN_FAIL.get(lang, SCAN_FAIL["uz"]))
                 if not rescan:
@@ -166,6 +172,9 @@ async def handle_photo(message: Message):
             return
 
         # Allaqachon sozlangan => ovqat rasmi (Vision Calorie Tracker)
+        if not await consume_free(user, "food_photo"):
+            await message.answer(limit_text("food_photo", lang))
+            return
         wait_msg = await message.answer("🍲 <i>…</i>")
         try:
             nutrition = await analyze_food_dish(
@@ -173,6 +182,7 @@ async def handle_photo(message: Message):
             )
         except Exception:
             log.exception("food analysis failed")
+            await refund_free(user, "food_photo")
             await wait_msg.delete()
             await message.answer(FOOD_FAIL.get(lang, FOOD_FAIL["uz"]))
             return

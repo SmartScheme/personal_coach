@@ -7,6 +7,7 @@ import { shrinkImage } from '@/lib/image';
 import { muscleLabel } from '@/lib/muscles';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
+import { ProLink } from '@/components/ProLink';
 
 interface Photo {
   id: number;
@@ -116,6 +117,7 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
   const [weight, setWeight] = useState(weightKg ? String(weightKg) : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [limit, setLimit] = useState(false);
   const [last, setLast] = useState<any>(null);
   const ref = useRef<HTMLInputElement>(null);
   const [shareState, setShareState] = useState<'idle' | 'busy' | 'sent'>('idle');
@@ -165,6 +167,7 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
       triggerNotificationFeedback('success');
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+      setLimit(e?.status === 402);
     } finally {
       setBusy(false);
       if (ref.current) ref.current.value = '';
@@ -283,6 +286,7 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
       )}
 
       {err && <p className="text-xs text-red-400">{err}</p>}
+      {limit && <ProLink />}
       {photos.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {photos.map((p) => (
