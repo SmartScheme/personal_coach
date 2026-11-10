@@ -24,9 +24,12 @@ router = APIRouter()
 
 
 def _pricing(user: User) -> dict:
+    """Faqat haqiqatda to'lab bo'ladigan narxlar: so'm (karta/Payme) va Stars. Region Telegram tilidan aniqlanadi —
+    ingliz/rus tilidagi o'zbek userga $ yoki ₽ ko'rsatilmasin (ular uchun to'lov usuli yo'q)."""
     p = REGION_CONFIGS[user.region]["pricing"].model_dump()
-    if user.region.value == "UZ":  # so'mdagi narx bitta joyda: PRO_PRICE_UZS (karta va Payme summasi ham shundan)
-        p["amount_str"] = f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ")
+    p["amount_str"] = f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ")
+    p["currency"] = "UZS"
+    p["stars_price"] = settings.PRO_STARS_PRICE  # invoice aynan shu summani oladi
     return p
 
 

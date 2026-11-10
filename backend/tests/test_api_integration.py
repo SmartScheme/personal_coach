@@ -326,8 +326,9 @@ def test_humo_card_flow_unique_amounts_auto_match_and_admin(monkeypatch):
         o2 = (await c.post("/payments/card/order")).json()
         assert o1["amount_uzs"] != o2["amount_uzs"] and settings.PRO_PRICE_UZS < o1["amount_uzs"] < settings.PRO_PRICE_UZS + 1000
         cfg = (await c.get("/payments/config")).json()
-        if cfg["region"] == "UZ":  # ko'rsatilgan narx karta summasi bilan bir xil manbadan
-            assert cfg["pricing"]["amount_str"] == f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ") and cfg["launch_offer"] is True
+        # har qanday regionda faqat to'lab bo'ladigan narx: so'm (karta) va invoice bilan bir xil Stars
+        assert cfg["pricing"]["amount_str"] == f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ") and cfg["launch_offer"] is True
+        assert cfg["pricing"]["stars_price"] == settings.PRO_STARS_PRICE
         assert (await c.get(f"/payments/card/{o1['order_id']}")).status_code == 404  # boshqa odamning buyurtmasi
 
         # foydalanuvchi "To'ladim" — admin ✅/❌ tugmasi bilan xabar oladi
@@ -419,5 +420,18 @@ def test_plan_preview_is_open_for_free_users_without_weights():
         p = (await c.get("/workouts/preview")).json()
         assert p["day"] == "Kuch kuni" and 1 <= len(p["exercises"]) <= 4 and p["total"] >= len(p["exercises"])
         assert set(p["exercises"][0]) == {"name", "sets", "reps"}  # ishchi vaznlar yo'q
+
+    run(t)
+
+
+
+def test_modes_match_the_real_plan():
+    async def t(c, maker, cur):
+        await _mk_user(maker, BASE_TG + 98, height_cm=180, weight_kg=80, age=25, ai_profile={"goal": "recomp"})
+        cur["tg"] = BASE_TG + 98
+        modes = (await c.get("/workouts/modes")).json()["modes"]
+        plan = (await c.get("/workouts/today?mode=middle")).json()
+        assert modes["middle"]["total"] == plan["total_exercises"]
+        assert modes["middle"]["sets"] == sum(e["working_sets_count"] for e in plan["exercises"])
 
     run(t)

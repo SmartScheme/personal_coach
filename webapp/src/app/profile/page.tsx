@@ -49,7 +49,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
       .then(([profile, arch, cfg]) => {
-        setPayme({ limits: cfg.free_limits ?? {}, launch: !!cfg.launch_offer && cfg.region === 'UZ', card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
+        setPayme({ limits: cfg.free_limits ?? {}, launch: !!cfg.launch_offer, card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
@@ -296,8 +296,8 @@ export default function ProfilePage() {
 
       {/* Paywall / Obuna Modali */}
       {showPaywall && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-lime-500/40 p-5 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl text-left">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[70]">
+          <div className="bg-slate-900 border border-lime-500/40 p-5 rounded-3xl max-w-sm w-full space-y-4 shadow-2xl text-left max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
             <div className="flex justify-between items-start">
               <div>
                 <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">

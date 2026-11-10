@@ -110,6 +110,7 @@ export default function WorkoutPage() {
   const [liveOpen, setLiveOpen] = useState(false);
   const [editStrength, setEditStrength] = useState<{ experience: string; records: Record<string, number> } | null | undefined>(undefined);
   const [editDays, setEditDays] = useState<number[] | null>(null);
+  const [tier, setTier] = useState<string | null>(null);
   const [program, setProgram] = useState<{ style: string; day: string; finisher: string | null; daily_steps: number | null } | null>(null);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
@@ -127,6 +128,7 @@ export default function WorkoutPage() {
         setTargetRpe(data.target_rpe);
         setProgram(data.program ?? null);
         setStrengthSet(data.strength_set !== false);
+        setTier(data.athlete_tier ?? null);
         setLoadState('ready');
       })
       .catch((e) => {
@@ -297,6 +299,7 @@ export default function WorkoutPage() {
       <StrengthSetup
         initial={editStrength ?? null}
         initialDays={editDays}
+        tier={tier}
         onSaved={() => {
           setEditStrength(undefined);
           setStrengthSet(true);

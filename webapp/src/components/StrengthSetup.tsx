@@ -22,9 +22,10 @@ const LIFTS = [
 ];
 
 // Boshlang'ich vaznlar shunga qarab hisoblanadi; keyin har mashg'ulotda avtomatik oshib boradi
-export function StrengthSetup({ initial, initialDays, onSaved }: { initial?: { experience: string; records: Record<string, number> } | null; initialDays?: number[] | null; onSaved: () => void }) {
+export function StrengthSetup({ initial, initialDays, tier, onSaved }: { initial?: { experience: string; records: Record<string, number> } | null; initialDays?: number[] | null; tier?: string | null; onSaved: () => void }) {
   const { t } = useI18n();
-  const [level, setLevel] = useState<string>(initial?.experience ?? '');
+  // sozlash formasida "Zaldagi tajribangiz" allaqachon so'ralgan — qayta so'ramaslik uchun shundan oldindan tanlanadi
+  const [level, setLevel] = useState<string>(initial?.experience ?? ({ rookie: 'new', warrior: 'some', titan: 'experienced' } as Record<string, string>)[tier ?? ''] ?? '');
   const [records, setRecords] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(initial?.records ?? {}).map(([k, v]) => [k, String(v)])),
   );

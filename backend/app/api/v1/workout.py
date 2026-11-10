@@ -61,16 +61,16 @@ async def _last_weights(db: AsyncSession, user: User) -> dict:
 
 
 @router.get("/modes")
-async def get_modes(user: User = Depends(get_current_user)):
-    """Foydalanuvchi darajasi (Rookie/Warrior/Titan) uchun 4 rejimning haqiqiy mashq/set soni."""
+async def get_modes(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Har rejimda bugungi rejaning haqiqiy mashq va set soni (ModeSelector tavsifi rejaga mos bo'lsin)."""
+    completed = await _completed_count(db, user)
     matrix = TIER_DIFFICULTY_MATRIX[user.athlete_tier]
-    return {
-        "tier": user.athlete_tier.value,
-        "modes": {
-            mode.value: {"total": v["total"], "sets": v["total"] * v["working_sets"], "reps": v["reps"], "rest": v["rest"], "rpe": v["rpe"]}
-            for mode, v in matrix.items()
-        },
-    }
+    modes = {}
+    for mode, v in matrix.items():
+        plan = await _build_plan(db, user, mode, completed)
+        modes[mode.value] = {"total": plan["total_exercises"], "sets": sum(e["working_sets_count"] for e in plan["exercises"]),
+                             "reps": v["reps"], "rest": plan["rest_seconds"], "rpe": v["rpe"]}
+    return {"tier": user.athlete_tier.value, "modes": modes}
 
 
 @router.get("/today")
