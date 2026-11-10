@@ -40,7 +40,7 @@ export default function ProfilePage() {
   const [matchPct, setMatchPct] = useState<number | null>(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [payme, setPayme] = useState<{ enabled: boolean; card: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, card: false, price: 0, stars: 0, headline: '', trial: false });
+  const [payme, setPayme] = useState<{ enabled: boolean; card: boolean; launch: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, card: false, launch: false, price: 0, stars: 0, headline: '', trial: false });
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
@@ -48,7 +48,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
       .then(([profile, arch, cfg]) => {
-        setPayme({ card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
+        setPayme({ launch: !!cfg.launch_offer && cfg.region === 'UZ', card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
@@ -327,6 +327,11 @@ export default function ProfilePage() {
             </div>
 
             {/* Narxlar */}
+            {payme.launch && (
+              <div className="bg-lime-400/10 border border-lime-400/30 rounded-xl px-3 py-2 text-xs text-lime-200">
+                🎉 <strong>{t('Birinchi mijozlarimiz uchun maxsus narx')}</strong> — {t('keyinroq narx oshadi.')}
+              </div>
+            )}
             <div className="bg-slate-950 border border-slate-800 p-3 rounded-2xl flex justify-between items-center">
               <div>
                 <span className="text-xs text-slate-400 block">{t("Oylik obuna narxi:")}</span>

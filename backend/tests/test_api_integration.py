@@ -309,7 +309,10 @@ def test_humo_card_flow_unique_amounts_auto_match_and_admin(monkeypatch):
         assert (await c.post("/payments/card/order")).json()["order_id"] == o1["order_id"]  # ochiq buyurtma qayta ishlatiladi
         cur["tg"] = BASE_TG + 91
         o2 = (await c.post("/payments/card/order")).json()
-        assert o1["amount_uzs"] != o2["amount_uzs"] and 69000 < o1["amount_uzs"] < 70000
+        assert o1["amount_uzs"] != o2["amount_uzs"] and settings.PRO_PRICE_UZS < o1["amount_uzs"] < settings.PRO_PRICE_UZS + 1000
+        cfg = (await c.get("/payments/config")).json()
+        if cfg["region"] == "UZ":  # ko'rsatilgan narx karta summasi bilan bir xil manbadan
+            assert cfg["pricing"]["amount_str"] == f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ") and cfg["launch_offer"] is True
         assert (await c.get(f"/payments/card/{o1['order_id']}")).status_code == 404  # boshqa odamning buyurtmasi
 
         # foydalanuvchi "To'ladim" — admin ✅/❌ tugmasi bilan xabar oladi

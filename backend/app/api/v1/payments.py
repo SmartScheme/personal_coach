@@ -22,11 +22,18 @@ from app.services.region_engine import REGION_CONFIGS
 router = APIRouter()
 
 
+def _pricing(user: User) -> dict:
+    p = REGION_CONFIGS[user.region]["pricing"].model_dump()
+    if user.region.value == "UZ":  # so'mdagi narx bitta joyda: PRO_PRICE_UZS (karta va Payme summasi ham shundan)
+        p["amount_str"] = f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ")
+    return p
+
+
 @router.get("/config")
 async def get_payment_config(user: User = Depends(get_current_user)):
     """
     Foydalanuvchi mintaqasiga qarab narxlarni chiqaradi:
-    - O'zbekiston: 69,000 so'm (Payme, Click, Stars)
+    - O'zbekiston: PRO_PRICE_UZS so'm (karta, Payme, Stars)
     - MDH: 690 ₽ (YooKassa, Stars)
     - Global: $12.99 (Telegram Stars, Stripe)
     """
@@ -35,7 +42,8 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "is_pro": pro_active(user),
         "pro_expires_at": user.pro_expires_at.isoformat() if user.pro_expires_at else None,
         "subscription_tier": user.subscription_tier.value,
-        "pricing": REGION_CONFIGS[user.region]["pricing"].model_dump(),
+        "pricing": _pricing(user),
+        "launch_offer": settings.PRO_LAUNCH_OFFER,
         "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
         "price_uzs": settings.PRO_PRICE_UZS,
         "trial_available": (not user.trial_used) and not pro_active(user),

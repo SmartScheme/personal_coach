@@ -697,6 +697,8 @@ const ru: Record<string, string> = {
   "Yangi buyurtma": "Новый заказ",
   "Karta orqali to'lov hali sozlanmagan": "Оплата картой ещё не настроена",
   "Buyurtma yopilgan. Yangisini oching.": "Заказ закрыт. Откройте новый.",
+  "Birinchi mijozlarimiz uchun maxsus narx": "Специальная цена для первых клиентов",
+  "keyinroq narx oshadi.": "позже цена вырастет.",
 };
 
 const en: Record<string, string> = {
@@ -1391,6 +1393,8 @@ const en: Record<string, string> = {
   "Yangi buyurtma": "New order",
   "Karta orqali to'lov hali sozlanmagan": "Card payment isn't set up yet",
   "Buyurtma yopilgan. Yangisini oching.": "This order is closed. Open a new one.",
+  "Birinchi mijozlarimiz uchun maxsus narx": "Special price for our first customers",
+  "keyinroq narx oshadi.": "the price will go up later.",
 };
 
 export const TRANSLATIONS: Record<'ru' | 'en', Record<string, string>> = { ru, en };

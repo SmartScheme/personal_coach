@@ -21,7 +21,7 @@ REGION_CONFIGS: Dict[RegionCode, Dict[str, Any]] = {
     RegionCode.UZ: {
         "pricing": RegionPricing(
             currency="UZS",
-            amount_str="69,000 so'm",
+            amount_str="67 000 so'm",  # haqiqiy qiymat: settings.PRO_PRICE_UZS
             stars_price=250, # Telegram Stars muqobili (~$5)
             allowed_payment_methods=["payme", "click", "telegram_stars"]
         ),

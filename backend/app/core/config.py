@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     BOT_USERNAME: str = "peak_coach_bot"
     WEBAPP_URL: str = "https://tma.peakcoach.ai"
     WEBHOOK_SECRET: str = "change-me-in-production"  # Telegram webhook secret_token (A-Z a-z 0-9 _ -)
-    PRO_PRICE_UZS: int = 69000  # PRO / oy (Payme, so'mda)
+    PRO_PRICE_UZS: int = 67000  # PRO / oy (Payme va karta, so'mda)
+    PRO_LAUNCH_OFFER: bool = True  # "Birinchi mijozlar uchun maxsus narx" belgisi; narx oshganda false qiling
     PRO_STARS_PRICE: int = 250  # PRO / oy (Telegram Stars)
     PRO_DAYS: int = 30
 

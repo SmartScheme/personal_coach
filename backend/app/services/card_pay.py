@@ -1,6 +1,6 @@
 """Humo kartaga to'g'ridan-to'g'ri o'tkazma orqali PRO.
 
-Har buyurtmaga o'ziga xos summa beriladi (69 000 + 1..999 so'm), shuning uchun bankdan kelgan "kartaga tushdi" xabaridagi
+Har buyurtmaga o'ziga xos summa beriladi (PRO_PRICE_UZS + 1..999 so'm), shuning uchun bankdan kelgan "kartaga tushdi" xabaridagi
 summa qaysi buyurtmaga tegishli ekanini aniq ko'rsatadi. Tasdiqlash ikki yo'l bilan:
   1) avtomatik — bank xabari (SMS Forwarder / bildirishnoma boti) /payments/card/notify ga uzatiladi, summa mos kelsa PRO yoqiladi;
   2) qo'lda — foydalanuvchi "To'ladim" bosganda admin Telegram'da ✅/❌ tugmasini oladi.
