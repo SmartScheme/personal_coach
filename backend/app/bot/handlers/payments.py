@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
+from aiogram.types import CallbackQuery, LabeledPrice, Message, PreCheckoutQuery
 from aiogram.filters import Command
 import logging
 
@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.database import async_session_maker
 from app.db.models import PaymentOrder, User
 from app.services.billing import grant_pro, start_trial
+from app.services.card_pay import OPEN_STATES, admin_ids, confirm
 from app.services.messages import msg
 
 log = logging.getLogger(__name__)
@@ -69,3 +70,39 @@ async def handle_successful_payment(message: Message):
         lang = user.lang
         await session.commit()
     await message.answer(msg("pro_ok", lang))
+
+
+@router.callback_query(F.data.regexp(r"^card_(ok|no):\d+$"))
+async def handle_card_decision(callback: CallbackQuery):
+    """Admin karta to'lovini qo'lda tasdiqlaydi yoki rad etadi (bank ilovasida summani ko'rib)."""
+    if callback.from_user.id not in admin_ids():
+        await callback.answer("Ruxsat yo'q", show_alert=True)
+        return
+    action, oid = callback.data[5:].split(":")
+    async with async_session_maker() as session:
+        order = await session.get(PaymentOrder, int(oid), with_for_update=True)
+        if not order or order.provider != "card" or order.state not in OPEN_STATES:
+            await callback.answer(f"Allaqachon yopilgan: {order.state if order else '—'}", show_alert=True)
+            return
+        user = None
+        if action == "ok":
+            user = await confirm(session, order)
+        else:
+            order.state = "cancelled"
+            user = await session.get(User, order.user_id) if order.user_id else None
+        tg_id, lang = (user.tg_id, user.lang) if user else (None, "uz")
+        await session.commit()
+    if tg_id:
+        try:
+            await callback.bot.send_message(tg_id, msg("pro_ok" if action == "ok" else "card_rejected", lang))
+        except Exception:
+            log.exception("card decision notify failed")
+    await callback.answer("✅ PRO yoqildi" if action == "ok" else "❌ Rad etildi")
+    note = "\n\n✅ Tasdiqlandi" if action == "ok" else "\n\n❌ Rad etildi"
+    try:
+        if callback.message.photo:
+            await callback.message.edit_caption(caption=(callback.message.caption or "") + note)
+        else:
+            await callback.message.edit_text((callback.message.text or "") + note)
+    except Exception:
+        pass

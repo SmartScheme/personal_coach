@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # Payments
+    # Humo kartaga to'g'ridan-to'g'ri o'tkazma (karta bo'sh bo'lsa bu usul o'chiq)
+    HUMO_CARD_NUMBER: Optional[str] = None
+    HUMO_CARD_HOLDER: Optional[str] = None
+    ADMIN_TG_IDS: str = ""  # vergul bilan: karta to'lovlarini tasdiqlaydigan Telegram ID'lar
+    CARD_NOTIFY_SECRET: Optional[str] = None  # bank xabarini uzatuvchi (SMS Forwarder) uchun maxfiy kalit
     PAYME_MERCHANT_ID: Optional[str] = None
     PAYME_SECRET_KEY: Optional[str] = None
     CLICK_SERVICE_ID: Optional[str] = None

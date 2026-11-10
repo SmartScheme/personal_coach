@@ -17,6 +17,7 @@ import { ProgressPhotos } from '@/components/ProgressPhotos';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { SchedulePicker } from '@/components/SchedulePicker';
 import { PlanCard, Plan } from '@/components/PlanCard';
+import { CardCheckout } from '@/components/CardCheckout';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -39,7 +40,7 @@ export default function ProfilePage() {
   const [matchPct, setMatchPct] = useState<number | null>(0);
   const [scan, setScan] = useState<any>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [payme, setPayme] = useState<{ enabled: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, price: 0, stars: 0, headline: '', trial: false });
+  const [payme, setPayme] = useState<{ enabled: boolean; card: boolean; price: number; stars: number; headline: string; trial: boolean }>({ enabled: false, card: false, price: 0, stars: 0, headline: '', trial: false });
 
   const save = (params: Record<string, string>) =>
     apiPost(`/users/update-settings?${new URLSearchParams(params)}`).catch((e) => console.error('save failed', e));
@@ -47,7 +48,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([api('/users/profile'), api('/users/archetypes'), api('/payments/config')])
       .then(([profile, arch, cfg]) => {
-        setPayme({ trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
+        setPayme({ card: !!cfg.card_enabled, trial: cfg.trial_available, enabled: cfg.payme_enabled && cfg.region === 'UZ', price: cfg.price_uzs, stars: cfg.pricing.stars_price, headline: cfg.pricing.amount_str });
         setMe(profile.user);
         setUnitSystem(profile.user.unit_system);
         setLang(profile.user.lang);
@@ -348,6 +349,15 @@ export default function ProfilePage() {
                 >
                   🎁 {t('1 haftalik bepul PRO ni boshlash')}
                 </button>
+              )}
+              {payme.card && (
+                <CardCheckout
+                  onPaid={() => {
+                    setMe((m) => (m ? { ...m, is_pro: true } : m));
+                    setPayme((p) => ({ ...p, trial: false }));
+                    setShowPaywall(false);
+                  }}
+                />
               )}
               {payme.enabled && (
                 <button

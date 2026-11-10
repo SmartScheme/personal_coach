@@ -282,3 +282,73 @@ def test_stars_payment_grants_pro_once_and_checkout_validates(monkeypatch):
             assert u.is_pro and u.pro_expires_at == exp1
 
     run(t)
+
+
+def test_humo_card_flow_unique_amounts_auto_match_and_admin(monkeypatch):
+    async def t(c, maker, cur):
+        from types import SimpleNamespace as NS
+
+        from app.api.v1 import payments as pay_api
+        from app.bot.handlers import payments as pb
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "HUMO_CARD_NUMBER", "9860000000000000")
+        monkeypatch.setattr(settings, "ADMIN_TG_IDS", "555")
+        monkeypatch.setattr(settings, "CARD_NOTIFY_SECRET", "s3cret")
+        sent = []
+
+        async def fake_send_message(chat_id, text, **kw):
+            sent.append((chat_id, text))
+
+        monkeypatch.setattr(pay_api.bot, "send_message", fake_send_message)
+        a = await _mk_user(maker, BASE_TG + 90)
+        await _mk_user(maker, BASE_TG + 91)
+
+        cur["tg"] = BASE_TG + 90
+        o1 = (await c.post("/payments/card/order")).json()
+        assert (await c.post("/payments/card/order")).json()["order_id"] == o1["order_id"]  # ochiq buyurtma qayta ishlatiladi
+        cur["tg"] = BASE_TG + 91
+        o2 = (await c.post("/payments/card/order")).json()
+        assert o1["amount_uzs"] != o2["amount_uzs"] and 69000 < o1["amount_uzs"] < 70000
+        assert (await c.get(f"/payments/card/{o1['order_id']}")).status_code == 404  # boshqa odamning buyurtmasi
+
+        # foydalanuvchi "To'ladim" — admin ✅/❌ tugmasi bilan xabar oladi
+        assert (await c.post(f"/payments/card/{o2['order_id']}/paid")).json()["state"] == "claimed"
+        assert any(chat == 555 and str(o2["amount_uzs"]) in text.replace(" ", "") for chat, text in sent)
+
+        # bank xabari: kalitsiz rad, chiqim xabari hisoblanmaydi, kirim — PRO avtomatik
+        assert (await c.post("/payments/card/notify", content="x")).status_code == 403
+        r = await c.post("/payments/card/notify?secret=s3cret", content=f"Списание {o1['amount_uzs']} UZS")
+        assert r.json()["matched"] == []
+        r = await c.post("/payments/card/notify", headers={"X-Notify-Secret": "s3cret"},
+                         json={"from": "CardXabar", "text": f"Пополнение ➕ {o1['amount_uzs'] // 1000} {o1['amount_uzs'] % 1000:03d}.00 UZS HUMO *0000"})
+        assert r.json()["matched"] == [o1["order_id"]]
+        cur["tg"] = BASE_TG + 90
+        assert (await c.get("/payments/config")).json()["is_pro"] is True
+        r = await c.post("/payments/card/notify?secret=s3cret", content=f"Пополнение {o1['amount_uzs']} UZS")
+        assert r.json()["matched"] == []  # takroriy xabar PRO'ni ikki marta bermaydi
+
+        # admin qo'lda: begona odam bosa olmaydi, admin tasdiqlaydi
+        monkeypatch.setattr(pb, "async_session_maker", maker)
+        answers = []
+
+        async def answer(*x, **k):
+            answers.append(x)
+
+        async def noop(*x, **k):
+            return None
+
+        cb = lambda uid, data: NS(from_user=NS(id=uid), data=data, answer=answer, bot=NS(send_message=noop),  # noqa: E731
+                                  message=NS(photo=None, text="t", caption=None, edit_text=noop, edit_caption=noop))
+        await pb.handle_card_decision(cb(BASE_TG + 91, f"card_ok:{o2['order_id']}"))
+        cur["tg"] = BASE_TG + 91
+        assert (await c.get("/payments/config")).json()["is_pro"] is False
+        await pb.handle_card_decision(cb(555, f"card_ok:{o2['order_id']}"))
+        assert (await c.get("/payments/config")).json()["is_pro"] is True
+        async with maker() as s:
+            for oid in (o1["order_id"], o2["order_id"]):
+                (await s.get(PaymentOrder, oid)).amount_tiyin = 7777  # test tozalashi uchun
+            await s.commit()
+        assert a
+
+    run(t)

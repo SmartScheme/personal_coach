@@ -116,3 +116,16 @@ def test_barcode_variants_and_kj_energy():
     assert _variants("0012345678905") == ["0012345678905", "012345678905"]
     assert _per100({"energy-kj_100g": 418.4, "proteins_100g": 3})["kcal"] == 100
     assert _per100({}) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("🟢 Пополнение\n➕ 69 037.00 UZS\n💳 HUMOCARD *1234\n🕓 10.11.26 14:02", [69037]),
+    ("Popolnenie: 69037,00 UZS karta ****1234 balans 1 250 000,00 UZS", [69037, 1250000]),
+    ("Kartangizga 69 037 so'm tushdi", [69037]),
+    ("Списание 69 037.00 UZS, покупка в магазине", []),  # chiqim — hisoblanmaydi
+    ("Kod: 123456", []),  # valyuta yo'q — summa emas
+])
+def test_card_notification_parser(text, expected):
+    from app.services.card_pay import parse_credit_amounts
+
+    assert parse_credit_amounts(text) == expected

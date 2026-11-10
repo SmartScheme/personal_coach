@@ -1,7 +1,11 @@
+from typing import Optional
 from aiogram.types import LabeledPrice
 import base64
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+import hmac
+import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.bot_instance import bot
@@ -11,6 +15,8 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
 from app.services.billing import start_trial
+from app.services.card_pay import ORDER_TTL, admin_ids, card_enabled, create_order, match_notification
+from app.services.messages import msg
 from app.services.region_engine import REGION_CONFIGS
 
 router = APIRouter()
@@ -33,6 +39,7 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
         "price_uzs": settings.PRO_PRICE_UZS,
         "trial_available": (not user.trial_used) and not pro_active(user),
+        "card_enabled": card_enabled(),
     }
 
 
@@ -70,3 +77,106 @@ async def create_payme_checkout(user: User = Depends(get_current_user), db: Asyn
     params = f"m={settings.PAYME_MERCHANT_ID};ac.order_id={order.id};a={order.amount_tiyin};l={user.lang}"
     host = "checkout.paycom.uz" if settings.ENVIRONMENT == "production" else "checkout.test.paycom.uz"
     return {"checkout_url": f"https://{host}/{base64.b64encode(params.encode()).decode()}", "order_id": order.id}
+
+
+# --- Humo kartaga o'tkazma ---
+log = logging.getLogger(__name__)
+
+
+def _card_view(o: PaymentOrder) -> dict:
+    return {
+        "order_id": o.id, "amount_uzs": o.amount_tiyin // 100, "state": o.state,
+        "card_number": settings.HUMO_CARD_NUMBER, "card_holder": settings.HUMO_CARD_HOLDER,
+        "expires_at": (o.created_at + ORDER_TTL).isoformat(),
+    }
+
+
+async def _notify(chat_id: int, text: str, **kw) -> None:
+    try:
+        await bot.send_message(chat_id, text, **kw)
+    except Exception:
+        log.exception("card payment notify failed: %s", chat_id)
+
+
+def _admin_kb(order_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ Pul tushdi", callback_data=f"card_ok:{order_id}"),
+        InlineKeyboardButton(text="❌ Tushmadi", callback_data=f"card_no:{order_id}"),
+    ]])
+
+
+async def _my_card_order(db: AsyncSession, user: User, order_id: int) -> PaymentOrder:
+    o = await db.get(PaymentOrder, order_id, with_for_update=True)
+    if not o or o.provider != "card" or o.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Buyurtma topilmadi")
+    return o
+
+
+@router.post("/card/order", dependencies=[Depends(rate_limit("checkout", 10))])
+async def card_order(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Kartaga o'tkazma uchun o'ziga xos summa (masalan 69 037 so'm): bank xabaridagi summa buyurtmani aniq topadi."""
+    if not card_enabled():
+        raise HTTPException(status_code=503, detail="Karta orqali to'lov hali sozlanmagan")
+    order = await create_order(db, user)
+    await db.commit()
+    return _card_view(order)
+
+
+@router.get("/card/{order_id}")
+async def card_status(order_id: int, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    o = await _my_card_order(db, user, order_id)
+    return {**_card_view(o), "is_pro": pro_active(user)}
+
+
+@router.post("/card/{order_id}/paid", dependencies=[Depends(rate_limit("card_paid", 5))])
+async def card_paid(order_id: int, file: Optional[UploadFile] = File(None), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Foydalanuvchi "To'ladim" dedi: bank xabari kelmaguncha admin qo'lda tasdiqlay oladi. Chek faqat adminga ko'rsatiladi, saqlanmaydi."""
+    o = await _my_card_order(db, user, order_id)
+    if o.state == "paid":
+        return _card_view(o)
+    if o.state != "pending":
+        raise HTTPException(status_code=409, detail="Buyurtma yopilgan. Yangisini oching.")
+    o.state = "claimed"
+    await db.commit()
+    receipt = None
+    if file is not None:
+        from app.api.v1.nutrition import read_image_upload
+
+        receipt = (await read_image_upload(file)).getvalue()
+    caption = (f"💳 Karta to'lovi #{o.id}\n{user.full_name} (tg {user.tg_id})\nSumma: {o.amount_tiyin // 100:,} so'm".replace(",", " ")
+               + "\nBank ilovasida shu summa tushganini tekshiring.")
+    for admin in admin_ids():
+        try:
+            if receipt:
+                await bot.send_photo(admin, BufferedInputFile(receipt, "chek.jpg"), caption=caption, reply_markup=_admin_kb(o.id))
+            else:
+                await bot.send_message(admin, caption, reply_markup=_admin_kb(o.id))
+        except Exception:
+            log.exception("admin notify failed")
+    return _card_view(o)
+
+
+@router.post("/card/notify")
+async def card_notify(request: Request, db: AsyncSession = Depends(get_db)):
+    """Bank "kartaga tushdi" xabarini qabul qiladi (SMS Forwarder / iPhone Shortcuts). Kalit: X-Notify-Secret yoki ?secret=."""
+    secret = settings.CARD_NOTIFY_SECRET
+    supplied = request.headers.get("X-Notify-Secret") or request.query_params.get("secret") or ""
+    if not secret or not hmac.compare_digest(supplied, secret):
+        raise HTTPException(status_code=403, detail="forbidden")
+    raw = (await request.body())[:4000].decode("utf-8", "ignore")
+    try:
+        import json
+
+        data = json.loads(raw)
+        text = " ".join(str(v) for v in data.values()) if isinstance(data, dict) else str(data)
+    except ValueError:
+        text = raw
+    orders = await match_notification(db, text)
+    await db.commit()
+    for o in orders:
+        u = await db.get(User, o.user_id) if o.user_id else None
+        if u:
+            await _notify(u.tg_id, msg("pro_ok", u.lang))
+        for admin in admin_ids():
+            await _notify(admin, f"✅ Avto-tasdiq: #{o.id}, {o.amount_tiyin // 100} so'm — PRO yoqildi")
+    return {"matched": [o.id for o in orders]}
