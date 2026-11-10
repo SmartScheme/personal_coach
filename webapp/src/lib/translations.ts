@@ -709,6 +709,10 @@ const ru: Record<string, string> = {
   "bepul: kuniga {n} ta xabar": "бесплатно: {n} сообщений в день",
   "Tana skani va oldin/keyin taqqoslash": "Скан тела и сравнение до/после",
   "bepul: oyiga {n} ta": "бесплатно: {n} в месяц",
+  "Keyingi mashqingiz tayyor:": "Ваша следующая тренировка готова:",
+  "ta mashq yana": "упражнений ещё",
+  "Ishchi vaznlar oxirgi natijangizdan hisoblangan — PRO bilan ochiladi.": "Рабочие веса рассчитаны по вашему последнему результату — откроются с PRO.",
+  "kuniga ~{n} so‘m": "~{n} сум в день",
 };
 
 const en: Record<string, string> = {
@@ -1415,6 +1419,10 @@ const en: Record<string, string> = {
   "bepul: kuniga {n} ta xabar": "free: {n} messages a day",
   "Tana skani va oldin/keyin taqqoslash": "Body scan and before/after comparison",
   "bepul: oyiga {n} ta": "free: {n} a month",
+  "Keyingi mashqingiz tayyor:": "Your next workout is ready:",
+  "ta mashq yana": "more exercises",
+  "Ishchi vaznlar oxirgi natijangizdan hisoblangan — PRO bilan ochiladi.": "Working weights are calculated from your last result — unlocked with PRO.",
+  "kuniga ~{n} so‘m": "~{n} so'm a day",
 };
 
 export const TRANSLATIONS: Record<'ru' | 'en', Record<string, string>> = { ru, en };

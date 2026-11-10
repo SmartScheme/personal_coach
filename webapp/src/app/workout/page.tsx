@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PlanTeaser } from '@/components/PlanTeaser';
 import { muscleLabel } from '@/lib/muscles';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { useI18n } from '@/lib/i18n';
@@ -316,7 +317,10 @@ export default function WorkoutPage() {
             {t("Bugun uchun mashq topilmadi. Botda /start orqali jihoz yoki jarohat sozlamasini o'zgartiring.")}
           </p>
         ) : (
-          <ErrorCard error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+          <>
+            {loadState === 'paywall' && <PlanTeaser />}
+            <ErrorCard error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+          </>
         )}
       </div>
     );

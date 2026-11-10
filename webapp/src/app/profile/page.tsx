@@ -18,6 +18,7 @@ import { DeleteAccount } from '@/components/DeleteAccount';
 import { SchedulePicker } from '@/components/SchedulePicker';
 import { PlanCard, Plan } from '@/components/PlanCard';
 import { CardCheckout } from '@/components/CardCheckout';
+import { PlanTeaser } from '@/components/PlanTeaser';
 import { InspirationCard } from '@/components/InspirationCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
@@ -322,6 +323,8 @@ export default function ProfilePage() {
               ))}
             </div>
 
+            <PlanTeaser />
+
             {/* Narxlar */}
             {payme.launch && (
               <div className="bg-lime-400/10 border border-lime-400/30 rounded-xl px-3 py-2 text-xs text-lime-200">
@@ -332,6 +335,9 @@ export default function ProfilePage() {
               <div>
                 <span className="text-xs text-slate-400 block">{t("Oylik obuna narxi:")}</span>
                 <span className="text-lg font-black text-white">{payme.headline}</span>
+                {payme.price > 0 && payme.headline.includes("so'm") && (
+                  <span className="block text-[11px] text-lime-300">{t('kuniga ~{n} so‘m', { n: String(Math.round(payme.price / 30 / 100) * 100).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') })}</span>
+                )}
               </div>
               <div className="text-right">
                 <span className="text-xs text-amber-400 font-bold flex items-center gap-1 justify-end">

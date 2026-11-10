@@ -86,7 +86,20 @@ async def get_today_workout(
     completed = await _completed_count(db, user)
     if not pro_active(user) and completed >= 1:
         raise HTTPException(status_code=402, detail="paywall: PRO required")
+    return await _build_plan(db, user, mode, completed)
 
+
+@router.get("/preview")
+async def preview_next_workout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Yopiq reja oldida ko'rsatiladigan haqiqiy keyingi mashq (nomlar, set × takror). Ishchi vaznlar faqat PRO'da."""
+    plan = await _build_plan(db, user, DifficultyMode.MIDDLE, await _completed_count(db, user))
+    return {
+        "style": plan["program"]["style"], "day": plan["program"]["day"], "total": plan["total_exercises"],
+        "exercises": [{"name": e["exercise_name"], "sets": e["working_sets_count"], "reps": e["reps_range"]} for e in plan["exercises"][:4]],
+    }
+
+
+async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, completed: int) -> dict:
     tier, lang = user.athlete_tier, user.lang
     program = program_for(user.archetype_id)
     day = todays_day(program, completed)

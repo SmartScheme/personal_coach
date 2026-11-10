@@ -68,12 +68,34 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
             await _send(u.tg_id, text)
 
 
+STATS_TEXT = {
+    "uz": ("📊 Sizning natijangiz: ", "{n} ta mashq", "🔥 {n} kunlik streak", "{n} ta ovqat yozildi"),
+    "ru": ("📊 Ваш результат: ", "тренировок: {n}", "🔥 серия {n} дн.", "записано блюд: {n}"),
+    "en": ("📊 Your progress: ", "{n} workouts", "🔥 {n}-day streak", "{n} meals logged"),
+}
+
+
+async def _stats_line(session, u: User) -> str:
+    """Haqiqiy ko'rsatkichlar: yo'qotish hissi uydirma raqamdan emas, foydalanuvchining o'z natijasidan."""
+    from sqlalchemy import func
+
+    from app.db.models import MealLog, WorkoutSession
+
+    workouts = (await session.execute(select(func.count()).select_from(WorkoutSession).where(
+        WorkoutSession.user_id == u.id, WorkoutSession.is_completed.is_(True)))).scalar_one()
+    meals = (await session.execute(select(func.count()).select_from(MealLog).where(MealLog.user_id == u.id))).scalar_one()
+    head, w, s, m = STATS_TEXT.get(u.lang, STATS_TEXT["uz"])
+    parts = [p.format(n=n) for p, n in ((w, workouts), (s, u.current_streak_days or 0), (m, meals)) if n]
+    return head + " • ".join(parts) + "\n\n" if parts else ""
+
+
 async def send_pro_expiry_notices() -> None:
     """Kuniga bir marta: tugashiga 24 soatdan kam qolganlarga eslatma; muddati o'tganlarni FREE ga o'tkazib, "PRO tugadi" xabari.
     is_pro=False qilingani uchun "tugadi" xabari bir martagina boradi (server bir necha kun o'chiq bo'lsa ham o'tkazib yuborilmaydi)."""
     from datetime import timedelta, timezone
 
     now = datetime.now(timezone.utc)
+    per_day = f"{round(settings.PRO_PRICE_UZS / settings.PRO_DAYS, -2):,.0f}".replace(",", " ")
     async with async_session_maker() as session:
         ending = (await session.execute(
             select(User).where(User.is_pro.is_(True), User.pro_expires_at > now, User.pro_expires_at <= now + timedelta(days=1))
@@ -81,10 +103,11 @@ async def send_pro_expiry_notices() -> None:
         ended = (await session.execute(
             select(User).where(User.is_pro.is_(True), User.pro_expires_at <= now).with_for_update()
         )).scalars().all()
-        notes = [(u.tg_id, msg("trial_ending" if u.subscription_tier == SubscriptionTier.TRIAL else "pro_ending", u.lang)) for u in ending]
+        notes = [(u.tg_id, await _stats_line(session, u) + (msg("trial_ending", u.lang, per_day=per_day) if u.subscription_tier == SubscriptionTier.TRIAL else msg("pro_ending", u.lang)))
+                 for u in ending]
         for u in ended:
+            notes.append((u.tg_id, await _stats_line(session, u) + msg("pro_ended", u.lang)))
             u.is_pro, u.subscription_tier = False, SubscriptionTier.FREE
-            notes.append((u.tg_id, msg("pro_ended", u.lang)))
         await session.commit()
     for tg_id, text in notes:
         await _send(tg_id, text)

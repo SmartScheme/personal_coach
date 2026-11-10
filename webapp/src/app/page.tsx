@@ -7,6 +7,7 @@ import { Flame, Dumbbell, ChevronRight, Check, Swords, Clock, Camera, Lock, Plus
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PlanTeaser } from '@/components/PlanTeaser';
 import { AvatarCard } from '@/components/AvatarCard';
 import { StrengthChart } from '@/components/StrengthChart';
 import { DailyHabits } from '@/components/DailyHabits';
@@ -152,6 +153,7 @@ export default function Dashboard() {
               <Lock className="w-5 h-5" /> {t('Bepul mashq bajarildi')}
             </h2>
             <p className="text-sm font-medium opacity-80 mt-1">{t('Har kungi reja uchun PRO ni yoqing yoki 1 haftalik bepul sinovni boshlang.')}</p>
+            <div className="mt-3"><PlanTeaser dark /></div>
             <Link href="/profile?pro=1" className="mt-4 w-full min-h-[52px] rounded-2xl bg-slate-950 text-lime-300 font-black flex items-center justify-center gap-2 active:scale-[0.98] transition">
               {t('PRO ni ochish')} <ChevronRight className="w-5 h-5" />
             </Link>

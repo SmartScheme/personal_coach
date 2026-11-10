@@ -244,14 +244,18 @@ def test_pro_expiry_notices_and_downgrade(monkeypatch):
         await _mk_user(maker, BASE_TG + 72, is_pro=True, subscription_tier=SubscriptionTier.PRO, pro_expires_at=now + timedelta(hours=10))
         sent = []
 
+        texts = {}
+
         async def fake_send(tg_id, text):
             sent.append(tg_id)
+            texts[tg_id] = text
 
         monkeypatch.setattr(scheduler, "_send", fake_send)
         monkeypatch.setattr(scheduler, "async_session_maker", maker)
         await _mk_user(maker, BASE_TG + 73, is_pro=True, subscription_tier=SubscriptionTier.PRO, pro_expires_at=now - timedelta(hours=2))
         await scheduler.send_pro_expiry_notices()
         mine = sorted(x for x in sent if BASE_TG <= x < BASE_TG + 100)
+        assert "so'm" in texts[BASE_TG + 70] and "{per_day}" not in texts[BASE_TG + 70]  # kunlik narx hisoblangan
         assert mine == [BASE_TG + 70, BASE_TG + 72, BASE_TG + 73]  # 2 ta "ertaga tugaydi" + 1 ta "tugadi"; 3 kun qolgani — yo'q
         async with maker() as s:
             u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 73))).scalar_one()
@@ -404,5 +408,16 @@ def test_free_limits_food_chat_scan_and_pro_unlimited():
         finally:
             for kind in ("food_photo", "chat", "scan"):
                 await r.delete(_key(kind, free.id)[0], _key(kind, pro.id)[0])
+
+    run(t)
+
+
+def test_plan_preview_is_open_for_free_users_without_weights():
+    async def t(c, maker, cur):
+        await _mk_user(maker, BASE_TG + 97, height_cm=180, weight_kg=80, age=25, ai_profile={"goal": "recomp"})
+        cur["tg"] = BASE_TG + 97
+        p = (await c.get("/workouts/preview")).json()
+        assert p["day"] == "Kuch kuni" and 1 <= len(p["exercises"]) <= 4 and p["total"] >= len(p["exercises"])
+        assert set(p["exercises"][0]) == {"name", "sets", "reps"}  # ishchi vaznlar yo'q
 
     run(t)
