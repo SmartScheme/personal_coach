@@ -192,7 +192,7 @@ def test_avatar_levels():
 
 # --- Mahalliy KBJU (AI'siz) ---
 def test_local_food_uzbek_benchmarks():
-    from app.services.local_food import local_food_result
+    from app.services.local_food import local_food_result, parse_meal
 
     plov = local_food_result("1 osh", "uz")
     assert (plov.calories, plov.protein_g) == (820, 24)
@@ -205,7 +205,7 @@ def test_local_food_uzbek_benchmarks():
 
 
 def test_local_food_flags_unknown_items():
-    from app.services.local_food import local_food_result
+    from app.services.local_food import local_food_result, parse_meal
 
     partial = local_food_result("15 dona chuchvara va qatiq", "uz")
     assert partial and "chuchvara" in partial.coach_nutrition_tip
@@ -239,3 +239,12 @@ def test_boss_target_per_tier():
 
     for tier, n in ((AthleteTier.ROOKIE, 7), (AthleteTier.WARRIOR, 8), (AthleteTier.TITAN, 10)):
         assert boss_target(SimpleNamespace(athlete_tier=tier)) == n
+
+
+def test_meal_names_show_grams_and_tip_matches():
+    from app.services.local_food import local_food_result, parse_meal
+
+    m = parse_meal("200g tovuq va 150g guruch")
+    assert m["names"] == ["Tovuq ko'kragi 200 g", "Guruch (pishgan) 150 g"] and m["all_grams"] is True
+    assert "grammlar bo'yicha" in local_food_result("200g tovuq", "uz").coach_nutrition_tip
+    assert "gramm yozing" in local_food_result("2 ta tuxum", "uz").coach_nutrition_tip

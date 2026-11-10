@@ -66,6 +66,7 @@ def parse_meal(text: str, lang: str = "uz") -> Optional[dict]:
     total = {"kcal": 0.0, "p": 0.0, "c": 0.0, "f": 0.0, "g": 0.0}
     names: List[str] = []
     unmatched: List[str] = []
+    all_grams = True
     for seg in _SPLIT.split(_norm(text)):
         matched = False
         for keys, name, portion_g, kcal, p, c, f in DISHES:
@@ -75,6 +76,7 @@ def parse_meal(text: str, lang: str = "uz") -> Optional[dict]:
             if grams:
                 factor = float(grams.group(1).replace(",", ".")) / portion_g
             else:
+                all_grams = False
                 count = _COUNT.search(seg)
                 factor = float(count.group(1).replace(",", ".")) if count else 1.0
             factor = max(0.05, min(factor, 20))  # ortiqcha katta qiymatlardan himoya
@@ -84,15 +86,24 @@ def parse_meal(text: str, lang: str = "uz") -> Optional[dict]:
             total["f"] += f * factor
             total["g"] += portion_g * factor
             shown = _dish_name(name, lang)
-            names.append(shown if factor == 1 else f"{shown} ×{round(factor, 2):g}")
+            if grams:  # user yozgan gramm ko'rinsin ("×1.33" emas)
+                names.append(f"{shown} {round(portion_g * factor):g} g")
+            else:
+                names.append(shown if factor == 1 else f"{shown} ×{round(factor, 2):g}")
             matched = True
             break
         if not matched and re.search(r"[^\W\d_]{3,}", seg):
             unmatched.append(seg.strip())
     if not names:
         return None
-    return {**total, "names": names, "unmatched": unmatched}
+    return {**total, "names": names, "unmatched": unmatched, "all_grams": all_grams}
 
+
+GRAMS_TIPS = {
+    "uz": "Siz yozgan grammlar bo'yicha hisoblandi.",
+    "ru": "Рассчитано по указанным вами граммам.",
+    "en": "Calculated from the grams you entered.",
+}
 
 TIPS = {
     "uz": "Mahalliy baza bo'yicha taxminiy hisob. Aniqroq natija uchun gramm yozing (masalan: 200g tovuq).",
@@ -113,5 +124,5 @@ def local_food_result(text: str, lang: str = "uz", strict: bool = False) -> Opti
         protein_g=round(m["p"], 1),
         carbs_g=round(m["c"], 1),
         fats_g=round(m["f"], 1),
-        coach_nutrition_tip=TIPS.get(lang, TIPS["uz"]) + (f" ⚠️ {', '.join(m['unmatched'])}" if m["unmatched"] else ""),
+        coach_nutrition_tip=(GRAMS_TIPS if m["all_grams"] else TIPS).get(lang, TIPS["uz"]) + (f" ⚠️ {', '.join(m['unmatched'])}" if m["unmatched"] else ""),
     )
