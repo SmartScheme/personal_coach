@@ -151,8 +151,8 @@ export default function Dashboard() {
             <h2 className="text-xl font-black mt-1 flex items-center gap-2">
               <Lock className="w-5 h-5" /> {t('Bepul mashq bajarildi')}
             </h2>
-            <p className="text-sm font-medium opacity-80 mt-1">{t('Har kungi reja uchun PRO ni yoqing yoki 3 kunlik bepul sinovni boshlang.')}</p>
-            <Link href="/profile" className="mt-4 w-full min-h-[52px] rounded-2xl bg-slate-950 text-lime-300 font-black flex items-center justify-center gap-2 active:scale-[0.98] transition">
+            <p className="text-sm font-medium opacity-80 mt-1">{t('Har kungi reja uchun PRO ni yoqing yoki 1 haftalik bepul sinovni boshlang.')}</p>
+            <Link href="/profile?pro=1" className="mt-4 w-full min-h-[52px] rounded-2xl bg-slate-950 text-lime-300 font-black flex items-center justify-center gap-2 active:scale-[0.98] transition">
               {t('PRO ni ochish')} <ChevronRight className="w-5 h-5" />
             </Link>
           </>

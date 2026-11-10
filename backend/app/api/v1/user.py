@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, lock_user
+from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
 from app.services.ai_goal import apply_goal, infer_goal
@@ -82,7 +82,7 @@ async def get_user_profile(
             "unit_system": user.unit_system.value,
             "athlete_tier": user.athlete_tier.value,
             "preferred_mode": user.preferred_mode.value,
-            "is_pro": user.is_pro,
+            "is_pro": pro_active(user),  # muddati o'tgan obuna PRO ko'rinmasin
             "is_coach": user.is_coach,
             "streak_days": user.current_streak_days,
             "xp_points": user.xp_points,

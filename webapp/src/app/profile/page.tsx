@@ -62,6 +62,7 @@ export default function ProfilePage() {
         setHeroes(arch.archetypes);
       })
       .catch(setLoadError);
+    if (new URLSearchParams(window.location.search).get('pro') === '1') setShowPaywall(true); // paywall tugmasidan kelgan
   }, []);
 
   const payWithPayme = async () => {
@@ -345,7 +346,7 @@ export default function ProfilePage() {
                   onClick={startTrial}
                   className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-extrabold rounded-xl text-xs active:scale-95 transition"
                 >
-                  🎁 {t('3 kunlik bepul PRO ni boshlash')}
+                  🎁 {t('1 haftalik bepul PRO ni boshlash')}
                 </button>
               )}
               {payme.enabled && (

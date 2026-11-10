@@ -38,7 +38,7 @@ async def get_payment_config(user: User = Depends(get_current_user)):
 
 @router.post("/trial", dependencies=[Depends(rate_limit("trial", 5))])
 async def start_free_trial(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """3 kunlik bepul PRO (bir marta)."""
+    """1 haftalik bepul PRO (bir marta)."""
     user = await lock_user(db, user)
     if not start_trial(user):
         raise HTTPException(status_code=409, detail="Trial already used or PRO active")

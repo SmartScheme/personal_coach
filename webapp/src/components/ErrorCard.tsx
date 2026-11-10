@@ -52,7 +52,7 @@ export function ErrorCard({ error, onRetry }: { error: unknown; onRetry?: () => 
           </button>
         )}
         {status === 402 && (
-          <Link href="/profile" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+          <Link href="/profile?pro=1" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
             {t("PRO ni ochish")}
           </Link>
         )}

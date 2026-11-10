@@ -156,3 +156,129 @@ def test_plan_edit_and_professional_workout():
         assert prof["plan"]["goal"] == "fat_loss" and prof["plan"]["days"][0] == "Kuch kuni"
 
     run(t)
+
+
+def test_trial_is_7_days_once_and_expired_pro_is_not_shown():
+    async def t(c, maker, cur):
+        from datetime import datetime, timedelta, timezone
+
+        await _mk_user(maker, BASE_TG + 50)
+        cur["tg"] = BASE_TG + 50
+        assert (await c.get("/payments/config")).json()["trial_available"] is True
+        r = await c.post("/payments/trial")
+        exp = datetime.fromisoformat(r.json()["pro_expires_at"])
+        assert r.status_code == 200 and timedelta(days=6, hours=23) < exp - datetime.now(timezone.utc) <= timedelta(days=7)
+        cfg = (await c.get("/payments/config")).json()
+        assert cfg["is_pro"] is True and cfg["trial_available"] is False and cfg["subscription_tier"] == "trial"
+        assert (await c.post("/payments/trial")).status_code == 409  # faqat bir marta
+        async with maker() as s:  # sinov tugadi
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 50))).scalar_one()
+            u.pro_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            await s.commit()
+        assert (await c.get("/users/profile")).json()["user"]["is_pro"] is False
+        cfg = (await c.get("/payments/config")).json()
+        assert cfg["is_pro"] is False and cfg["trial_available"] is False  # tugagandan keyin qayta trial yo'q
+
+    run(t)
+
+
+def test_payme_full_flow_grants_and_refund_revokes_pro(monkeypatch):
+    import base64
+    import time
+
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PAYME_MERCHANT_ID", "test-merchant")
+    monkeypatch.setattr(settings, "PAYME_SECRET_KEY", "test-key")
+    auth = {"Authorization": "Basic " + base64.b64encode(b"Paycom:test-key").decode()}
+
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, BASE_TG + 60)
+        cur["tg"] = BASE_TG + 60
+        order = (await c.post("/payments/payme/checkout")).json()
+        assert order["checkout_url"].startswith("https://checkout")
+        async with maker() as s:  # test tozalashi summa bo'yicha topadi
+            o = await s.get(PaymentOrder, order["order_id"])
+            o.amount_tiyin = 7777
+            await s.commit()
+
+        async def rpc(method, params, headers=auth):
+            r = await c.post("/payments/payme", json={"id": 1, "method": method, "params": params}, headers=headers)
+            assert r.status_code == 200
+            return r.json()
+
+        acc = {"order_id": str(order["order_id"])}
+        assert (await rpc("CheckPerformTransaction", {"amount": 7777, "account": acc}, {}))["error"]["code"] == -32504  # parolsiz
+        assert (await rpc("CheckPerformTransaction", {"amount": 100, "account": acc}))["error"]["code"] == -31001  # summa xato
+        assert (await rpc("CheckPerformTransaction", {"amount": 7777, "account": acc}))["result"]["allow"] is True
+        now = int(time.time() * 1000)
+        assert (await rpc("CreateTransaction", {"id": "tx-test-1", "time": now, "amount": 7777, "account": acc}))["result"]["state"] == 1
+        assert (await rpc("CreateTransaction", {"id": "tx-other", "time": now, "amount": 7777, "account": acc}))["error"]["code"] == -31099  # band
+        assert (await rpc("PerformTransaction", {"id": "tx-test-1"}))["result"]["state"] == 2
+        assert (await rpc("PerformTransaction", {"id": "tx-test-1"}))["result"]["state"] == 2  # takror — PRO ikki marta berilmaydi
+        assert (await c.get("/payments/config")).json()["is_pro"] is True
+        async with maker() as s:
+            exp1 = (await s.get(User, uid)).pro_expires_at
+        assert (await rpc("CancelTransaction", {"id": "tx-test-1", "reason": 5}))["result"]["state"] == -2
+        assert (await rpc("CheckTransaction", {"id": "tx-test-1"}))["result"]["state"] == -2
+        assert (await c.get("/payments/config")).json()["is_pro"] is False  # pul qaytdi => PRO olindi
+        async with maker() as s:
+            assert (await s.get(User, uid)).pro_expires_at < exp1
+
+    run(t)
+
+
+def test_trial_ending_reminder_targets_only_last_day_trials(monkeypatch):
+    async def t(c, maker, cur):
+        from datetime import datetime, timedelta, timezone
+
+        from app.db.models import SubscriptionTier
+        from app.services import scheduler
+
+        now = datetime.now(timezone.utc)
+        await _mk_user(maker, BASE_TG + 70, is_pro=True, subscription_tier=SubscriptionTier.TRIAL, pro_expires_at=now + timedelta(hours=10))
+        await _mk_user(maker, BASE_TG + 71, is_pro=True, subscription_tier=SubscriptionTier.TRIAL, pro_expires_at=now + timedelta(days=3))
+        await _mk_user(maker, BASE_TG + 72, is_pro=True, subscription_tier=SubscriptionTier.PRO, pro_expires_at=now + timedelta(hours=10))
+        sent = []
+
+        async def fake_send(tg_id, text):
+            sent.append(tg_id)
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        await scheduler.send_trial_ending()
+        assert [x for x in sent if BASE_TG <= x < BASE_TG + 100] == [BASE_TG + 70]
+
+    run(t)
+
+
+def test_stars_payment_grants_pro_once_and_checkout_validates(monkeypatch):
+    async def t(c, maker, cur):
+        from types import SimpleNamespace as NS
+
+        from app.bot.handlers import payments as pb
+        from app.core.config import settings
+
+        uid = await _mk_user(maker, BASE_TG + 80)
+        monkeypatch.setattr(pb, "async_session_maker", maker)
+        answers = []
+
+        async def answer(*a, **k):
+            answers.append((a, k))
+
+        q = lambda payload, amount: NS(invoice_payload=payload, total_amount=amount, from_user=NS(id=BASE_TG + 80), answer=answer)  # noqa: E731
+        await pb.handle_pre_checkout(q(f"pro:{BASE_TG + 80}", settings.PRO_STARS_PRICE))
+        await pb.handle_pre_checkout(q(f"pro:{BASE_TG + 81}", settings.PRO_STARS_PRICE))  # boshqa odamning invoice'i
+        await pb.handle_pre_checkout(q(f"pro:{BASE_TG + 80}", 1))  # summa soxta
+        assert [k["ok"] for _, k in answers] == [True, False, False]
+
+        pay = NS(successful_payment=NS(telegram_payment_charge_id=f"stars-test-{uid}", total_amount=7777), from_user=NS(id=BASE_TG + 80), answer=answer)
+        await pb.handle_successful_payment(pay)
+        async with maker() as s:
+            exp1 = (await s.get(User, uid)).pro_expires_at
+        await pb.handle_successful_payment(pay)  # Telegram update'ni takror yuborsa
+        async with maker() as s:
+            u = await s.get(User, uid)
+            assert u.is_pro and u.pro_expires_at == exp1
+
+    run(t)

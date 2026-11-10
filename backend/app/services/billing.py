@@ -25,11 +25,11 @@ def revoke_pro(user: User, days: int = 0) -> None:
         user.subscription_tier = SubscriptionTier.FREE
 
 
-TRIAL_DAYS = 3
+TRIAL_DAYS = 7
 
 
 def start_trial(user: User) -> bool:
-    """3 kunlik bepul PRO (bir marta). Qaytadi: berilgan bo'lsa True."""
+    """1 haftalik bepul PRO (bir marta). Qaytadi: berilgan bo'lsa True."""
     from app.core.deps import pro_active
 
     if user.trial_used or pro_active(user):

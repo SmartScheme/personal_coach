@@ -28,7 +28,8 @@ MESSAGES = {
         "ru": "💊 Время креатина: 5 г — не забудь сегодня! (режим «Сила и масса»)",
         "en": "💊 Creatine time: 5 g — don't skip it today! (Strength & Mass mode)",
     },
-    "trial_ok": {"uz": "🎁 3 kunlik bepul PRO yoqildi! Cheksiz reja va ovqat tahlili ochiq.", "ru": "🎁 Бесплатный PRO на 3 дня включён! Безлимитный план и анализ еды открыты.", "en": "🎁 3-day free PRO is on! Unlimited plans and food analysis unlocked."},
+    "trial_ok": {"uz": "🎁 1 haftalik bepul PRO yoqildi! Cheksiz reja va ovqat tahlili ochiq.", "ru": "🎁 Бесплатный PRO на 7 дней включён! Безлимитный план и анализ еды открыты.", "en": "🎁 7-day free PRO is on! Unlimited plans and food analysis unlocked."},
+    "trial_ending": {"uz": "⏳ Bepul PRO ertaga tugaydi. Rejangiz, progressiv yuklama va ovqat tahlili to'xtab qolmasin — PRO ni yoqing: /pro", "ru": "⏳ Бесплатный PRO заканчивается завтра. Чтобы план, прогрессия весов и анализ еды не остановились — включите PRO: /pro", "en": "⏳ Your free PRO ends tomorrow. Keep your plan, progressive overload and food analysis going — get PRO: /pro"},
     "trial_used": {"uz": "Siz bepul trialdan allaqachon foydalangansiz yoki PRO faol. PRO: /pro", "ru": "Вы уже использовали пробный период или PRO активен. PRO: /pro", "en": "You've already used the trial or PRO is active. PRO: /pro"},
     "welcome_back": {
         "uz": "👋 Qaytganingiz bilan! Mashq, ovqat va arena Mini App'da. Yangi skan: /scan • Yordam: /help",

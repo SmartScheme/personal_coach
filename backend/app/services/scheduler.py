@@ -10,7 +10,7 @@ from app.bot.bot_instance import bot
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.redis import get_redis
-from app.db.models import User
+from app.db.models import SubscriptionTier, User
 from app.services.messages import msg
 from app.services.progress import transformation
 from app.services.retention_engine import detect_muscle_decay_alerts
@@ -66,6 +66,21 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
                 await _send(u.tg_id, alert)
         else:
             await _send(u.tg_id, text)
+
+
+async def send_trial_ending() -> None:
+    """Bepul sinov tugashiga 24 soatdan kam qolganlarga bir marta eslatma (kuniga bir marta ishga tushadi)."""
+    from datetime import timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    async with async_session_maker() as session:
+        users = (
+            await session.execute(
+                select(User).where(User.subscription_tier == SubscriptionTier.TRIAL, User.pro_expires_at > now, User.pro_expires_at <= now + timedelta(days=1))
+            )
+        ).scalars().all()
+    for u in users:
+        await _send(u.tg_id, msg("trial_ending", u.lang))
 
 
 async def send_transformation_reports() -> None:
@@ -218,6 +233,7 @@ async def run_scheduler() -> None:
             slot = now.strftime("%H:%M")
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
+                await send_trial_ending()
             if now.weekday() == 6 and slot == "19:00" and await get_redis().set(f"weekly:{now.date()}", "1", nx=True, ex=86400):
                 await send_weekly_reports()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
