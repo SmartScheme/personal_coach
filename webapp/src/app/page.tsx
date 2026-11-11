@@ -14,6 +14,7 @@ import { DailyHabits } from '@/components/DailyHabits';
 import { WEEKDAY_FULL, nextTrainingDay, todayIndex } from '@/components/SchedulePicker';
 import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { Welcome, welcomeSeen } from '@/components/Welcome';
+import { InviteCard } from '@/components/InviteCard';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -314,6 +315,9 @@ export default function Dashboard() {
         </div>
         <ChevronRight className="w-5 h-5 text-slate-500" />
       </Link>
+
+      {/* 8. Do'st taklifi: 3 do'st = 7 kun PRO */}
+      <InviteCard />
     </div>
   );
 }

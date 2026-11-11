@@ -20,6 +20,7 @@ import { PlanCard, Plan } from '@/components/PlanCard';
 import { CardCheckout } from '@/components/CardCheckout';
 import { PlanTeaser } from '@/components/PlanTeaser';
 import { InspirationCard } from '@/components/InspirationCard';
+import { InviteCard } from '@/components/InviteCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
 
@@ -146,6 +147,8 @@ export default function ProfilePage() {
           👥 {t('Trener kabineti')}
         </Link>
       )}
+
+      <InviteCard />
 
       {body && <BodyStatsCard initial={body} kcal={kcal} onSaved={setKcal} />}
 

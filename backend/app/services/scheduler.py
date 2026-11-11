@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from datetime import datetime
+from typing import Optional
 from zoneinfo import ZoneInfo
 
 from aiogram.exceptions import TelegramAPIError
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.core.database import async_session_maker
 from app.core.redis import get_redis
 from app.db.models import SubscriptionTier, User
+from app.services import referral
 from app.services.messages import msg
 from app.services.progress import transformation
 from app.services.retention_engine import detect_muscle_decay_alerts
@@ -37,9 +39,9 @@ NUDGES = {
 }
 
 
-async def _send(tg_id: int, text: str) -> None:
+async def _send(tg_id: int, text: str, kb=None) -> None:
     try:
-        await bot.send_message(tg_id, text)
+        await bot.send_message(tg_id, text, reply_markup=kb)
     except TelegramAPIError as exc:  # foydalanuvchi botni bloklagan bo'lishi mumkin
         log.warning("nudge to %s failed: %s", tg_id, exc)
     await asyncio.sleep(0.05)  # Telegram limiti ~30 xabar/sek
@@ -103,14 +105,18 @@ async def send_pro_expiry_notices() -> None:
         ended = (await session.execute(
             select(User).where(User.is_pro.is_(True), User.pro_expires_at <= now).with_for_update()
         )).scalars().all()
-        notes = [(u.tg_id, await _stats_line(session, u) + (msg("trial_ending", u.lang, per_day=per_day) if u.subscription_tier == SubscriptionTier.TRIAL else msg("pro_ending", u.lang)))
-                 for u in ending]
+        notes = []
+        for u in ending:
+            body = msg("trial_ending", u.lang, per_day=per_day) if u.subscription_tier == SubscriptionTier.TRIAL else msg("pro_ending", u.lang)
+            notes.append((u.tg_id, await _stats_line(session, u) + body + "\n\n" + msg("invite_alt", u.lang), referral.share_keyboard(u)))
         for u in ended:
-            notes.append((u.tg_id, await _stats_line(session, u) + msg("pro_ended", u.lang)))
+            # Pul to'lamaydiganlar uchun bepul yo'l: 3 do'st = yana 7 kun — foydalanuvchi ham qoladi, bot ham tarqaladi
+            text = await _stats_line(session, u) + msg("pro_ended", u.lang) + "\n\n" + await referral.invite_message(session, u)
+            notes.append((u.tg_id, text, referral.share_keyboard(u)))
             u.is_pro, u.subscription_tier = False, SubscriptionTier.FREE
         await session.commit()
-    for tg_id, text in notes:
-        await _send(tg_id, text)
+    for tg_id, text, kb in notes:
+        await _send(tg_id, text, kb)
 
 
 async def send_transformation_reports() -> None:
@@ -254,6 +260,69 @@ async def send_weekly_reports() -> None:
             await asyncio.sleep(0.05)
 
 
+LIFECYCLE = {
+    "first_workout": {
+        "uz": "💪 <b>Birinchi mashqingiz tayyor!</b> Reja sizning maqsad va tajribangizga moslab tuzilgan: ~30–40 daqiqa. Ilovani oching → «Bugungi mashq» → boshlash. Vaznni o'zi hisoblab beradi.",
+        "ru": "💪 <b>Ваша первая тренировка готова!</b> План под вашу цель и опыт: ~30–40 минут. Откройте приложение → «Тренировка сегодня» → начать. Веса посчитаются сами.",
+        "en": "💪 <b>Your first workout is ready!</b> Built for your goal and experience: ~30–40 min. Open the app → “Today's workout” → start. Weights are calculated for you.",
+    },
+    "comeback": {
+        "uz": "👋 {d} kundan beri mashq yo'q. Mushak tez unutmaydi — bugungi mashq tayyor, bitta mashg'ulot ritmni qaytaradi.",
+        "ru": "👋 {d} дней без тренировок. Мышцы помнят — сегодняшняя тренировка готова, одна сессия вернёт ритм.",
+        "en": "👋 {d} days without a workout. Muscle memory is real — today's session is ready, one workout gets your rhythm back.",
+    },
+}
+# Bitta foydalanuvchiga kuniga ko'pi bilan bitta shunday xabar; har turi o'z oralig'i bilan (kun) — spam bo'lib bloklanmasin
+LIFECYCLE_GAP = {"first_workout": 2, "comeback": 7, "invite": 5}
+
+
+def pick_lifecycle(onboarded_days: float, workouts: int, idle_days: Optional[float], can_invite: bool) -> Optional[str]:
+    """Qaysi xabar kerak: avval birinchi mashqqa undash, keyin qaytarish, bo'lmasa do'st taklifi."""
+    if workouts == 0 and 0.8 <= onboarded_days <= 7:
+        return "first_workout"
+    if workouts > 0 and idle_days is not None and idle_days >= 4:
+        return "comeback"
+    if onboarded_days >= 2 and can_invite:
+        return "invite"
+    return None
+
+
+async def send_lifecycle_messages() -> None:
+    """Kuniga bir marta (18:00): har foydalanuvchiga holatiga mos bitta xabar (yoki hech narsa)."""
+    from datetime import timezone
+
+    from sqlalchemy import func
+
+    from app.bot.keyboards import get_webapp_keyboard
+    from app.db.models import WorkoutSession
+
+    now = datetime.now(timezone.utc)
+    async with async_session_maker() as session:
+        last = dict((await session.execute(
+            select(WorkoutSession.user_id, func.max(WorkoutSession.created_at)).where(WorkoutSession.is_completed.is_(True)).group_by(WorkoutSession.user_id)
+        )).all())
+        counts = dict((await session.execute(
+            select(WorkoutSession.user_id, func.count()).where(WorkoutSession.is_completed.is_(True)).group_by(WorkoutSession.user_id)
+        )).all())
+        users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
+        plan = []
+        for u in users:
+            created = u.created_at if u.created_at.tzinfo else u.created_at.replace(tzinfo=timezone.utc)
+            lw = last.get(u.id)
+            kind = pick_lifecycle((now - created).total_seconds() / 86400, counts.get(u.id, 0),
+                                  (now - lw).total_seconds() / 86400 if lw else None, (u.referral_rewards or 0) < referral.MAX_REWARDS)
+            if not kind or not await get_redis().set(f"life:{kind}:{u.id}", "1", nx=True, ex=LIFECYCLE_GAP[kind] * 86400):
+                continue
+            if kind == "invite":
+                plan.append((u.tg_id, await referral.invite_message(session, u), referral.share_keyboard(u)))
+            elif kind == "comeback":
+                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]).format(d=int((now - lw).total_seconds() // 86400)), get_webapp_keyboard(u.lang, "/workout")))
+            else:
+                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]), get_webapp_keyboard(u.lang, "/workout")))
+    for tg_id, text, kb in plan:
+        await _send(tg_id, text, kb)
+
+
 async def run_scheduler() -> None:
     """Har daqiqada tekshiradi; Redis NX kaliti bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
     tz = ZoneInfo(settings.TIMEZONE)
@@ -268,6 +337,8 @@ async def run_scheduler() -> None:
                 await send_weekly_reports()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
                 await send_checkin_reminders()
+            if slot == "18:00" and await get_redis().set(f"life_run:{now.date()}", "1", nx=True, ex=86400):
+                await send_lifecycle_messages()
             if slot in NUDGES or slot == "09:00":
                 key = f"nudge:{now.date()}:{slot}"
                 if await get_redis().set(key, "1", nx=True, ex=7200):

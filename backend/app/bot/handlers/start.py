@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.bot.handlers.coach import MAX_STUDENTS
 from app.core.database import async_session_maker
 from app.db.models import GymDuel, User
+from app.services import referral
 from app.services.messages import msg
 from app.services.region_engine import detect_user_region
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
@@ -28,6 +29,7 @@ async def handle_start(message: Message, command: CommandObject):
     elif tg_user.language_code == "en":
         detected_lang = "en"
 
+    inviter_name = None
     async with async_session_maker() as session:
         stmt = select(User).where(User.tg_id == tg_user.id)
         res = await session.execute(stmt)
@@ -42,6 +44,12 @@ async def handle_start(message: Message, command: CommandObject):
                 lang=detected_lang,
                 region=region
             )
+            # Do'st havolasi (/start ref_<id>) faqat yangi foydalanuvchiga ishlaydi: eski akkauntni qayta "taklif" qilib bo'lmaydi
+            ref_id = referral.parse_arg(command.args or "")
+            inviter = (await session.get(User, ref_id)) if ref_id else None
+            if inviter:
+                user.referred_by = inviter.id
+                inviter_name = inviter.full_name or (f"@{inviter.username}" if inviter.username else None)
             session.add(user)
             await session.flush()
         else:  # duel uchun @username dolzarb bo'lishi kerak
@@ -98,6 +106,9 @@ async def handle_start(message: Message, command: CommandObject):
         who = html.escape(f"@{tg_user.username}" if tg_user.username else tg_user.full_name)
         await message.answer(msg("duel_started", detected_lang, name=html.escape(challenger.full_name or "—")))
         await message.bot.send_message(challenger.tg_id, msg("duel_accepted", challenger_lang, name=who))
+
+    if inviter_name:
+        await message.answer(referral.text("invited_by", detected_lang, name=html.escape(inviter_name)))
 
     if user_onboarded:  # sozlangan foydalanuvchi /start bosganda onboarding holati buzilmaydi
         await message.answer(msg("welcome_back", user_lang), reply_markup=get_webapp_keyboard(user_lang))

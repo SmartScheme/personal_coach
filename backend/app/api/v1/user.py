@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
 from app.services.ai_goal import apply_goal, infer_goal
+from app.services import referral
 from app.services.billing import start_trial
 from app.services.loads import RECORD_LIFTS
 from app.services.nutrition_targets import apply_targets
@@ -274,6 +275,12 @@ class OnboardingIn(BaseModel):
     age: int = Field(ge=12, le=80)
 
 
+@router.get("/referral")
+async def get_referral(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Do'st taklifi: shaxsiy havola, yuborish havolasi va "3 do'st = 7 kun PRO" bo'yicha holat."""
+    return await referral.status(db, user)
+
+
 @router.post("/onboarding")
 async def onboarding(body: OnboardingIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Botdagi savolnoma bilan bir xil sozlash — to'liq Mini App ichida."""
@@ -285,7 +292,9 @@ async def onboarding(body: OnboardingIn, user: User = Depends(get_current_user),
     user.athlete_tier = AthleteTier(body.tier)
     user.height_cm, user.weight_kg, user.age = body.height_cm, body.weight_kg, body.age
     apply_targets(user)
-    user.is_onboarded = True
+    first_time, user.is_onboarded = not user.is_onboarded, True
     trial = start_trial(user)  # birinchi sozlashda 1 hafta bepul PRO; qayta sozlashda trial_used sabab yoqilmaydi
+    credit = await referral.credit_referrer(db, user) if first_time else None
     await db.commit()
+    await referral.notify(credit)
     return {"status": "success", "trial_started": trial, "targets": {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}}

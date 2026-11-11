@@ -251,7 +251,7 @@ def test_pro_expiry_notices_and_downgrade(monkeypatch):
 
         texts = {}
 
-        async def fake_send(tg_id, text):
+        async def fake_send(tg_id, text, kb=None):
             sent.append(tg_id)
             texts[tg_id] = text
 
@@ -262,6 +262,8 @@ def test_pro_expiry_notices_and_downgrade(monkeypatch):
         mine = sorted(x for x in sent if BASE_TG <= x < BASE_TG + 100)
         assert "so'm" in texts[BASE_TG + 70] and "{per_day}" not in texts[BASE_TG + 70]  # kunlik narx hisoblangan
         assert mine == [BASE_TG + 70, BASE_TG + 72, BASE_TG + 73]  # 2 ta "ertaga tugaydi" + 1 ta "tugadi"; 3 kun qolgani — yo'q
+        # tugash/tugagan xabarlarida bepul yo'l: 3 do'st taklifi va shaxsiy havola
+        assert "3 ta do'st" in texts[BASE_TG + 70] and "?start=ref_" in texts[BASE_TG + 73]
         async with maker() as s:
             u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 73))).scalar_one()
             assert u.is_pro is False and u.subscription_tier == SubscriptionTier.FREE
@@ -438,5 +440,37 @@ def test_modes_match_the_real_plan():
         plan = (await c.get("/workouts/today?mode=middle")).json()
         assert modes["middle"]["total"] == plan["total_exercises"]
         assert modes["middle"]["sets"] == sum(e["working_sets_count"] for e in plan["exercises"])
+
+    run(t)
+
+
+def test_referral_three_friends_give_seven_days_pro(monkeypatch):
+    from app.services import referral
+
+    sent = []
+
+    async def fake_notify(credit):
+        if credit:
+            sent.append(credit.text)
+
+    monkeypatch.setattr(referral, "notify", fake_notify)
+
+    async def t(c, maker, cur):
+        ref = await _mk_user(maker, BASE_TG + 60)
+        body = {"goal": "muscle_gain", "tier": "rookie", "equipment": "full_gym", "injury": "none", "sex": "male", "height_cm": 178, "weight_kg": 72, "age": 22}
+        for i in range(3):
+            await _mk_user(maker, BASE_TG + 61 + i, is_onboarded=False, referred_by=ref)
+            cur["tg"] = BASE_TG + 61 + i
+            assert (await c.post("/users/onboarding", json=body)).status_code == 200
+        cur["tg"] = BASE_TG + 63
+        await c.post("/users/onboarding", json=body)  # qayta sozlash: yangi xabar ham, ikkinchi mukofot ham yo'q
+        async with maker() as s:
+            r = (await s.execute(select(User).where(User.id == ref))).scalar_one()
+            assert r.referral_rewards == 1 and r.is_pro and r.pro_expires_at is not None
+        assert len(sent) == 3 and "1/3" in sent[0] and "2/3" in sent[1] and "7 kun PRO berildi" in sent[2]
+        cur["tg"] = BASE_TG + 60
+        st = (await c.get("/users/referral")).json()
+        assert st["friends"] == 3 and st["progress"] == 0 and st["rewards"] == 1 and st["link"].endswith(f"ref_{ref}")
+        assert "t.me/share/url" in st["share_url"]
 
     run(t)

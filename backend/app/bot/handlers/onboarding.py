@@ -14,6 +14,7 @@ from app.core.database import async_session_maker
 from app.core.ratelimit import allowed
 from app.core.redis import get_redis
 from app.db.models import AthleteTier, Exercise, User
+from app.services import referral
 from app.services.billing import start_trial
 from app.services.limits import consume_free, limit_text, refund_free
 from app.services.messages import msg
@@ -256,9 +257,11 @@ async def handle_text(message: Message):
                 setattr(user, field, val)
             profile.pop("step", None)
             user.ai_profile = profile
-            user.is_onboarded = True
+            first_time, user.is_onboarded = not user.is_onboarded, True
             trial = start_trial(user)  # reklama va'dasi: 1 hafta bepul — birinchi kundan to'liq ilova
+            credit = await referral.credit_referrer(session, user) if first_time else None
             await session.commit()
+            await referral.notify(credit)
             done = t(lang, "done").format(kcal=targets["target_kcal"], p=targets["target_protein_g"], c=targets["target_carbs_g"], f=targets["target_fats_g"])
             await message.answer(done + ("\n\n" + msg("trial_ok", lang) if trial else ""), reply_markup=get_webapp_keyboard(lang))
             return

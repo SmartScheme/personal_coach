@@ -30,6 +30,20 @@ async def handle_pro(message: Message):
     )
 
 
+@router.message(Command("invite"))
+async def handle_invite(message: Message):
+    """Do'st taklifi: shaxsiy havola + "Do'stga yuborish" tugmasi (3 do'st = 7 kun PRO)."""
+    from app.services import referral
+
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
+        if not user:
+            await message.answer("/start")
+            return
+        text = await referral.invite_message(session, user)
+    await message.answer(text, reply_markup=referral.share_keyboard(user))
+
+
 @router.message(Command("trial"))
 async def handle_trial(message: Message):
     async with async_session_maker() as session:
