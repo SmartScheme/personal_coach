@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Home, Dumbbell, MessageCircle, Sparkles, User, UtensilsCrossed, Camera, Target, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Dumbbell, MessageCircle, Sparkles, UtensilsCrossed, Camera, Target, Check } from 'lucide-react';
 import Link from 'next/link';
 import { api, apiPost } from '@/lib/api';
-import { triggerHaptic } from '@/lib/telegram';
+import { shrinkImage } from '@/lib/image';
+import { muscleLabel } from '@/lib/muscles';
+import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 import { PhysiquePicker, PhysiqueOption } from '@/components/PhysiquePicker';
 import { InspirationCard } from '@/components/InspirationCard';
@@ -27,7 +29,7 @@ interface Props {
   onDone: (goToWorkout: boolean, archetypeId: string | null) => void;
 }
 
-// Birinchi kirish: 4 qadam — salom, maqsad, ilova qanday ishlaydi, boshlash
+// Birinchi kirish: salom → savollar → maqsad → tana skani → natija va 1-mashq (chalkashmaslik uchun bitta to'g'ri yo'l)
 export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) {
   const { t } = useI18n();
   const [step, setStep] = useState(0);
@@ -35,7 +37,13 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
   const [goal, setGoal] = useState<string | null>(archetypeId);
   const [saving, setSaving] = useState(false);
   const [showInspo, setShowInspo] = useState(false);
-  const STEPS = ['hello', ...(needsSetup ? ['about'] : []), 'goal', 'how', 'done'];
+  // Yangi foydalanuvchi uchun bitta to'g'ri chiziq: savollar → maqsad → tana skani → natija → 1-mashq
+  const STEPS = ['hello', ...(needsSetup ? ['about'] : []), 'goal', ...(needsSetup ? ['scan'] : []), 'done'];
+  const [scan, setScan] = useState<{ bf_min: number; bf_max: number; focus: string[] } | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanErr, setScanErr] = useState('');
+  const [consent, setConsent] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const cur = STEPS[step];
   const [about, setAbout] = useState({ goal: '', tier: '', equipment: '', injury: 'none', sex: '', h: '', w: '', a: '' });
   const [planKcal, setPlanKcal] = useState<number | null>(kcal);
@@ -92,16 +100,31 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
     setStep((s) => s + 1);
   };
 
-  const goalName = options.find((o) => o.id === goal)?.name;
-  const canNext = !saving && (cur === 'goal' ? !!goal : cur === 'about' ? aboutValid : true);
+  const uploadScan = async (file?: File) => {
+    if (!file) return;
+    triggerHaptic('medium');
+    setScanBusy(true);
+    setScanErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', await shrinkImage(file, 1280), 'progress.jpg');
+      fd.append('consent', 'true');
+      const w = num(about.w);
+      if (w >= 30 && w <= 250) fd.append('weight_kg', String(w));
+      const r = await api('/users/progress-photo', { method: 'POST', body: fd });
+      if (r.targets?.kcal) setPlanKcal(r.targets.kcal);
+      setScan(r.scan ? { bf_min: r.scan.bf_min, bf_max: r.scan.bf_max, focus: r.focus ?? [] } : { bf_min: 0, bf_max: 0, focus: [] });
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setScanErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+    } finally {
+      setScanBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
-  const howItWorks = [
-    { icon: Home, title: 'Bugun', text: 'Har kuni nima qilish kerakligi: mashq, ovqat va keyingi qadam.' },
-    { icon: Dumbbell, title: 'Mashq', text: "Har kuni sizga tayyor reja. Bosing, setlarni belgilang — vaznni o'zi hisoblaydi." },
-    { icon: UtensilsCrossed, title: 'Ovqat', text: "Taom rasmini yoki nomini yuboring — kaloriya va oqsil hisoblanadi." },
-    { icon: MessageCircle, title: 'Murabbiy', text: "Istalgan savol: og'riq, dieta, mashq texnikasi. 24/7 javob beradi." },
-    { icon: User, title: 'Profil', text: "Maqsadni o'zgartirish, til, PRO va natijalaringiz." },
-  ];
+  const goalName = options.find((o) => o.id === goal)?.name;
+  const canNext = !saving && !scanBusy && (cur === 'goal' ? !!goal : cur === 'about' ? aboutValid : true);
 
   return (
     <div className="fixed inset-0 z-[60] bg-[#07090f] flex flex-col max-w-md mx-auto">
@@ -225,28 +248,42 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
           </div>
         )}
 
-        {cur === 'how' && (
+        {cur === 'scan' && (
           <div className="space-y-4">
             <div>
               <span className="text-xs font-bold text-lime-400">{t('{n}-qadam', { n: step })}</span>
-              <h2 className="text-xl font-black text-white mt-1">{t('Ilova qanday ishlaydi')}</h2>
-              <p className="text-sm text-slate-400 mt-1">{t('Pastdagi menyuda 5 ta bo‘lim bor:')}</p>
+              <h2 className="text-xl font-black text-white mt-1">{t('Tana skani — boshlang‘ich holat')}</h2>
+              <p className="text-sm text-slate-400 mt-1">{t('Bitta rasmdan yog‘ foizi va kuchsiz mushaklarni aniqlaymiz — reja shunga moslanadi. 4 haftadan keyin «oldin/keyin» taqqoslaymiz.')}</p>
             </div>
-            <ul className="space-y-2.5">
-              {howItWorks.map(({ icon: Icon, title, text }, i) => (
-                <li key={title} className="flex gap-3 p-4 rounded-2xl bg-white/[0.04] border border-white/5">
-                  <span className="w-10 h-10 shrink-0 rounded-xl bg-lime-400 text-slate-950 flex items-center justify-center">
-                    <Icon className="w-5 h-5" strokeWidth={2.5} />
-                  </span>
-                  <div>
-                    <h3 className="text-[15px] font-bold text-white">
-                      {i + 1}. {t(title)}
-                    </h3>
-                    <p className="text-sm text-slate-400 leading-snug mt-0.5">{t(text)}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {scan ? (
+              <div className="rounded-2xl bg-lime-400/10 border border-lime-400/30 p-4 space-y-1.5">
+                <p className="font-black text-white flex items-center gap-2"><Check className="w-5 h-5 text-lime-300" /> {t('Skan tayyor!')}</p>
+                {scan.bf_max > 0 && <p className="text-sm text-slate-200">{t("Yog' (BF%):")} <strong className="text-white">{scan.bf_min}–{scan.bf_max}%</strong></p>}
+                {scan.focus.length > 0 && <p className="text-sm text-slate-200">{t('Urg‘u:')} <strong className="text-lime-300">{scan.focus.map((m) => muscleLabel(m, t)).join(', ')}</strong></p>}
+                <p className="text-xs text-slate-400">{t('Rejangiz shu natijaga moslandi.')}</p>
+              </div>
+            ) : (
+              <>
+                <ul className="space-y-2 text-sm text-slate-300">
+                  {['Yaxshi yorug‘lik, butun tana kadrda', 'Yengil kiyim yoki sport kiyimida, to‘g‘ri turing', 'Rasmni faqat siz ko‘rasiz, istalgan payt o‘chirasiz'].map((x) => (
+                    <li key={x} className="flex gap-2"><span className="text-lime-300">•</span>{t(x)}</li>
+                  ))}
+                </ul>
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-lime-400" />
+                  <span className="text-xs text-slate-300">{t('Rasmim tahlil qilinishi va natijani kuzatish uchun saqlanishiga roziman.')}</span>
+                </label>
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => uploadScan(e.target.files?.[0])} />
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  disabled={!consent || scanBusy}
+                  className="w-full min-h-[54px] rounded-2xl bg-white text-slate-950 font-black flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.98] transition"
+                >
+                  <Camera className="w-5 h-5" /> {scanBusy ? t('Tahlil qilinmoqda… (10–20 soniya)') : t('Rasmga olish yoki yuklash')}
+                </button>
+                {scanErr && <p className="text-xs text-red-400">{scanErr}</p>}
+              </>
+            )}
           </div>
         )}
 
@@ -257,10 +294,12 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
             </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-black text-white">{t('Hammasi tayyor!')}</h2>
-              <p className="text-[15px] text-slate-300 leading-relaxed">
-                {goalName ? <>{t('Maqsad:')} <strong className="text-lime-300">{goalName}</strong>. </> : null}
-                {planKcal ? <>{t('Kunlik me’yor:')} <strong className="text-white">{planKcal} {t('kkal')}</strong>.</> : null}
-              </p>
+              <ul className="text-left space-y-1.5 text-[15px] text-slate-300 bg-white/[0.04] border border-white/5 rounded-2xl p-4">
+                {goalName && <li>🎯 {t('Maqsad:')} <strong className="text-lime-300">{goalName}</strong></li>}
+                {planKcal ? <li>🔥 {t('Kunlik me’yor:')} <strong className="text-white">{planKcal} {t('kkal')}</strong></li> : null}
+                {scan && scan.bf_max > 0 && <li>📸 {t("Yog' (BF%):")} <strong className="text-white">{scan.bf_min}–{scan.bf_max}%</strong></li>}
+                <li>💪 {t('Mashq rejasi tayyor — vaznlarni o‘zi hisoblaydi')}</li>
+              </ul>
               {trial && (
                 <p className="text-sm font-bold text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-xl px-3 py-2">
                   🎁 {t('1 haftalik bepul PRO yoqildi — hamma imkoniyatlar ochiq.')}
@@ -280,7 +319,7 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
             disabled={!canNext}
             className="w-full min-h-[54px] rounded-2xl bg-lime-400 text-slate-950 text-base font-black flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.98] transition"
           >
-            {cur === 'hello' ? t('Boshladik') : cur === 'goal' && !goal ? t('Avval maqsadni tanlang') : cur === 'about' && !aboutValid ? t('Hamma savollarga javob bering') : saving ? t('Saqlanmoqda…') : t('Keyingisi')}
+            {cur === 'hello' ? t('Boshladik') : cur === 'goal' && !goal ? t('Avval maqsadni tanlang') : cur === 'about' && !aboutValid ? t('Hamma savollarga javob bering') : cur === 'scan' && !scan ? t('Hozircha o‘tkazib yuborish') : saving ? t('Saqlanmoqda…') : t('Keyingisi')}
             <ArrowRight className="w-5 h-5" strokeWidth={2.5} />
           </button>
         ) : (

@@ -92,10 +92,11 @@ export default function Dashboard() {
   const kcalTarget = nut?.targets.kcal ?? u.targets.kcal ?? 0;
 
   const journey = [
+    // Welcome oqimi bilan bir xil tartib: maqsad → tana skani → 1-mashq → ovqat
     { done: !!arch.id, title: 'Maqsadni tanlash', hint: 'Qanday tanani xohlaysiz', href: '/profile' },
+    { done: !!progress?.has_baseline, title: 'Boshlang‘ich (oldin) rasm', hint: '4 haftadan keyin taqqoslab, natijani ko‘rsatamiz', href: '/profile#progress' },
     { done: u.workouts_done > 0, title: 'Birinchi mashqni bajarish', hint: '15–45 daqiqa, telefon qo‘lingizda', href: '/workout' },
     { done: (nut?.meals.length ?? 0) > 0, title: 'Bugungi ovqatni kiritish', hint: 'Taom rasmini yoki nomini yuboring', href: '/nutrition' },
-    { done: !!progress?.has_baseline, title: 'Boshlang‘ich (oldin) rasm', hint: '4 haftadan keyin taqqoslab, natijani ko‘rsatamiz', href: '/profile#progress' },
   ];
   const journeyDone = journey.filter((j) => j.done).length;
   const schedule: number[] = profile.schedule ?? [];
