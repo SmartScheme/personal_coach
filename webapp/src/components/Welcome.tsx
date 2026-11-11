@@ -39,6 +39,7 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
   const cur = STEPS[step];
   const [about, setAbout] = useState({ goal: '', tier: '', equipment: '', injury: 'none', sex: '', h: '', w: '', a: '' });
   const [planKcal, setPlanKcal] = useState<number | null>(kcal);
+  const [trial, setTrial] = useState(false);
   const [aboutErr, setAboutErr] = useState('');
   const num = (v: string) => parseFloat(v.replace(',', '.'));
   const aboutValid =
@@ -80,6 +81,7 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
           height_cm: num(about.h), weight_kg: num(about.w), age: Math.round(num(about.a)),
         });
         setPlanKcal(r.targets.kcal);
+        setTrial(!!r.trial_started);
       } catch (e: any) {
         setAboutErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
         return;
@@ -259,6 +261,11 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
                 {goalName ? <>{t('Maqsad:')} <strong className="text-lime-300">{goalName}</strong>. </> : null}
                 {planKcal ? <>{t('Kunlik me’yor:')} <strong className="text-white">{planKcal} {t('kkal')}</strong>.</> : null}
               </p>
+              {trial && (
+                <p className="text-sm font-bold text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-xl px-3 py-2">
+                  🎁 {t('1 haftalik bepul PRO yoqildi — hamma imkoniyatlar ochiq.')}
+                </p>
+              )}
               <p className="text-sm text-slate-400">{t('Eng yaxshi boshlanish — bugungi birinchi mashq.')}</p>
             </div>
           </div>

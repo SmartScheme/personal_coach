@@ -118,9 +118,14 @@ def test_onboarding_schedule_and_teen_safety():
         await _mk_user(maker, BASE_TG + 20, is_onboarded=False)
         cur["tg"] = BASE_TG + 20
         body = {"goal": "fat_loss", "tier": "rookie", "equipment": "full_gym", "injury": "none", "sex": "male", "height_cm": 175, "weight_kg": 70}
-        teen = (await c.post("/users/onboarding", json={**body, "age": 16})).json()["targets"]["kcal"]
-        adult = (await c.post("/users/onboarding", json={**body, "age": 25})).json()["targets"]["kcal"]
-        assert teen > adult  # o'smirga keskin defitsit berilmaydi
+        first = (await c.post("/users/onboarding", json={**body, "age": 16})).json()
+        second = (await c.post("/users/onboarding", json={**body, "age": 25})).json()
+        assert first["targets"]["kcal"] > second["targets"]["kcal"]  # o'smirga keskin defitsit berilmaydi
+        # birinchi sozlash 1 hafta bepul PRO'ni yoqadi, qayta sozlash ikkinchi marta bermaydi
+        assert first["trial_started"] is True and second["trial_started"] is False
+        async with maker() as s:
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 20))).scalar_one()
+            assert u.trial_used and u.subscription_tier.value == "trial" and u.pro_expires_at is not None
         assert (await c.post("/users/onboarding", json={**body, "age": 25, "goal": "nonsense"})).status_code == 422
         assert (await c.post("/users/schedule", json={"days": [7]})).status_code == 422
         assert (await c.post("/users/schedule", json={"days": [4, 0, 0]})).json()["schedule"] == [0, 4]

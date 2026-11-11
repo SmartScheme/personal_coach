@@ -14,7 +14,9 @@ from app.core.database import async_session_maker
 from app.core.ratelimit import allowed
 from app.core.redis import get_redis
 from app.db.models import AthleteTier, Exercise, User
+from app.services.billing import start_trial
 from app.services.limits import consume_free, limit_text, refund_free
+from app.services.messages import msg
 from app.services.plan import apply_plan_change
 from app.services.programs import program_for
 from app.services.ai_coach import process_coach_conversation
@@ -255,11 +257,10 @@ async def handle_text(message: Message):
             profile.pop("step", None)
             user.ai_profile = profile
             user.is_onboarded = True
+            trial = start_trial(user)  # reklama va'dasi: 1 hafta bepul — birinchi kundan to'liq ilova
             await session.commit()
-            await message.answer(
-                t(lang, "done").format(kcal=targets["target_kcal"], p=targets["target_protein_g"], c=targets["target_carbs_g"], f=targets["target_fats_g"]),
-                reply_markup=get_webapp_keyboard(lang),
-            )
+            done = t(lang, "done").format(kcal=targets["target_kcal"], p=targets["target_protein_g"], c=targets["target_carbs_g"], f=targets["target_fats_g"])
+            await message.answer(done + ("\n\n" + msg("trial_ok", lang) if trial else ""), reply_markup=get_webapp_keyboard(lang))
             return
 
         if not user.is_onboarded:

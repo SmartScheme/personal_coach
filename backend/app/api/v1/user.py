@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
 from app.services.ai_goal import apply_goal, infer_goal
+from app.services.billing import start_trial
 from app.services.loads import RECORD_LIFTS
 from app.services.nutrition_targets import apply_targets
 from datetime import datetime, timezone
@@ -285,5 +286,6 @@ async def onboarding(body: OnboardingIn, user: User = Depends(get_current_user),
     user.height_cm, user.weight_kg, user.age = body.height_cm, body.weight_kg, body.age
     apply_targets(user)
     user.is_onboarded = True
+    trial = start_trial(user)  # birinchi sozlashda 1 hafta bepul PRO; qayta sozlashda trial_used sabab yoqilmaydi
     await db.commit()
-    return {"status": "success", "targets": {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}}
+    return {"status": "success", "trial_started": trial, "targets": {"kcal": user.target_kcal, "protein_g": user.target_protein_g, "carbs_g": user.target_carbs_g, "fats_g": user.target_fats_g}}
