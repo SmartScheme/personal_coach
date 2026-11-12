@@ -16,6 +16,7 @@ import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { useI18n } from '@/lib/i18n';
 import { StrengthSetup } from '@/components/StrengthSetup';
 import { FormCheck } from '@/components/FormCheck';
+import { WarmupCard } from '@/components/WarmupCard';
 import dynamic from 'next/dynamic';
 import { unlockCoachAudio } from '@/lib/coachAudio';
 // Jonli kamera faqat ochilganda yuklanadi (MediaPipe og'ir)
@@ -367,6 +368,9 @@ export default function WorkoutPage() {
       </div>
 
       <ModeSelector selectedMode={mode} onSelect={changeMode} />
+
+      {/* Umumiy razminka: birinchi mashqdan oldin */}
+      <WarmupCard />
 
       {/* 2. Mashqlar ro'yxati: to'liq nomlar bilan */}
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-4 px-4">
