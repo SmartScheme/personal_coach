@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.models import PaymentOrder, User
-from app.services.billing import grant_pro
+from app.services.billing import grant_pro, price_uzs
 
 ORDER_TTL = timedelta(hours=3)  # shu vaqt ichida o'tkazilgan pul buyurtmaga bog'lanadi
 OPEN_STATES = ("pending", "claimed")
@@ -56,10 +56,11 @@ async def create_order(db: AsyncSession, user: User) -> PaymentOrder:
     if mine:
         return mine
     used = {o.amount_tiyin for o in rows}
-    free = [t for t in range(1, 1000) if (settings.PRO_PRICE_UZS + t) * 100 not in used]
+    base = price_uzs(user)  # chegirma vaqtida 49 000, aks holda 67 000
+    free = [t for t in range(1, 1000) if (base + t) * 100 not in used]
     if not free:
         raise RuntimeError("no free unique amount")
-    order = PaymentOrder(user_id=user.id, provider="card", amount_tiyin=(settings.PRO_PRICE_UZS + random.choice(free)) * 100,
+    order = PaymentOrder(user_id=user.id, provider="card", amount_tiyin=(base + random.choice(free)) * 100,
                          created_at=datetime.now(timezone.utc))
     db.add(order)
     await db.flush()

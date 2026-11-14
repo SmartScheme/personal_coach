@@ -14,7 +14,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
-from app.services.billing import start_trial
+from app.services.billing import offer_until, price_uzs, start_trial
 from app.services.card_pay import ORDER_TTL, admin_ids, card_enabled, create_order, match_notification
 from app.services.limits import KINDS, limit_of
 from app.services.messages import msg
@@ -27,7 +27,7 @@ def _pricing(user: User) -> dict:
     """Faqat haqiqatda to'lab bo'ladigan narxlar: so'm (karta/Payme) va Stars. Region Telegram tilidan aniqlanadi —
     ingliz/rus tilidagi o'zbek userga $ yoki ₽ ko'rsatilmasin (ular uchun to'lov usuli yo'q)."""
     p = REGION_CONFIGS[user.region]["pricing"].model_dump()
-    p["amount_str"] = f"{settings.PRO_PRICE_UZS:,} so'm".replace(",", " ")
+    p["amount_str"] = f"{price_uzs(user):,} so'm".replace(",", " ")
     p["currency"] = "UZS"
     p["stars_price"] = settings.PRO_STARS_PRICE  # invoice aynan shu summani oladi
     return p
@@ -49,7 +49,9 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "pricing": _pricing(user),
         "launch_offer": settings.PRO_LAUNCH_OFFER,
         "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
-        "price_uzs": settings.PRO_PRICE_UZS,
+        "price_uzs": price_uzs(user),
+        "regular_price_uzs": settings.PRO_PRICE_UZS,
+        "offer_until": (lambda u: u.isoformat() if u else None)(offer_until(user)),
         "trial_available": (not user.trial_used) and not pro_active(user),
         "card_enabled": card_enabled(),
         "free_limits": {k: limit_of(k) for k in KINDS},
@@ -84,7 +86,7 @@ async def create_payme_checkout(user: User = Depends(get_current_user), db: Asyn
     """Buyurtma yaratadi va Payme to'lov sahifasi havolasini qaytaradi. PRO Payme callback (PerformTransaction) da yoqiladi."""
     if not (settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY):
         raise HTTPException(status_code=503, detail="Payme hali sozlanmagan")
-    order = PaymentOrder(user_id=user.id, provider="payme", amount_tiyin=settings.PRO_PRICE_UZS * 100)
+    order = PaymentOrder(user_id=user.id, provider="payme", amount_tiyin=price_uzs(user) * 100)
     db.add(order)
     await db.flush()  # order.id kerak
     params = f"m={settings.PAYME_MERCHANT_ID};ac.order_id={order.id};a={order.amount_tiyin};l={user.lang}"

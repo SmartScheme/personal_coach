@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
-from app.db.models import AthleteTier, User, Archetype, BodyScan, Exercise, MealLog, ProgressPhoto, UnitSystem, WorkoutSession
+from app.db.models import AthleteTier, User, Archetype, BodyScan, Exercise, MealLog, ProgressPhoto, SubscriptionTier, UnitSystem, WorkoutSession
 from app.services.plan import EQUIPMENT, GOALS, INJURIES, TIERS, PlanChange, apply_plan_change
 from app.services.programs import program_for
 from app.services.progress import avatar_for, transformation
@@ -69,6 +70,7 @@ async def get_user_profile(
         "inspiration": (user.ai_profile or {}).get("inspiration"),
         "strength": (user.ai_profile or {}).get("strength"),
         "schedule": (user.ai_profile or {}).get("schedule"),
+        "train_time": (user.ai_profile or {}).get("train_time"),
         "plan": await _plan_view(db, user),
         "body": {"height_cm": user.height_cm, "weight_kg": user.weight_kg, "age": user.age, "sex": (user.ai_profile or {}).get("sex", "male")},
         "has_avatar": (
@@ -249,6 +251,7 @@ async def set_strength(body: StrengthIn, user: User = Depends(get_current_user),
 
 class ScheduleIn(BaseModel):
     days: List[int] = Field(min_length=1, max_length=7)  # 0 = dushanba ... 6 = yakshanba
+    time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")  # odatiy mashq vaqti, mahalliy (HH:MM)
 
 
 @router.post("/schedule")
@@ -258,9 +261,10 @@ async def set_schedule(body: ScheduleIn, user: User = Depends(get_current_user),
     if any(d < 0 or d > 6 for d in days):
         raise HTTPException(status_code=422, detail="days must be 0..6")
     user = await lock_user(db, user)
-    user.ai_profile = {**(user.ai_profile or {}), "schedule": days}
+    extra = {"train_time": body.time} if body.time else {}
+    user.ai_profile = {**(user.ai_profile or {}), "schedule": days, **extra}
     await db.commit()
-    return {"status": "success", "schedule": days}
+    return {"status": "success", "schedule": days, "train_time": user.ai_profile.get("train_time")}
 
 
 
@@ -273,6 +277,34 @@ class OnboardingIn(BaseModel):
     height_cm: float = Field(ge=120, le=230)
     weight_kg: float = Field(ge=30, le=250)
     age: int = Field(ge=12, le=80)
+
+
+@router.get("/trial-status")
+async def trial_status(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Bepul PRO hisoblagichi: necha kun qoldi va shu davrdagi shaxsiy natijalar ("nimani yo'qotasan")."""
+    from app.services.billing import offer_until, price_uzs
+
+    now = datetime.now(timezone.utc)
+    on_trial = user.subscription_tier == SubscriptionTier.TRIAL and pro_active(user)
+    offer = offer_until(user)
+    if not on_trial and not offer:
+        return {"active": False}
+    workouts = (await db.execute(select(func.count()).select_from(WorkoutSession).where(
+        WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True)))).scalar_one()
+    meals = (await db.execute(select(func.count()).select_from(MealLog).where(MealLog.user_id == user.id))).scalar_one()
+    scan = (await db.execute(select(BodyScan).where(BodyScan.user_id == user.id).order_by(BodyScan.created_at.desc()).limit(1))).scalar_one_or_none()
+    left = (user.pro_expires_at - now) if on_trial else (offer - now)
+    return {
+        "active": True,
+        "kind": "trial" if on_trial else "offer",
+        "days_left": max(0, left.days),
+        "hours_left": max(0, int(left.total_seconds() // 3600)),
+        "workouts": workouts,
+        "meals": meals,
+        "bf": [scan.estimated_bf_min, scan.estimated_bf_max] if scan else None,
+        "price_uzs": price_uzs(user),
+        "regular_price_uzs": settings.PRO_PRICE_UZS,
+    }
 
 
 @router.get("/referral")

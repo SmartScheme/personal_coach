@@ -21,6 +21,7 @@ import { CardCheckout } from '@/components/CardCheckout';
 import { PlanTeaser } from '@/components/PlanTeaser';
 import { InspirationCard } from '@/components/InspirationCard';
 import { InviteCard } from '@/components/InviteCard';
+import { TrainTimeCard } from '@/components/TrainTimeCard';
 import { muscleLabel } from '@/lib/muscles';
 import { useI18n } from '@/lib/i18n';
 
@@ -34,6 +35,7 @@ export default function ProfilePage() {
   const [hasAvatar, setHasAvatar] = useState(false);
   const [kcal, setKcal] = useState<number | null>(null);
   const [schedule, setSchedule] = useState<number[]>([]);
+  const [trainTime, setTrainTime] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
 
@@ -59,6 +61,7 @@ export default function ProfilePage() {
         setScan(profile.last_scan);
         setBody(profile.body);
         setSchedule(profile.schedule ?? []);
+        setTrainTime(profile.train_time ?? null);
         setPlan(profile.plan ?? null);
         setHasAvatar(!!profile.has_avatar);
         setKcal(profile.user.targets?.kcal ?? null);
@@ -164,6 +167,8 @@ export default function ProfilePage() {
           }}
         />
       </div>
+
+      <TrainTimeCard days={schedule} time={trainTime} withDays={false} onSaved={(tm) => setTrainTime(tm)} />
 
       <ProgressPhotos weightKg={body?.weight_kg ?? null} onTargets={setKcal} />
 

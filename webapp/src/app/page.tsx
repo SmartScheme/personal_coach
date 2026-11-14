@@ -15,6 +15,8 @@ import { WEEKDAY_FULL, nextTrainingDay, todayIndex } from '@/components/Schedule
 import { PhysiqueArt } from '@/components/PhysiqueArt';
 import { Welcome, welcomeSeen } from '@/components/Welcome';
 import { InviteCard } from '@/components/InviteCard';
+import { TrialCountdown } from '@/components/TrialCountdown';
+import { TrainTimeCard } from '@/components/TrainTimeCard';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -131,6 +133,11 @@ export default function Dashboard() {
           <span className="text-[11px] leading-none">{t('kun')}</span>
         </div>
       </header>
+
+      <TrialCountdown />
+
+      {/* Zal vaqti so'ralmagan bo'lsa: shu vaqtdan 1 soat oldin bot reja yuboradi */}
+      {!profile.train_time && <TrainTimeCard days={profile.schedule ?? []} time={null} />}
 
       {/* 2. Maqsad */}
       {arch.id && (

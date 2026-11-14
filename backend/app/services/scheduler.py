@@ -13,6 +13,7 @@ from app.core.database import async_session_maker
 from app.core.redis import get_redis
 from app.db.models import SubscriptionTier, User
 from app.services import referral
+from app.services.billing import start_offer
 from app.services.messages import msg
 from app.services.progress import transformation
 from app.services.retention_engine import detect_muscle_decay_alerts
@@ -88,9 +89,9 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
 
 
 STATS_TEXT = {
-    "uz": ("📊 Sizning natijangiz: ", "{n} ta mashq", "🔥 {n} kunlik streak", "{n} ta ovqat yozildi"),
-    "ru": ("📊 Ваш результат: ", "тренировок: {n}", "🔥 серия {n} дн.", "записано блюд: {n}"),
-    "en": ("📊 Your progress: ", "{n} workouts", "🔥 {n}-day streak", "{n} meals logged"),
+    "uz": ("📊 Sizning natijangiz: ", "{n} ta mashq", "🔥 {n} kunlik streak", "{n} ta ovqat yozildi", "📸 yog' {n}%"),
+    "ru": ("📊 Ваш результат: ", "тренировок: {n}", "🔥 серия {n} дн.", "записано блюд: {n}", "📸 жир {n}%"),
+    "en": ("📊 Your progress: ", "{n} workouts", "🔥 {n}-day streak", "{n} meals logged", "📸 body fat {n}%"),
 }
 
 
@@ -98,14 +99,31 @@ async def _stats_line(session, u: User) -> str:
     """Haqiqiy ko'rsatkichlar: yo'qotish hissi uydirma raqamdan emas, foydalanuvchining o'z natijasidan."""
     from sqlalchemy import func
 
-    from app.db.models import MealLog, WorkoutSession
+    from app.db.models import BodyScan, MealLog, WorkoutSession
 
     workouts = (await session.execute(select(func.count()).select_from(WorkoutSession).where(
         WorkoutSession.user_id == u.id, WorkoutSession.is_completed.is_(True)))).scalar_one()
     meals = (await session.execute(select(func.count()).select_from(MealLog).where(MealLog.user_id == u.id))).scalar_one()
-    head, w, s, m = STATS_TEXT.get(u.lang, STATS_TEXT["uz"])
-    parts = [p.format(n=n) for p, n in ((w, workouts), (s, u.current_streak_days or 0), (m, meals)) if n]
+    scan = (await session.execute(select(BodyScan).where(BodyScan.user_id == u.id).order_by(BodyScan.created_at.desc()).limit(1))).scalar_one_or_none()
+    head, w, s, m, b = STATS_TEXT.get(u.lang, STATS_TEXT["uz"])
+    bf = f"{scan.estimated_bf_min:g}–{scan.estimated_bf_max:g}" if scan else ""
+    parts = [p.format(n=n) for p, n in ((w, workouts), (s, u.current_streak_days or 0), (m, meals), (b, bf)) if n]
     return head + " • ".join(parts) + "\n\n" if parts else ""
+
+
+def _som(n: int) -> str:
+    return f"{n:,}".replace(",", " ")
+
+
+def _offer_keyboard(u: User, share_kb):
+    """Chegirma xabari: birinchi qatorda to'lov oynasi (ilovada Profil → PRO), keyin do'st taklifi tugmalari."""
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+
+    if not settings.WEBAPP_URL.startswith("https://"):
+        return share_kb
+    label = {"uz": "💳 PRO — {p} so'm", "ru": "💳 PRO — {p} сум", "en": "💳 PRO — {p} so'm"}.get(u.lang, "💳 PRO — {p} so'm")
+    pay = InlineKeyboardButton(text=label.format(p=_som(settings.OFFER_PRICE_UZS)), web_app=WebAppInfo(url=f"{settings.WEBAPP_URL}/profile?pro=1"))
+    return InlineKeyboardMarkup(inline_keyboard=[[pay], *share_kb.inline_keyboard])
 
 
 async def send_pro_expiry_notices() -> None:
@@ -127,9 +145,14 @@ async def send_pro_expiry_notices() -> None:
             body = msg("trial_ending", u.lang, per_day=per_day) if u.subscription_tier == SubscriptionTier.TRIAL else msg("pro_ending", u.lang)
             notes.append((u.tg_id, await _stats_line(session, u) + body + "\n\n" + msg("invite_alt", u.lang), referral.share_keyboard(u)))
         for u in ended:
-            # Pul to'lamaydiganlar uchun bepul yo'l: 3 do'st = yana 7 kun — foydalanuvchi ham qoladi, bot ham tarqaladi
-            text = await _stats_line(session, u) + msg("pro_ended", u.lang) + "\n\n" + await referral.invite_message(session, u)
-            notes.append((u.tg_id, text, referral.share_keyboard(u)))
+            # Trial tugadi: 24 soatlik birinchi oy chegirmasi ("hozir qaror qil") + bepul yo'l: 3 do'st = yana 7 kun
+            offer, kb = "", referral.share_keyboard(u)
+            if u.subscription_tier == SubscriptionTier.TRIAL:
+                start_offer(u)
+                offer = msg("trial_offer", u.lang, price=_som(settings.OFFER_PRICE_UZS), old=_som(settings.PRO_PRICE_UZS)) + "\n\n"
+                kb = _offer_keyboard(u, kb)
+            text = await _stats_line(session, u) + msg("pro_ended", u.lang) + "\n\n" + offer + await referral.invite_message(session, u)
+            notes.append((u.tg_id, text, kb))
             u.is_pro, u.subscription_tier = False, SubscriptionTier.FREE
         await session.commit()
     for tg_id, text, kb in notes:
@@ -342,6 +365,55 @@ async def send_lifecycle_messages(tz_name: str = settings.TIMEZONE) -> None:
         await _send(tg_id, text, kb)
 
 
+TRAIN = {
+    "uz": ("💪 <b>Bugun zal kuni!</b> Mashqingiz {t} da — 1 soat qoldi. Reja tayyor:\n", "\n\nAvval 5 daqiqa razminka, keyin boshlang 👇"),
+    "ru": ("💪 <b>Сегодня день тренировки!</b> Тренировка в {t} — остался 1 час. План готов:\n", "\n\nСначала 5 минут разминки, потом начинайте 👇"),
+    "en": ("💪 <b>Gym day today!</b> Your workout is at {t} — 1 hour to go. Plan ready:\n", "\n\nWarm up for 5 minutes first, then start 👇"),
+}
+
+
+def train_due(train_time: str, schedule, local_now) -> bool:
+    """Mashq vaqtidan aynan 1 soat oldinmi va o'sha kun jadvalda bormi (jadval bo'lmasa — har kuni)."""
+    from datetime import timedelta
+
+    at = local_now + timedelta(hours=1)
+    return at.strftime("%H:%M") == train_time and (not schedule or at.weekday() in schedule)
+
+
+async def send_train_reminders(tz_name: str, local_now) -> None:
+    """Foydalanuvchi aytgan zal vaqtidan 1 soat oldin: bugungi haqiqiy reja (mashqlar, set × takror, PRO'da vazn)."""
+    from datetime import timedelta
+
+    from app.api.v1.workout import _build_plan, _completed_count
+    from app.bot.keyboards import get_webapp_keyboard
+    from app.core.deps import pro_active
+    from app.db.models import DifficultyMode
+
+    target = (local_now + timedelta(hours=1)).strftime("%H:%M")
+    plan_msgs = []
+    async with async_session_maker() as session:
+        users = (await session.execute(select(User).where(
+            User.is_onboarded.is_(True), _in_tz(tz_name), User.ai_profile["train_time"].astext == target))).scalars().all()
+        for u in users:
+            prof = u.ai_profile or {}
+            if not train_due(prof.get("train_time", ""), prof.get("schedule"), local_now):
+                continue
+            if not await get_redis().set(f"train:{u.id}:{(local_now + timedelta(hours=1)).date()}", "1", nx=True, ex=86400):
+                continue
+            try:
+                plan = await _build_plan(session, u, DifficultyMode.MIDDLE, await _completed_count(session, u))
+            except Exception:
+                log.exception("train reminder plan failed for %s", u.id)
+                continue
+            show_kg = pro_active(u)
+            lines = [f"• {e['exercise_name']} — {e['working_sets_count']}×{e['reps_range']}" + (f", {e['working_weight']:g} kg" if show_kg and e.get("working_weight") else "")
+                     for e in plan["exercises"][:5]]
+            head, tail = TRAIN.get(u.lang, TRAIN["uz"])
+            plan_msgs.append((u.tg_id, head.format(t=target) + "\n".join(lines) + tail, get_webapp_keyboard(u.lang, "/workout")))
+    for tg_id, text, kb in plan_msgs:
+        await _send(tg_id, text, kb)
+
+
 async def run_scheduler() -> None:
     """Har 30 soniyada: har bir foydalanuvchi vaqt zonasida mahalliy soat bo'yicha (nonushta eslatmasi Malayziyada ham 08:30 da).
     Redis NX kaliti (zona+sana+slot) bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
@@ -364,6 +436,7 @@ async def run_scheduler() -> None:
                     await send_weekly_reports(name)
                 if slot == "18:00" and await get_redis().set(f"life_run:{name}:{now.date()}", "1", nx=True, ex=86400):
                     await send_lifecycle_messages(name)
+                await send_train_reminders(name, now)
                 if (slot in NUDGES or slot == "09:00") and await get_redis().set(f"nudge:{name}:{now.date()}:{slot}", "1", nx=True, ex=7200):
                     await _run_slot(slot, tz)
         except asyncio.CancelledError:

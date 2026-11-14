@@ -518,3 +518,72 @@ def test_nudges_go_out_by_each_users_own_timezone(monkeypatch):
         assert {x for x in sent if BASE_TG <= x < BASE_TG + 100} == {BASE_TG + 86}
 
     run(t)
+
+
+def test_trial_ending_gives_24h_offer_and_cheaper_card_order(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.db.models import SubscriptionTier
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        texts = {}
+
+        async def fake_send(tg_id, text, kb=None):
+            texts[tg_id] = text
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        now = datetime.now(timezone.utc)
+        await _mk_user(maker, BASE_TG + 90, is_pro=True, trial_used=True, subscription_tier=SubscriptionTier.TRIAL, pro_expires_at=now - timedelta(hours=1))
+        await scheduler.send_pro_expiry_notices()
+        assert "49 000" in texts[BASE_TG + 90] and "24 soat" in texts[BASE_TG + 90]
+        cur["tg"] = BASE_TG + 90
+        st = (await c.get("/users/trial-status")).json()
+        assert st["active"] and st["kind"] == "offer" and st["price_uzs"] == 49000
+        cfg = (await c.get("/payments/config")).json()
+        assert cfg["price_uzs"] == 49000 and cfg["offer_until"]
+        # schedule + zal vaqti saqlanadi, noto'g'ri vaqt rad etiladi
+        assert (await c.post("/users/schedule", json={"days": [0, 2, 4], "time": "18:30"})).json()["train_time"] == "18:30"
+        assert (await c.post("/users/schedule", json={"days": [0], "time": "25:00"})).status_code == 422
+        assert (await c.get("/users/profile")).json()["train_time"] == "18:30"
+
+    run(t)
+
+
+def test_gym_time_reminder_sends_todays_plan(monkeypatch):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        texts = {}
+
+        async def fake_send(tg_id, text, kb=None):
+            texts[tg_id] = text
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        tz = "Asia/Kuala_Lumpur"
+        local_now = datetime.now(ZoneInfo(tz)).replace(second=0, microsecond=0)
+        at = (local_now + timedelta(hours=1)).strftime("%H:%M")
+        await _mk_user(maker, BASE_TG + 95, timezone=tz, archetype_id="guts_berserk",
+                       ai_profile={"train_time": at, "schedule": [(local_now + timedelta(hours=1)).weekday()]})
+        await _mk_user(maker, BASE_TG + 96, timezone=tz, ai_profile={"train_time": "03:00"})  # boshqa vaqt — yuborilmaydi
+        r = __import__("app.core.redis", fromlist=["get_redis"]).get_redis()
+        await r.delete(f"train:{(await _uid(maker, BASE_TG + 95))}:{(local_now + timedelta(hours=1)).date()}")
+        await scheduler.send_train_reminders(tz, local_now)
+        mine = {k for k in texts if BASE_TG <= k < BASE_TG + 100}
+        assert mine == {BASE_TG + 95}
+        assert "zal kuni" in texts[BASE_TG + 95] and "•" in texts[BASE_TG + 95]
+        texts.clear()
+        await scheduler.send_train_reminders(tz, local_now)  # ikkinchi marta — Redis kaliti: takror yo'q
+        assert BASE_TG + 95 not in texts
+
+    run(t)
+
+
+async def _uid(maker, tg):
+    async with maker() as s:
+        return (await s.execute(select(User.id).where(User.tg_id == tg))).scalar_one()

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import workout, nutrition, payments, payme, arena, user, coach, chat, body
 from app.bot.bot_instance import bot, dp
-from app.bot.handlers import coach as coach_bot, onboarding, start, voice_photo, payments as payments_bot
+from app.bot.handlers import coach as coach_bot, feedback, onboarding, start, voice_photo, payments as payments_bot
 from app.core.config import settings
 from app.core.redis import close_redis
 from app.db.seed import seed_reference_data
@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("Production'da haqiqiy TELEGRAM_BOT_TOKEN kerak (.env)")
     # Sxemani har doim Alembic yaratadi (dev: start_dev.sh, prod: Dockerfile) — create_all bilan migratsiya tarixi buzilmasin
     await seed_reference_data()
+    dp.include_router(feedback.router)  # asoschi so'roviga javoblar — AI murabbiydan oldin ushlanadi
     dp.include_router(start.router)
     dp.include_router(voice_photo.router)
     dp.include_router(payments_bot.router)
