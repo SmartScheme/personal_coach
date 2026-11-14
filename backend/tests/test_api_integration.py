@@ -474,3 +474,47 @@ def test_referral_three_friends_give_seven_days_pro(monkeypatch):
         assert "t.me/share/url" in st["share_url"]
 
     run(t)
+
+
+def test_timezone_header_is_saved_only_when_valid(monkeypatch):
+    from app.core import deps
+
+    monkeypatch.setattr(deps.settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(deps.settings, "DEV_AUTH_BYPASS", True, raising=False)
+
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, BASE_TG + 80)
+        async with maker() as s:
+            u = await deps.get_current_user(x_telegram_init_data=None, x_timezone="Asia/Kuala_Lumpur", tg_id=BASE_TG + 80, db=s)
+            assert u.timezone == "Asia/Kuala_Lumpur"
+            await deps.get_current_user(x_telegram_init_data=None, x_timezone="../../etc/passwd", tg_id=BASE_TG + 80, db=s)
+        async with maker() as s:
+            assert (await s.get(User, uid)).timezone == "Asia/Kuala_Lumpur"  # yaroqsiz qiymat yozilmadi
+
+    run(t)
+
+
+def test_nudges_go_out_by_each_users_own_timezone(monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        sent = []
+
+        async def fake_send(tg_id, text, kb=None):
+            sent.append(tg_id)
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        await _mk_user(maker, BASE_TG + 85, timezone="Asia/Kuala_Lumpur")
+        await _mk_user(maker, BASE_TG + 86)  # zonasi noma'lum -> server zonasi
+        assert {"Asia/Kuala_Lumpur", scheduler.settings.TIMEZONE} <= await scheduler._zones()
+        await scheduler._run_slot("08:30", ZoneInfo("Asia/Kuala_Lumpur"))
+        mine = {x for x in sent if BASE_TG <= x < BASE_TG + 100}
+        assert mine == {BASE_TG + 85}  # Malayziyadagi nonushta eslatmasi faqat Malayziya foydalanuvchisiga
+        sent.clear()
+        await scheduler._run_slot("08:30", ZoneInfo(scheduler.settings.TIMEZONE))
+        assert {x for x in sent if BASE_TG <= x < BASE_TG + 100} == {BASE_TG + 86}
+
+    run(t)

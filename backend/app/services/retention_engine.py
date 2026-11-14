@@ -10,7 +10,7 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
     'Streak' hisobini yangilaydi.
     """
     now = datetime.now(timezone.utc)
-    today = now.astimezone(local_tz()).date()
+    today = now.astimezone(local_tz(user)).date()
 
     if not user.streak_last_date:
         user.current_streak_days = 1
@@ -18,7 +18,7 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
         user.streak_last_date = now
         return {"streak": 1, "status": "started", "msg_uz": "🔥 1-kunlik oloving yoqildi!"}
 
-    last_date = user.streak_last_date.astimezone(local_tz()).date()
+    last_date = user.streak_last_date.astimezone(local_tz(user)).date()
     diff_days = (today - last_date).days
 
     if diff_days == 0:

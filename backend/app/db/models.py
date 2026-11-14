@@ -106,6 +106,7 @@ class User(Base):
     # Do'st taklifi: kim taklif qilgan (users.id) va "3 do'st = 7 kun PRO" mukofoti necha marta berilgan
     referred_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     referral_rewards: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    timezone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # telefon IANA zonasi; None -> settings.TIMEZONE
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 

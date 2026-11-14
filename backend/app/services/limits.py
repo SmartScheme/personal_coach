@@ -37,8 +37,8 @@ def limit_text(kind: str, lang: str) -> str:
     return texts.get(lang, texts["uz"]).format(n=limit_of(kind))
 
 
-def _key(kind: str, user_id: int) -> Tuple[str, int]:
-    now = datetime.now(local_tz())
+def _key(kind: str, user_id: int, tz=None) -> Tuple[str, int]:
+    now = datetime.now(tz or local_tz())
     if KINDS[kind][0] == "day":
         return f"free:{kind}:{user_id}:{now:%Y%m%d}", 2 * 86400
     return f"free:{kind}:{user_id}:{now:%Y%m}", 32 * 86400
@@ -48,7 +48,7 @@ async def consume_free(user, kind: str) -> bool:
     """True — ruxsat (PRO yoki limit ichida, hisoblandi). False — bugungi/shu oyning bepul limiti tugagan."""
     if pro_active(user):
         return True
-    key, ttl = _key(kind, user.id)
+    key, ttl = _key(kind, user.id, local_tz(user))
     try:
         r = get_redis()
         used = await r.incr(key)
@@ -67,7 +67,7 @@ async def refund_free(user, kind: str) -> None:
     if pro_active(user):
         return
     try:
-        await get_redis().decr(_key(kind, user.id)[0])
+        await get_redis().decr(_key(kind, user.id, local_tz(user))[0])
     except Exception:
         pass
 
@@ -76,7 +76,7 @@ async def usage(user) -> Dict[str, Dict[str, int]]:
     out = {}
     for kind in KINDS:
         try:
-            used = int(await get_redis().get(_key(kind, user.id)[0]) or 0)
+            used = int(await get_redis().get(_key(kind, user.id, local_tz(user))[0]) or 0)
         except Exception:
             used = 0
         out[kind] = {"used": used, "limit": limit_of(kind)}

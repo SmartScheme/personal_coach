@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import validate_telegram_init_data
+from app.core.timeutil import valid_tz
 from app.db.models import User
 
 INIT_DATA_MAX_AGE_SEC = 24 * 3600
@@ -29,6 +30,7 @@ def pro_active(user: User) -> bool:
 
 async def get_current_user(
     x_telegram_init_data: Optional[str] = Header(None),
+    x_timezone: Optional[str] = Header(None, max_length=64),
     tg_id: Optional[int] = Query(None, description="Faqat ENVIRONMENT=development da ishlaydi"),
     db: AsyncSession = Depends(get_db),
 ) -> User:
@@ -52,4 +54,9 @@ async def get_current_user(
     user = (await db.execute(select(User).where(User.tg_id == uid))).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="User not found. Send /start to the bot first.")
+    # Telefon vaqt zonasi (Mini App har so'rovda yuboradi): eslatmalar va "bugun" shu bo'yicha; faqat o'zgarganda yoziladi
+    tz = valid_tz(x_timezone)
+    if tz and tz != user.timezone:
+        user.timezone = tz
+        await db.commit()
     return user

@@ -15,6 +15,11 @@ function authed(path: string, init: RequestInit = {}): Promise<Response> {
   const initData = getTelegramWebApp()?.initData as string | undefined;
   const headers = new Headers(init.headers);
   if (initData) headers.set('X-Telegram-Init-Data', initData);
+  // Telefon vaqt zonasi (masalan Asia/Kuala_Lumpur): eslatmalar va "bugun" foydalanuvchining mahalliy vaqtida
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) headers.set('X-Timezone', tz);
+  } catch {}
   headers.set('ngrok-skip-browser-warning', '1'); // faqat ngrok sinov tunnelida ahamiyatli, boshqa joyda e'tiborsiz
 
   let url = `${API_BASE}/api/v1${path}`;

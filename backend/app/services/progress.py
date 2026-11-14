@@ -31,7 +31,7 @@ def rank_info(xp: int) -> dict:
 
 async def boss_done_this_month(db: AsyncSession, user: User) -> bool:
     """Boss Fight: shu oyda Survival rejimida 10 ta mashqli to'liq seans bajarilganmi."""
-    month_start = local_month_start_utc()
+    month_start = local_month_start_utc(user)
     stmt = select(func.count()).select_from(WorkoutSession).where(
         WorkoutSession.user_id == user.id,
         WorkoutSession.is_completed.is_(True),

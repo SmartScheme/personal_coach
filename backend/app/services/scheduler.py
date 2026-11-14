@@ -47,16 +47,33 @@ async def _send(tg_id: int, text: str, kb=None) -> None:
     await asyncio.sleep(0.05)  # Telegram limiti ~30 xabar/sek
 
 
+def _in_tz(tz_name: str):
+    """Shu vaqt zonasidagi foydalanuvchilar (zonasi noma'lumlar — server zonasida)."""
+    from sqlalchemy import func
+
+    return func.coalesce(User.timezone, settings.TIMEZONE) == tz_name
+
+
+async def _zones() -> set:
+    """Foydalanuvchilar telefonlaridagi barcha vaqt zonalari + server zonasi."""
+    from app.core.timeutil import valid_tz
+
+    async with async_session_maker() as session:
+        names = (await session.execute(select(User.timezone).where(User.timezone.is_not(None)).distinct())).scalars().all()
+    return {settings.TIMEZONE} | {n for n in names if valid_tz(n)}
+
+
 async def _run_slot(slot: str, tz: ZoneInfo) -> None:
+    in_tz = _in_tz(tz.key)
     today = datetime.now(tz).date()
     if slot == "09:00":  # Kuch va massa: kreatin eslatmasi
         async with async_session_maker() as session:
-            lifters = (await session.execute(select(User).where(User.is_onboarded.is_(True), User.archetype_id == "guts_berserk"))).scalars().all()
+            lifters = (await session.execute(select(User).where(User.is_onboarded.is_(True), User.archetype_id == "guts_berserk", in_tz))).scalars().all()
         for u in lifters:
             await _send(u.tg_id, msg("creatine", u.lang))
         return
     async with async_session_maker() as session:
-        users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
+        users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
     for u in users:
         text = NUDGES[slot].get(u.lang, NUDGES[slot]["uz"])
         if slot == "20:30":
@@ -241,14 +258,15 @@ async def build_weekly_report(session, u: User, now) -> str:
     )
 
 
-async def send_weekly_reports() -> None:
+async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
+    in_tz = _in_tz(tz_name)
     from datetime import timezone
 
     from app.bot.keyboards import get_webapp_keyboard
 
     now = datetime.now(timezone.utc)
     async with async_session_maker() as session:
-        users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
+        users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
         for u in users:
             try:
                 text = await build_weekly_report(session, u, now)
@@ -287,7 +305,8 @@ def pick_lifecycle(onboarded_days: float, workouts: int, idle_days: Optional[flo
     return None
 
 
-async def send_lifecycle_messages() -> None:
+async def send_lifecycle_messages(tz_name: str = settings.TIMEZONE) -> None:
+    in_tz = _in_tz(tz_name)
     """Kuniga bir marta (18:00): har foydalanuvchiga holatiga mos bitta xabar (yoki hech narsa)."""
     from datetime import timezone
 
@@ -304,7 +323,7 @@ async def send_lifecycle_messages() -> None:
         counts = dict((await session.execute(
             select(WorkoutSession.user_id, func.count()).where(WorkoutSession.is_completed.is_(True)).group_by(WorkoutSession.user_id)
         )).all())
-        users = (await session.execute(select(User).where(User.is_onboarded.is_(True)))).scalars().all()
+        users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
         plan = []
         for u in users:
             created = u.created_at if u.created_at.tzinfo else u.created_at.replace(tzinfo=timezone.utc)
@@ -324,24 +343,28 @@ async def send_lifecycle_messages() -> None:
 
 
 async def run_scheduler() -> None:
-    """Har daqiqada tekshiradi; Redis NX kaliti bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
-    tz = ZoneInfo(settings.TIMEZONE)
+    """Har 30 soniyada: har bir foydalanuvchi vaqt zonasida mahalliy soat bo'yicha (nonushta eslatmasi Malayziyada ham 08:30 da).
+    Redis NX kaliti (zona+sana+slot) bir nechta worker bo'lsa ham xabar ikki marta ketmasligini ta'minlaydi."""
+    server_tz = ZoneInfo(settings.TIMEZONE)
     while True:
         try:
-            now = datetime.now(tz)
+            now = datetime.now(server_tz)
             slot = now.strftime("%H:%M")
+            # Obuna/progress — kunlik umumiy ishlar, server vaqtida
             if slot == "10:00" and await get_redis().set(f"report:{now.date()}", "1", nx=True, ex=86400):
                 await send_transformation_reports()
                 await send_pro_expiry_notices()
-            if now.weekday() == 6 and slot == "19:00" and await get_redis().set(f"weekly:{now.date()}", "1", nx=True, ex=86400):
-                await send_weekly_reports()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
                 await send_checkin_reminders()
-            if slot == "18:00" and await get_redis().set(f"life_run:{now.date()}", "1", nx=True, ex=86400):
-                await send_lifecycle_messages()
-            if slot in NUDGES or slot == "09:00":
-                key = f"nudge:{now.date()}:{slot}"
-                if await get_redis().set(key, "1", nx=True, ex=7200):
+            for name in await _zones():
+                tz = ZoneInfo(name)
+                now = datetime.now(tz)
+                slot = now.strftime("%H:%M")
+                if now.weekday() == 6 and slot == "19:00" and await get_redis().set(f"weekly:{name}:{now.date()}", "1", nx=True, ex=86400):
+                    await send_weekly_reports(name)
+                if slot == "18:00" and await get_redis().set(f"life_run:{name}:{now.date()}", "1", nx=True, ex=86400):
+                    await send_lifecycle_messages(name)
+                if (slot in NUDGES or slot == "09:00") and await get_redis().set(f"nudge:{name}:{now.date()}:{slot}", "1", nx=True, ex=7200):
                     await _run_slot(slot, tz)
         except asyncio.CancelledError:
             raise

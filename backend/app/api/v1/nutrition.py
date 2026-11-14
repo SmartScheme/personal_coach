@@ -105,7 +105,7 @@ async def today_meals(
 
 
 async def _today_status(db: AsyncSession, user: User) -> dict:
-    start = local_day_start_utc()
+    start = local_day_start_utc(user)
     meals = (
         await db.execute(
             select(MealLog)
@@ -278,17 +278,17 @@ async def delete_meal(meal_id: int, user: User = Depends(get_current_user), db: 
 
 
 # --- Suv va qadam (kunlik) ---
-def _today_key() -> str:
-    return datetime.now(local_tz()).date().isoformat()
+def _today_key(user: User) -> str:
+    return datetime.now(local_tz(user)).date().isoformat()
 
 
 def _daily(user: User) -> dict:
-    return ((user.ai_profile or {}).get("daily") or {}).get(_today_key(), {"water_ml": 0, "steps": 0})
+    return ((user.ai_profile or {}).get("daily") or {}).get(_today_key(user), {"water_ml": 0, "steps": 0})
 
 
 def _save_daily(user: User, day: dict) -> None:
     hist = dict((user.ai_profile or {}).get("daily") or {})
-    hist[_today_key()] = day
+    hist[_today_key(user)] = day
     hist = dict(sorted(hist.items())[-14:])  # faqat oxirgi 14 kun
     user.ai_profile = {**(user.ai_profile or {}), "daily": hist}
 
