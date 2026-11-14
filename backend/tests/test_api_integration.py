@@ -587,3 +587,20 @@ def test_gym_time_reminder_sends_todays_plan(monkeypatch):
 async def _uid(maker, tg):
     async with maker() as s:
         return (await s.execute(select(User.id).where(User.tg_id == tg))).scalar_one()
+
+
+def test_feedback_flag_catches_next_plain_message_once():
+    from types import SimpleNamespace
+
+    from app.bot.handlers.feedback import awaiting_feedback, mark_waiting
+
+    async def t(c, maker, cur):
+        tg = BASE_TG + 97
+        msg = lambda text: SimpleNamespace(text=text, reply_to_message=None, from_user=SimpleNamespace(id=tg))
+        assert not await awaiting_feedback(msg("salom"))  # belgi yo'q — AI murabbiyga
+        await mark_waiting(tg)
+        assert not await awaiting_feedback(msg("/start"))  # buyruq fikr emas, belgi saqlanadi
+        assert await awaiting_feedback(msg("ilova yaxshi, rahmat"))  # reply bo'lmasa ham fikr
+        assert not await awaiting_feedback(msg("bugun nima mashq?"))  # belgi bir martalik
+
+    run(t)

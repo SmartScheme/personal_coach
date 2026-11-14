@@ -5,6 +5,7 @@ import logging
 from aiogram import F, Router
 from aiogram.types import ForceReply, Message
 
+from app.core.redis import get_redis
 from app.services.card_pay import admin_ids
 
 log = logging.getLogger(__name__)
@@ -38,12 +39,33 @@ def request_markup(lang: str) -> ForceReply:
     return ForceReply(input_field_placeholder=PLACEHOLDER.get(lang, PLACEHOLDER["uz"]))
 
 
+FLAG = "feedback:{}"
+WAIT_SEC = 3 * 86400
+
+
 def is_feedback_reply(message: Message) -> bool:
     r = message.reply_to_message
     return bool(r and r.from_user and r.from_user.is_bot and (r.text or "").startswith(MARK) and message.text)
 
 
-@router.message(F.text, F.reply_to_message, is_feedback_reply)
+async def mark_waiting(tg_id: int) -> None:
+    """So'rov yuborilganda: keyingi oddiy matn (reply bo'lmasa ham) fikr hisoblanadi — Desktop/Web'da ForceReply reply bog'lamaydi."""
+    await get_redis().set(FLAG.format(tg_id), "1", ex=WAIT_SEC)
+
+
+async def awaiting_feedback(message: Message) -> bool:
+    """Reply bo'lsa — fikr. Aks holda bir martalik belgi bo'lsa — shu xabar fikr (belgi o'chiriladi, keyingilar AI murabbiyga)."""
+    if is_feedback_reply(message):
+        return True
+    if not message.text or message.text.startswith("/") or not message.from_user:
+        return False
+    try:
+        return bool(await get_redis().delete(FLAG.format(message.from_user.id)))
+    except Exception:  # Redis ishlamasa — oddiy oqim (AI murabbiy)
+        return False
+
+
+@router.message(F.text, awaiting_feedback)
 async def handle_feedback_reply(message: Message):
     u = message.from_user
     who = html.escape(u.full_name or "—") + (f" (@{u.username})" if u.username else "") + f" · id {u.id}"
