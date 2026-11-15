@@ -21,21 +21,12 @@ from app.services.retention_engine import detect_muscle_decay_alerts
 log = logging.getLogger(__name__)
 
 # Spetsifikatsiya 10-bo'lim, 4-ilgak: tongda / tushlikda / kechqurun
+# Kuniga 2 ta: ertalab (nonushta) va kechqurun (shaxsiy hisobot). Ortiqcha umumiy xabar — bloklashga olib keladi.
 NUDGES = {
     "08:30": {
         "uz": "🥚 Xayrli tong! Nonushtada oqsilni unutma (tuxum, tvorog). Nima yeding? Rasmini yubor yoki shunchaki yoz — masalan: «2 ta tuxum va non yedim».",
         "ru": "🥚 Доброе утро! Не забудь белок на завтрак (яйца, творог). Что съел? Пришли фото или просто напиши — например: «съел 2 яйца и хлеб».",
         "en": "🥚 Good morning! Get protein at breakfast (eggs, cottage cheese). What did you eat? Send a photo or just type — e.g. “I ate 2 eggs and bread”.",
-    },
-    "14:30": {
-        "uz": "🍽 Tushlik vaqti! Nima yeding? Rasmini yubor yoki shunchaki yoz — masalan: «tushlikka osh yedim» — kaloriya va oqsilni hisoblayman.",
-        "ru": "🍽 Обед! Что съел? Пришли фото или просто напиши — например: «на обед плов» — посчитаю калории и белок.",
-        "en": "🍽 Lunch time! What did you eat? Send a photo or just type — e.g. “had chicken and rice for lunch” — I'll count calories and protein.",
-    },
-    "20:30": {
-        "uz": "🔥 Oloving o'chmoqda, saqlab qol! Bugun mashq yoki ovqat kirit. Kechki oqsil normasini to'ldir.",
-        "ru": "🔥 Твой огонь гаснет — спаси серию! Залогируй тренировку или еду. Добери белок.",
-        "en": "🔥 Your streak is at risk — save it! Log a workout or meal and finish your protein.",
     },
 }
 
@@ -64,27 +55,82 @@ async def _zones() -> set:
     return {settings.TIMEZONE} | {n for n in names if valid_tz(n)}
 
 
+REPORT = {
+    "uz": {"head": "📊 <b>Bugungi kuning:</b> {kcal} / {tk} kkal · oqsil {p} / {tp} g",
+           "protein": "💡 Oqsil yetmayapti: uxlashdan oldin 200 g tvorog (+34 g) yoki 3 ta tuxum (+19 g).",
+           "over": "⚠️ Me'yordan {x} kkal ko'p — ertaga kechki ovqatni yengilroq qiling.",
+           "good": "✅ Zo'r kun — me'yorga yaqin!",
+           "empty": "🍽 Bugun hali ovqat yozilmadi. Bitta xabar bilan yoz — masalan: «osh va salat yedim» — men hisoblayman.",
+           "streak": "🔥 Olov: {n} kun — ertaga ham davom eting!", "save": "🔥 {n} kunlik olovingni saqla — bugun bitta ovqatni yoz!"},
+    "ru": {"head": "📊 <b>Твой день:</b> {kcal} / {tk} ккал · белок {p} / {tp} г",
+           "protein": "💡 Не хватает белка: перед сном 200 г творога (+34 г) или 3 яйца (+19 г).",
+           "over": "⚠️ На {x} ккал больше нормы — завтра ужин полегче.",
+           "good": "✅ Отличный день — близко к норме!",
+           "empty": "🍽 Сегодня еда ещё не записана. Напиши одним сообщением — например: «съел плов и салат» — посчитаю.",
+           "streak": "🔥 Серия: {n} дн. — продолжай завтра!", "save": "🔥 Сохрани серию {n} дн. — запиши хотя бы один приём пищи!"},
+    "en": {"head": "📊 <b>Your day:</b> {kcal} / {tk} kcal · protein {p} / {tp} g",
+           "protein": "💡 Protein is short: before bed 200 g cottage cheese (+34 g) or 3 eggs (+19 g).",
+           "over": "⚠️ {x} kcal over target — go lighter at dinner tomorrow.",
+           "good": "✅ Great day — right on target!",
+           "empty": "🍽 No food logged today. Just type it — e.g. “I ate rice and salad” — I'll count it.",
+           "streak": "🔥 Streak: {n} days — keep it going tomorrow!", "save": "🔥 Save your {n}-day streak — log one meal today!"},
+}
+
+
+def evening_report(u: User, kcal: float, protein: float, meals: int, today, tz) -> str:
+    """Kechki shaxsiy hisobot: bugungi raqamlar + bitta aniq maslahat (umumiy "olov o'chmoqda" o'rniga)."""
+    t = REPORT.get(u.lang, REPORT["uz"])
+    last = u.streak_last_date.astimezone(tz).date() if u.streak_last_date else None
+    streak = u.current_streak_days or 0
+    if not meals:
+        return t["empty"] + ("\n" + t["save"].format(n=streak) if streak and last != today else "")
+    tk, tp = u.target_kcal or 2400, u.target_protein_g or 150
+    lines = [t["head"].format(kcal=round(kcal), tk=tk, p=round(protein), tp=tp)]
+    if tp - protein >= 25:
+        lines.append(t["protein"])
+    elif kcal > tk * 1.1:
+        lines.append(t["over"].format(x=round(kcal - tk)))
+    else:
+        lines.append(t["good"])
+    if streak:
+        lines.append(t["streak"].format(n=streak))
+    return "\n".join(lines)
+
+
 async def _run_slot(slot: str, tz: ZoneInfo) -> None:
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from app.bot.keyboards import get_webapp_keyboard
+    from app.db.models import MealLog
+
     in_tz = _in_tz(tz.key)
-    today = datetime.now(tz).date()
-    if slot == "09:00":  # Kuch va massa: kreatin eslatmasi
-        async with async_session_maker() as session:
-            lifters = (await session.execute(select(User).where(User.is_onboarded.is_(True), User.archetype_id == "guts_berserk", in_tz))).scalars().all()
-        for u in lifters:
-            await _send(u.tg_id, msg("creatine", u.lang))
-        return
+    now_local = datetime.now(tz)
+    today = now_local.date()
     async with async_session_maker() as session:
         users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
+        day = {}
+        if slot == "20:30" and users:
+            start = now_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(ZoneInfo("UTC"))
+            rows = (await session.execute(
+                select(MealLog.user_id, func.sum(MealLog.kcal), func.sum(MealLog.protein_g), func.count())
+                .where(MealLog.user_id.in_([u.id for u in users]), MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1))
+                .group_by(MealLog.user_id)
+            )).all()
+            day = {uid: (k or 0, p or 0, n) for uid, k, p, n in rows}
     for u in users:
-        text = NUDGES[slot].get(u.lang, NUDGES[slot]["uz"])
         if slot == "20:30":
-            # Bugun faol bo'lmagan va olovi bor foydalanuvchilarga streak signali
-            last = u.streak_last_date.astimezone(tz).date() if u.streak_last_date else None
-            if u.current_streak_days > 0 and last != today:
-                await _send(u.tg_id, text)
-            for alert in detect_muscle_decay_alerts(u, u.lang):
-                await _send(u.tg_id, alert)
+            kcal, protein, meals = day.get(u.id, (0, 0, 0))
+            text = evening_report(u, kcal, protein, meals, today, tz)
+            alerts = detect_muscle_decay_alerts(u, u.lang)
+            if alerts:
+                text += "\n\n" + alerts[0]
+            await _send(u.tg_id, text, get_webapp_keyboard(u.lang, "/nutrition"))
         else:
+            text = NUDGES[slot].get(u.lang, NUDGES[slot]["uz"])
+            if u.archetype_id == "guts_berserk":  # kreatin eslatmasi alohida xabar emas — ertalabgisiga qo'shiladi
+                text += "\n" + msg("creatine", u.lang)
             await _send(u.tg_id, text)
 
 
@@ -303,9 +349,9 @@ async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
 
 LIFECYCLE = {
     "first_workout": {
-        "uz": "💪 <b>Birinchi mashqingiz tayyor!</b> Reja sizning maqsad va tajribangizga moslab tuzilgan: ~30–40 daqiqa. Ilovani oching → «Bugungi mashq» → boshlash. Vaznni o'zi hisoblab beradi.",
-        "ru": "💪 <b>Ваша первая тренировка готова!</b> План под вашу цель и опыт: ~30–40 минут. Откройте приложение → «Тренировка сегодня» → начать. Веса посчитаются сами.",
-        "en": "💪 <b>Your first workout is ready!</b> Built for your goal and experience: ~30–40 min. Open the app → “Today's workout” → start. Weights are calculated for you.",
+        "uz": "💪 <b>Birinchi mashqni bugun boshlang!</b> Zalga bormasangiz ham bo'ladi — <b>10 daqiqalik uy mashqi</b> tayyor: jihozsiz, rasmlar bilan. Pastdagi tugmani bosing 👇",
+        "ru": "💪 <b>Начните первую тренировку сегодня!</b> Можно без зала — <b>домашняя тренировка на 10 минут</b>: без инвентаря, с картинками. Жмите кнопку ниже 👇",
+        "en": "💪 <b>Start your first workout today!</b> No gym needed — a <b>10-minute home workout</b> is ready: no equipment, with pictures. Tap below 👇",
     },
     "comeback": {
         "uz": "👋 {d} kundan beri mashq yo'q. Mushak tez unutmaydi — bugungi mashq tayyor, bitta mashg'ulot ritmni qaytaradi.",
@@ -358,9 +404,9 @@ async def send_lifecycle_messages(tz_name: str = settings.TIMEZONE) -> None:
             if kind == "invite":
                 plan.append((u.tg_id, await referral.invite_message(session, u), referral.share_keyboard(u)))
             elif kind == "comeback":
-                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]).format(d=int((now - lw).total_seconds() // 86400)), get_webapp_keyboard(u.lang, "/workout")))
+                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]).format(d=int((now - lw).total_seconds() // 86400)), get_webapp_keyboard(u.lang, "/workout?quick=1")))
             else:
-                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]), get_webapp_keyboard(u.lang, "/workout")))
+                plan.append((u.tg_id, LIFECYCLE[kind].get(u.lang, LIFECYCLE[kind]["uz"]), get_webapp_keyboard(u.lang, "/workout?quick=1")))
     for tg_id, text, kb in plan:
         await _send(tg_id, text, kb)
 
@@ -437,7 +483,7 @@ async def run_scheduler() -> None:
                 if slot == "18:00" and await get_redis().set(f"life_run:{name}:{now.date()}", "1", nx=True, ex=86400):
                     await send_lifecycle_messages(name)
                 await send_train_reminders(name, now)
-                if (slot in NUDGES or slot == "09:00") and await get_redis().set(f"nudge:{name}:{now.date()}:{slot}", "1", nx=True, ex=7200):
+                if slot in ("08:30", "20:30") and await get_redis().set(f"nudge:{name}:{now.date()}:{slot}", "1", nx=True, ex=7200):
                     await _run_slot(slot, tz)
         except asyncio.CancelledError:
             raise

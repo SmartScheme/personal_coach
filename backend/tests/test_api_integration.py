@@ -622,3 +622,33 @@ def test_bot_logs_meal_written_as_text():
             assert len(meals) == 1 and meals[0].kcal > 0
 
     run(t)
+
+
+def test_quick_home_workout_open_for_free_users():
+    async def t(c, maker, cur):
+        await _mk_user(maker, BASE_TG + 99, ai_profile={"progress_focus": ["hamstrings"]})
+        cur["tg"] = BASE_TG + 99
+        plan = (await c.get("/workouts/quick")).json()
+        ids = [e["exercise_id"] for e in plan["exercises"]]
+        assert plan["quick"] and len(ids) == 4 and all(e["equipment"] == "bodyweight" for e in plan["exercises"])
+        assert ids[0] in ("glute_bridge", "single_leg_rdl_bw")  # skandagi orqada qolgan mushak birinchi
+        body = {"mode": "easy", "exercises": [{"exercise_id": i, "working_sets": [{"weight": 0, "reps": 12, "done": True}]} for i in ids]}
+        for _ in range(2):  # bepul foydalanuvchi: 2-tez mashq ham paywall'siz
+            assert (await c.post("/workouts/complete", json=body)).status_code == 200
+        full = {"mode": "middle", "exercises": [{"exercise_id": "flat_barbell_bench", "working_sets": [{"weight": 40, "reps": 8, "done": True}]}]}
+        assert (await c.post("/workouts/complete", json=full)).status_code == 402  # to'liq reja — PRO
+
+    run(t)
+
+
+def test_admin_stats_sql_runs():
+    from sqlalchemy import text
+
+    from app.bot.handlers.payments import STATS_SQL
+
+    async def t(c, maker, cur):
+        async with maker() as s:
+            row = (await s.execute(text(STATS_SQL))).one()
+            assert len(row) == 14 and row[0] >= row[1] >= 0
+
+    run(t)

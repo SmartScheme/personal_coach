@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Flame, Dumbbell, ChevronRight, Check, Swords, Clock, Camera, Lock, Plus } from 'lucide-react';
+import { Flame, Dumbbell, ChevronRight, Check, Swords, Clock, Camera, Lock, Plus, Zap } from 'lucide-react';
 import { MuscleHeatmapCard } from '@/components/MuscleHeatmapSVG';
 import { api, ApiError } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -224,6 +224,18 @@ export default function Dashboard() {
           <ChevronRight className="w-5 h-5 text-slate-500" />
         </Link>
       )}
+
+      {/* Zalga bormagan kun ham: 10 daqiqalik uy mashqi (hamma uchun ochiq) */}
+      <Link href="/workout?quick=1" className="flex items-center gap-3 p-4 rounded-3xl bg-gradient-to-r from-sky-500/20 to-cyan-400/10 border border-sky-400/25 active:scale-[0.99] transition">
+        <span className="w-11 h-11 rounded-2xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+          <Zap className="w-5 h-5" aria-hidden />
+        </span>
+        <div className="flex-1">
+          <p className="font-bold text-white">{t('10 daqiqalik uy mashqi')}</p>
+          <p className="text-xs text-slate-400">{t('Jihozsiz, rasmlar bilan — zalga bormagan kun ham olovni saqlang')}</p>
+        </div>
+        <ChevronRight className="w-5 h-5 text-slate-500" aria-hidden />
+      </Link>
 
       {/* 4. Ovqat */}
       <section className="rounded-3xl p-4 bg-white/[0.04] border border-white/5">

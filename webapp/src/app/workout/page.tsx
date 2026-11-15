@@ -94,6 +94,13 @@ const LOAD_NOTES: Record<string, string> = {
 export default function WorkoutPage() {
   const { t, lang } = useI18n();
   const [mode, setMode] = useState<DifficultyMode>('middle');
+  // ?quick=1 — 10 daqiqalik uy mashqi (jihozsiz); null — URL hali o'qilmagan (statik eksportda window yo'q)
+  const [quick, setQuick] = useState<boolean | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('quick') === '1';
+    if (q) setMode('easy');
+    setQuick(q);
+  }, []);
   const [activeExIndex, setActiveExIndex] = useState(0);
   const [timerSeconds, setTimerSeconds] = useState<number | null>(null);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -116,12 +123,13 @@ export default function WorkoutPage() {
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
   useEffect(() => {
+    if (quick === null) return;
     let cancelled = false;
     setLoadState('loading');
     setActiveExIndex(0);
     setFinishedMsg(null);
     setCompleteError(null);
-    api(`/workouts/today?mode=${mode}`)
+    api(quick ? '/workouts/quick' : `/workouts/today?mode=${mode}`)
       .then((data) => {
         if (cancelled) return;
         setExercises(data.exercises.map(toExercise));
@@ -141,7 +149,7 @@ export default function WorkoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [mode, reloadKey]);
+  }, [mode, reloadKey, quick]);
 
   // Taymer hisobi
   useEffect(() => {
@@ -367,7 +375,7 @@ export default function WorkoutPage() {
         )}
       </div>
 
-      <ModeSelector selectedMode={mode} onSelect={changeMode} />
+      {!quick && <ModeSelector selectedMode={mode} onSelect={changeMode} />}
 
       {/* Umumiy razminka: birinchi mashqdan oldin */}
       <WarmupCard />

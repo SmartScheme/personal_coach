@@ -75,6 +75,8 @@ _ROWS = [
     ("pike_push_up", "Pike otjimaniya (yelka uchun)", "Отжимания пайк", "Pike Push-Up", "front_delts", "bodyweight", True),
     ("inverted_row", "Gorizontal tortilish (avstraliya)", "Австралийские подтягивания", "Inverted Row", "lats", "bodyweight", True),
     ("single_leg_calf_raise", "Bir oyoqda boldir ko'tarish", "Подъём на носок на одной ноге", "Single-Leg Calf Raise", "calves", "bodyweight", False),
+    ("push_up", "Poldan otjimaniya", "Отжимания от пола", "Push-Up", "chest", "bodyweight", True),
+    ("plank", "Planka", "Планка", "Plank", "abs", "bodyweight", False),
 ]
 
 _HIGH_SPINAL = {"front_squat", "good_morning", "rack_pull", "trap_bar_deadlift", "sumo_deadlift", "pendlay_row", "t_bar_row", "romanian_deadlift_db"}

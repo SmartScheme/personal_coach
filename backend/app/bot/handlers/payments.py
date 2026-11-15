@@ -30,6 +30,51 @@ async def handle_pro(message: Message):
     )
 
 
+STATS_SQL = """
+with act as (
+  select user_id, logged_at t from meal_logs
+  union all select user_id, created_at from workout_sessions where is_completed
+  union all select user_id, created_at from progress_photos
+), days as (select user_id, count(distinct date(t)) d from act group by user_id)
+select
+  (select count(*) from users), (select count(*) from users where is_onboarded),
+  (select count(*) from users where created_at > now() - interval '24 hours'),
+  (select count(*) from users where created_at > now() - interval '7 days'),
+  (select count(distinct user_id) from act where t > now() - interval '24 hours'),
+  (select count(distinct user_id) from act where t > now() - interval '7 days'),
+  (select count(*) from days), (select count(*) from days where d >= 2),
+  (select count(distinct user_id) from workout_sessions where is_completed),
+  (select count(distinct user_id) from meal_logs), (select count(distinct user_id) from progress_photos),
+  (select count(*) from users where subscription_tier = 'TRIAL' and is_pro and pro_expires_at < now() + interval '48 hours'),
+  (select count(*) from payment_orders where state = 'paid'),
+  (select count(*) from users where ai_profile ? 'train_time')
+"""
+# shortcut: kunlar UTC sanasi bo'yicha (mahalliy emas) — taxminiy kogorta; aniq kerak bo'lsa user.timezone bilan hisoblash
+
+
+@router.message(Command("stats"))
+async def handle_stats(message: Message):
+    """Faqat admin: o'sish va qaytib kelish (retention) — har o'zgarishdan keyin natijani raqam bilan ko'rish uchun."""
+    from sqlalchemy import text
+
+    if message.from_user.id not in admin_ids():
+        return
+    async with async_session_maker() as session:
+        r = (await session.execute(text(STATS_SQL))).one()
+    total, onb, new24, new7, act24, act7, used, back, wk, ml, sc, ending, paid, tt = r
+    pct = lambda a, b: f"{round(100 * a / b)}%" if b else "—"
+    await message.answer(
+        "📈 <b>Iron Form AI — statistika</b>\n\n"
+        f"👥 Jami: <b>{total}</b> · ro'yxatdan o'tgan: {onb} ({pct(onb, total)})\n"
+        f"🆕 Yangi: 24 soat — {new24}, 7 kun — {new7}\n\n"
+        f"🔥 Faol (ovqat/mashq/skan): 24 soat — <b>{act24}</b>, 7 kun — {act7}\n"
+        f"✅ Kamida 1 marta ishlatgan: {used} ({pct(used, onb)})\n"
+        f"🔁 <b>2+ kun qaytgan: {back}</b> ({pct(back, used)})\n\n"
+        f"💪 Mashq: {wk} · 🍽 Ovqat: {ml} · 📸 Skan: {sc} · ⏰ Zal vaqti: {tt}\n"
+        f"⏳ Trial 48 soatda tugaydi: {ending} · 💳 To'langan: {paid}"
+    )
+
+
 @router.message(Command("invite"))
 async def handle_invite(message: Message):
     """Do'st taklifi: shaxsiy havola + "Do'stga yuborish" tugmasi (3 do'st = 7 kun PRO)."""

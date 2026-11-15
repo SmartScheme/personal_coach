@@ -89,6 +89,47 @@ async def get_today_workout(
     return await _build_plan(db, user, mode, completed)
 
 
+# 10 daqiqalik uy mashqi: jihozsiz, rasmli mashqlar; zal kuni bo'lmasa ham har kuni qilsa bo'ladigan odat
+QUICK_POOL = ["bodyweight_squat", "push_up", "glute_bridge", "plank", "reverse_lunge_bw", "single_leg_rdl_bw", "single_leg_calf_raise"]
+QUICK_SIZE = 4
+
+
+@router.get("/quick")
+async def quick_workout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Tez uy mashqi (hamma uchun ochiq, PRO shart emas): 4 mashq × 3 aylana, 30 s dam. Skanda orqada qolgan mushaklar birinchi."""
+    lang = user.lang
+    by_id = {e.id: e for e in (await db.execute(select(Exercise).where(Exercise.id.in_(QUICK_POOL)))).scalars().all()}
+    profile = user.ai_profile or {}
+    focus = list(profile.get("progress_focus") or [])
+    safe_spine = profile.get("injury") == "spine"
+    pool = [i for i in QUICK_POOL if i in by_id and not (safe_spine and by_id[i].spinal_load == "high")]
+    picks = [i for i in pool if by_id[i].primary_muscle in focus][:2]
+    picks += [i for i in pool if i not in picks][: QUICK_SIZE - len(picks)]
+    items = []
+    for ex_id in picks:
+        ex = by_id[ex_id]
+        item = scale_exercise(
+            exercise_dict={"id": ex.id, f"name_{lang}": getattr(ex, f"name_{lang}", ex.name_uz), "is_compound": ex.is_compound},
+            tier=user.athlete_tier, mode=DifficultyMode.EASY, working_weight=0, lang=lang,
+        ).model_dump()
+        reps = "30-40" if ex.id == "plank" else "12-15"  # planka — soniyada
+        item.update({
+            "working_sets_count": 3, "reps_range": reps, "rest_seconds": 30, "is_dropset_enabled": False,
+            "short_badge": f"3 x {reps} | ⏱ 30s", "working_weight": 0, "warmup_sets": [],
+            "load_note": {"key": "bodyweight", "value": None}, "primary_muscle": ex.primary_muscle, "name_en": ex.name_en,
+            "video_webm_url": ex.video_webm_url, "cues": getattr(ex, f"cues_{lang}", ex.cues_uz), "equipment": ex.equipment,
+            "swap_options": [],
+        })
+        items.append(item)
+    names = {"uz": "10 daqiqalik uy mashqi", "ru": "Домашняя тренировка 10 минут", "en": "10-minute home workout"}
+    return {
+        "status": "success", "quick": True, "athlete_tier": user.athlete_tier.value, "mode_used": DifficultyMode.EASY.value,
+        "total_exercises": len(items), "target_rpe": 7, "rest_seconds": 30,
+        "program": {"archetype": user.archetype_id, "style": names.get(lang, names["uz"]), "day": names.get(lang, names["uz"]), "finisher": None, "daily_steps": None},
+        "strength_set": True, "exercises": items,
+    }
+
+
 @router.get("/preview")
 async def preview_next_workout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Yopiq reja oldida ko'rsatiladigan haqiqiy keyingi mashq (nomlar, set × takror). Ishchi vaznlar faqat PRO'da."""
@@ -226,10 +267,11 @@ async def complete_workout(
 ):
     """Mashg'ulotni saqlaydi: kundalik, heatmap charchog'i, streak va XP yangilanadi."""
     user = await lock_user(db, user)
-    if not pro_active(user) and await _completed_count(db, user) >= 1:
+    ids = {e.exercise_id for e in body.exercises}
+    quick = ids <= set(QUICK_POOL)  # 10 daqiqalik uy mashqi hamma uchun ochiq — har kunlik odat (qaytib kelish) uchun
+    if not quick and not pro_active(user) and await _completed_count(db, user) >= 1:
         raise HTTPException(status_code=402, detail="paywall: PRO required")
 
-    ids = {e.exercise_id for e in body.exercises}
     muscles = dict((await db.execute(select(Exercise.id, Exercise.primary_muscle).where(Exercise.id.in_(ids)))).all())
     if len(muscles) != len(ids):
         raise HTTPException(status_code=422, detail="Unknown exercise_id")

@@ -36,3 +36,20 @@ def test_feedback_reply_detected_only_for_founder_message():
     assert is_feedback_reply(SimpleNamespace(reply_to_message=founder, text="Juda zo'r, lekin uy mashqlari kam"))
     assert not is_feedback_reply(SimpleNamespace(reply_to_message=other, text="salom"))
     assert not is_feedback_reply(SimpleNamespace(reply_to_message=None, text="salom"))
+
+
+def test_evening_report_gives_one_concrete_tip():
+    from datetime import date
+    from zoneinfo import ZoneInfo
+
+    from app.services.scheduler import evening_report
+
+    tz = ZoneInfo("Asia/Tashkent")
+    u = SimpleNamespace(lang="uz", streak_last_date=None, current_streak_days=0, target_kcal=2500, target_protein_g=150)
+    assert "ovqat yozilmadi" in evening_report(u, 0, 0, 0, date(2026, 11, 15), tz)
+    low = evening_report(u, 1400, 60, 3, date(2026, 11, 15), tz)
+    assert "1400 / 2500" in low and "tvorog" in low
+    over = evening_report(u, 3200, 160, 4, date(2026, 11, 15), tz)
+    assert "700 kkal ko'p" in over
+    ok = evening_report(u, 2450, 145, 4, date(2026, 11, 15), tz)
+    assert "Zo'r kun" in ok
