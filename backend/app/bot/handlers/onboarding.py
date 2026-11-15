@@ -13,7 +13,7 @@ from app.bot.keyboards import get_webapp_keyboard
 from app.core.database import async_session_maker
 from app.core.ratelimit import allowed
 from app.core.redis import get_redis
-from app.db.models import AthleteTier, Exercise, User
+from app.db.models import AthleteTier, Exercise, MealLog, User
 from app.services import referral
 from app.services.billing import start_trial
 from app.services.limits import consume_free, limit_text, refund_free
@@ -235,6 +235,42 @@ async def coach_reply(user: User, text: str, session=None, count_free: bool = Tr
     return reply
 
 
+# "osh yedim", "nonushtaga 2 ta tuxum" — ovqat yeganini aytgan xabar (savol emas)
+_ATE = re.compile(r"(?<!\w)(?:ye(?:d[iu]?[mk]|di|yapman|ganman|b\s?oldim)|ich(?:d[iu]?m|yapman)|съел|поел|выпил)(?!\w)|(?<!\w)(?:nonushta|tushlik|kechki\s+ovqat|завтрак|обед|ужин|i\s+ate|had\s+(?:breakfast|lunch|dinner))", re.I)
+MEAL_OK = {
+    "uz": "✅ Yozib qo'ydim: <b>{name}</b> — ~{kcal} kkal, {p} g oqsil.\nBugun jami: {day} / {target} kkal.",
+    "ru": "✅ Записал: <b>{name}</b> — ~{kcal} ккал, {p} г белка.\nСегодня всего: {day} / {target} ккал.",
+    "en": "✅ Logged: <b>{name}</b> — ~{kcal} kcal, {p} g protein.\nToday total: {day} / {target} kcal.",
+}
+
+
+async def meal_from_text(session, user: User, text: str):
+    """Matn bilan aytilgan ovqatni (ilovadagi mahalliy baza bilan) yozadi; ovqat emas yoki tanilmasa — None (AI murabbiyga)."""
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from app.core.timeutil import local_day_start_utc
+    from app.services.local_food import local_food_result
+    from app.services.retention_engine import update_daily_streak
+
+    if not _ATE.search(text or "") or "?" in text:
+        return None
+    food = local_food_result(text, user.lang)
+    if not food:
+        return None
+    session.add(MealLog(user_id=user.id, dish_name=food.dish_name[:120], source_type="manual", kcal=food.calories,
+                        protein_g=food.protein_g, carbs_g=food.carbs_g, fats_g=food.fats_g, ai_comment=food.coach_nutrition_tip))
+    update_daily_streak(user)
+    await session.flush()
+    start = local_day_start_utc(user)
+    day = (await session.execute(select(func.coalesce(func.sum(MealLog.kcal), 0)).where(
+        MealLog.user_id == user.id, MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1)))).scalar_one()
+    await session.commit()
+    tpl = MEAL_OK.get(user.lang, MEAL_OK["uz"])
+    return tpl.format(name=html.escape(food.dish_name), kcal=food.calories, p=round(food.protein_g), day=round(day), target=user.target_kcal)
+
+
 @router.message(F.text & ~F.text.startswith("/"))
 async def handle_text(message: Message):
     async with async_session_maker() as session:
@@ -273,6 +309,10 @@ async def handle_text(message: Message):
                 await message.answer(t(lang, step), reply_markup=_keyboard(lang, step))
             return
 
+        logged = await meal_from_text(session, user, message.text)
+        if logged:
+            await message.answer(logged, reply_markup=get_webapp_keyboard(lang, "/nutrition"))
+            return
         text = await coach_reply(user, message.text, session)
     await message.answer(html.escape(text))
 

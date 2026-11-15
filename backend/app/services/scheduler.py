@@ -23,14 +23,14 @@ log = logging.getLogger(__name__)
 # Spetsifikatsiya 10-bo'lim, 4-ilgak: tongda / tushlikda / kechqurun
 NUDGES = {
     "08:30": {
-        "uz": "🥚 Xayrli tong! Nonushtada oqsilni unutma — tuxum, tvorog. Rasmga olib yubor!",
-        "ru": "🥚 Доброе утро! Не забудь белок на завтрак — яйца, творог. Сфоткай и отправь!",
-        "en": "🥚 Good morning! Hit your protein at breakfast — eggs, cottage cheese. Snap a photo!",
+        "uz": "🥚 Xayrli tong! Nonushtada oqsilni unutma (tuxum, tvorog). Nima yeding? Rasmini yubor yoki shunchaki yoz — masalan: «2 ta tuxum va non yedim».",
+        "ru": "🥚 Доброе утро! Не забудь белок на завтрак (яйца, творог). Что съел? Пришли фото или просто напиши — например: «съел 2 яйца и хлеб».",
+        "en": "🥚 Good morning! Get protein at breakfast (eggs, cottage cheese). What did you eat? Send a photo or just type — e.g. “I ate 2 eggs and bread”.",
     },
     "14:30": {
-        "uz": "🍽 Tushlik vaqti! Kaloriya nazorati: bugun nima yedingiz? Oshingni rasmga ol.",
-        "ru": "🍽 Обед! Контроль калорий: что ел сегодня? Сфоткай тарелку.",
-        "en": "🍽 Lunch check! Log your meal so we keep calories on track.",
+        "uz": "🍽 Tushlik vaqti! Nima yeding? Rasmini yubor yoki shunchaki yoz — masalan: «tushlikka osh yedim» — kaloriya va oqsilni hisoblayman.",
+        "ru": "🍽 Обед! Что съел? Пришли фото или просто напиши — например: «на обед плов» — посчитаю калории и белок.",
+        "en": "🍽 Lunch time! What did you eat? Send a photo or just type — e.g. “had chicken and rice for lunch” — I'll count calories and protein.",
     },
     "20:30": {
         "uz": "🔥 Oloving o'chmoqda, saqlab qol! Bugun mashq yoki ovqat kirit. Kechki oqsil normasini to'ldir.",

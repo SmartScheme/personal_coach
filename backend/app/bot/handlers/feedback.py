@@ -75,5 +75,11 @@ async def handle_feedback_reply(message: Message):
             await message.bot.send_message(admin, note)
         except Exception as exc:  # admin botni bloklagan bo'lsa ham foydalanuvchiga javob qaytsin
             log.warning("feedback forward to %s failed: %s", admin, exc)
-    lang = u.language_code if u.language_code in THANKS else "uz"
-    await message.answer(THANKS[lang])
+    if is_feedback_reply(message):
+        lang = u.language_code if u.language_code in THANKS else "uz"
+        await message.answer(THANKS[lang])
+        return
+    # Reply'siz (bir martalik belgi): bu oddiy savol yoki "osh yedim" bo'lishi mumkin — odam javobsiz qolmasin
+    from app.bot.handlers.onboarding import handle_text
+
+    await handle_text(message)

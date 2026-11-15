@@ -604,3 +604,21 @@ def test_feedback_flag_catches_next_plain_message_once():
         assert not await awaiting_feedback(msg("bugun nima mashq?"))  # belgi bir martalik
 
     run(t)
+
+
+def test_bot_logs_meal_written_as_text():
+    from app.bot.handlers.onboarding import meal_from_text
+
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, BASE_TG + 98, target_kcal=2500)
+        async with maker() as s:
+            u = await s.get(User, uid)
+            reply = await meal_from_text(s, u, "Osh yedm")
+            assert reply and "kkal" in reply and "Bugun jami" in reply
+            assert await meal_from_text(s, u, "xozir zalga bormoqchiman") is None  # ovqat emas — AI murabbiyga
+            assert await meal_from_text(s, u, "osh qanday pishiraman?") is None  # savol — AI murabbiyga
+        async with maker() as s:
+            meals = (await s.execute(select(MealLog).where(MealLog.user_id == uid))).scalars().all()
+            assert len(meals) == 1 and meals[0].kcal > 0
+
+    run(t)
