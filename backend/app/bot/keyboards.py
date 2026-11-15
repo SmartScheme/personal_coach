@@ -27,21 +27,18 @@ def get_archetype_keyboard(lang: str = "uz") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=label, callback_data=f"hero_{key}")] for key, label in t.items()])
 
 
-def get_webapp_keyboard(lang: str = "uz", path: str = "") -> InlineKeyboardMarkup:
-    """Telegram Mini App'ni ochuvchi WebApp tugmasi"""
+def get_webapp_keyboard(lang: str = "uz", path: str = "", community: bool = False) -> InlineKeyboardMarkup:
+    """Telegram Mini App'ni ochuvchi WebApp tugmasi; community=True — ostida jamoa guruhi tugmasi"""
     url = f"{settings.WEBAPP_URL}{path}"
     labels = {
         "uz": "🚀 Cho'ntakdagi Zalni Ochish (Mini App)",
         "ru": "🚀 Открыть Зал в Кармане (Mini App)",
         "en": "🚀 Open Pocket Gym (Mini App)"
     }
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=labels.get(lang, labels["uz"]),
-                    web_app=WebAppInfo(url=url)
-                )
-            ]
-        ]
-    )
+    rows = [[InlineKeyboardButton(text=labels.get(lang, labels["uz"]), web_app=WebAppInfo(url=url))]]
+    if community and settings.COMMUNITY_URL:
+        rows.append([InlineKeyboardButton(text=COMMUNITY_LABEL.get(lang, COMMUNITY_LABEL["uz"]), url=settings.COMMUNITY_URL)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+COMMUNITY_LABEL = {"uz": "👥 Jamoaga qo'shil (challenge + sovg'alar)", "ru": "👥 Вступить в сообщество (челленджи + призы)", "en": "👥 Join the community (challenges + prizes)"}

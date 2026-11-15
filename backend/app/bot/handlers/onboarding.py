@@ -299,7 +299,7 @@ async def handle_text(message: Message):
             await session.commit()
             await referral.notify(credit)
             done = t(lang, "done").format(kcal=targets["target_kcal"], p=targets["target_protein_g"], c=targets["target_carbs_g"], f=targets["target_fats_g"])
-            await message.answer(done + ("\n\n" + msg("trial_ok", lang) if trial else ""), reply_markup=get_webapp_keyboard(lang))
+            await message.answer(done + ("\n\n" + msg("trial_ok", lang) if trial else ""), reply_markup=get_webapp_keyboard(lang, community=True))
             return
 
         if not user.is_onboarded:
@@ -321,6 +321,19 @@ async def _lang_of(tg_id: int) -> str:
     async with async_session_maker() as session:
         user = (await session.execute(select(User).where(User.tg_id == tg_id))).scalar_one_or_none()
         return user.lang if user else "uz"
+
+
+JAMOA = {
+    "uz": "👥 <b>Iron Form jamoasi</b> — har hafta challenge, g'oliblarga 1 oy PRO, savollarga asoschi javob beradi.",
+    "ru": "👥 <b>Сообщество Iron Form</b> — еженедельные челленджи, победителям 1 месяц PRO, основатель отвечает на вопросы.",
+    "en": "👥 <b>Iron Form community</b> — weekly challenges, 1 month of PRO for winners, the founder answers questions.",
+}
+
+
+@router.message(Command("jamoa"))
+async def handle_jamoa(message: Message):
+    lang = await _lang_of(message.from_user.id)
+    await message.answer(JAMOA.get(lang, JAMOA["uz"]), reply_markup=get_webapp_keyboard(lang, community=True))
 
 
 @router.message(Command("app"))

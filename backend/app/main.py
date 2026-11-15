@@ -23,6 +23,7 @@ async def setup_bot_ui() -> None:
             BotCommand(command="app", description="Mini App"),
             BotCommand(command="trial", description="7-day free PRO"),
             BotCommand(command="invite", description="Invite 3 friends = 7 days PRO"),
+            BotCommand(command="jamoa", description="Community group: weekly challenge"),
             BotCommand(command="pro", description="PRO (Stars)"),
             BotCommand(command="scan", description="Body Scan"),
             BotCommand(command="goal", description="Set goal from inspiration"),
