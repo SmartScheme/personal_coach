@@ -17,6 +17,7 @@ import { Welcome, welcomeSeen } from '@/components/Welcome';
 import { InviteCard } from '@/components/InviteCard';
 import { TrialCountdown } from '@/components/TrialCountdown';
 import { TrainTimeCard } from '@/components/TrainTimeCard';
+import { StreakCard } from '@/components/StreakCard';
 import { triggerHaptic } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -128,11 +129,13 @@ export default function Dashboard() {
           <h1 className="text-2xl font-black text-white tracking-tight">{t('Bugungi rejangiz')}</h1>
         </div>
         <div className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border ${u.streak_days > 0 ? 'bg-orange-500/15 border-orange-400/30 text-orange-300' : 'bg-white/[0.04] border-white/10 text-slate-400'}`}>
-          <Flame className={`w-5 h-5 ${u.streak_days > 0 ? 'fill-orange-400 text-orange-400' : ''}`} />
+          <Flame className={`w-5 h-5 ${u.streak_days > 0 && u.streak_today ? 'fill-orange-400 text-orange-400' : u.streak_days > 0 ? 'text-orange-400' : ''}`} />
           <span className="font-black text-base leading-none">{u.streak_days}</span>
           <span className="text-[11px] leading-none">{t('kun')}</span>
         </div>
       </header>
+
+      <StreakCard days={u.streak_days ?? 0} today={!!u.streak_today} best={u.streak_best ?? 0} freezes={u.streak_freezes ?? 0} />
 
       <TrialCountdown />
 

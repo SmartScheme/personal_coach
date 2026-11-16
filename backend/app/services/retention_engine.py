@@ -50,6 +50,16 @@ def update_daily_streak(user: User) -> Dict[str, Any]:
 STREAK_KEYS = {"started": "streak_started", "already_active": "streak_active", "incremented": "streak_up", "freeze_saved": "streak_freeze", "reset": "streak_reset"}
 
 
+def streak_state(user: User) -> Dict[str, Any]:
+    """Ko'rsatish uchun olov holati: uzilgan (2+ kun, muzlatishsiz) olov 0 bo'lib ko'rinadi, today = bugun yoqilganmi."""
+    tz = local_tz(user)
+    if not user.streak_last_date:
+        return {"days": 0, "today": False}
+    gap = (datetime.now(tz).date() - user.streak_last_date.astimezone(tz).date()).days
+    alive = gap <= 1 or (gap == 2 and (user.streak_freezes_left or 0) > 0)
+    return {"days": user.current_streak_days if alive else 0, "today": gap == 0}
+
+
 def streak_message(info: Dict[str, Any], lang: str = "uz") -> str:
     """update_daily_streak natijasini foydalanuvchi tilida matnga aylantiradi."""
     return msg(STREAK_KEYS[info["status"]], lang, n=info["streak"])

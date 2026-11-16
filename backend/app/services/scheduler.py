@@ -16,7 +16,7 @@ from app.services import referral
 from app.services.billing import start_offer
 from app.services.messages import msg
 from app.services.progress import transformation
-from app.services.retention_engine import detect_muscle_decay_alerts
+from app.services.retention_engine import detect_muscle_decay_alerts, streak_state
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +95,27 @@ def evening_report(u: User, kcal: float, protein: float, meals: int, today, tz) 
     if streak:
         lines.append(t["streak"].format(n=streak))
     return "\n".join(lines)
+
+
+STREAK_RISK = {
+    "uz": "🔥 <b>{n} kunlik olovingiz bugun hali yoqilmadi</b> — yarim tungacha 2 soat qoldi.\n\nSaqlash oson: bugun nima yeganingizni shu yerga yozing yoki ovoz bilan ayting (masalan: «osh yedim»). Yoki 10 daqiqalik uy mashqi 👇",
+    "ru": "🔥 <b>Ваша серия {n} дн. сегодня ещё не продлена</b> — до полуночи 2 часа.\n\nПросто напишите или скажите голосом, что ели сегодня (например: «ел плов»). Или 10-минутная тренировка дома 👇",
+    "en": "🔥 <b>Your {n}-day streak isn't lit today yet</b> — 2 hours to midnight.\n\nJust type or say by voice what you ate today (e.g. \"had plov\"). Or a 10-minute home workout 👇",
+}
+
+
+async def send_streak_risk(tz_name: str) -> None:
+    """22:00 (mahalliy): olovi 2+ kun va bugun hech narsa qilmaganlarga — yo'qotish qo'rquvi eng kuchli qaytaruvchi."""
+    from app.bot.keyboards import get_webapp_keyboard
+
+    async with async_session_maker() as session:
+        users = (await session.execute(select(User).where(
+            User.is_onboarded.is_(True), _in_tz(tz_name), User.current_streak_days >= 2))).scalars().all()
+    for u in users:
+        st = streak_state(u)
+        if st["days"] >= 2 and not st["today"]:
+            text = STREAK_RISK.get(u.lang, STREAK_RISK["uz"]).format(n=st["days"])
+            await _send(u.tg_id, text, get_webapp_keyboard(u.lang, "/workout?quick=1"))
 
 
 async def _run_slot(slot: str, tz: ZoneInfo) -> None:
@@ -337,6 +358,7 @@ async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
     async with async_session_maker() as session:
         users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
         for u in users:
+            u.streak_freezes_left = max(u.streak_freezes_left or 0, 1)  # har hafta kamida 1 ta muzlatish — bitta o'tkazib yuborilgan kun olovni o'chirmasin
             try:
                 text = await build_weekly_report(session, u, now)
                 await bot.send_message(u.tg_id, text, reply_markup=get_webapp_keyboard(u.lang))
@@ -345,6 +367,7 @@ async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
             except Exception:
                 log.exception("weekly report build failed for %s", u.tg_id)
             await asyncio.sleep(0.05)
+        await session.commit()
 
 
 LIFECYCLE = {
@@ -487,6 +510,8 @@ async def run_scheduler() -> None:
                 if slot == "18:00" and await get_redis().set(f"life_run:{name}:{now.date()}", "1", nx=True, ex=86400):
                     await send_lifecycle_messages(name)
                 await send_train_reminders(name, now)
+                if slot == "22:00" and await get_redis().set(f"streak_risk:{name}:{now.date()}", "1", nx=True, ex=7200):
+                    await send_streak_risk(name)
                 if slot in ("08:30", "20:30") and await get_redis().set(f"nudge:{name}:{now.date()}:{slot}", "1", nx=True, ex=7200):
                     await _run_slot(slot, tz)
         except asyncio.CancelledError:

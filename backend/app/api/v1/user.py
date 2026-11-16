@@ -12,6 +12,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.api.v1.nutrition import read_image_upload
 from app.services.ai_goal import apply_goal, infer_goal
+from app.services.retention_engine import streak_state
 from app.services import referral
 from app.services.billing import start_trial
 from app.services.loads import RECORD_LIFTS
@@ -88,7 +89,10 @@ async def get_user_profile(
             "preferred_mode": user.preferred_mode.value,
             "is_pro": pro_active(user),  # muddati o'tgan obuna PRO ko'rinmasin
             "is_coach": user.is_coach,
-            "streak_days": user.current_streak_days,
+            "streak_days": (streak := streak_state(user))["days"],
+            "streak_today": streak["today"],  # bosh sahifada "olovni saqla" tugmalari shunga qarab
+            "streak_best": user.longest_streak_days,
+            "streak_freezes": user.streak_freezes_left,
             "xp_points": user.xp_points,
             "workouts_done": (
                 await db.execute(select(func.count()).select_from(WorkoutSession).where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True)))

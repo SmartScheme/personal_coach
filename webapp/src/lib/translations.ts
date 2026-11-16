@@ -1,5 +1,13 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "{n} kunlik olov — bugun yoqildi ✓": "Серия {n} дн. — сегодня продлена ✓",
+  "Rekord: {n} kun": "Рекорд: {n} дн.",
+  "Muzlatish: bitta o‘tkazib yuborilgan kun olovni o‘chirmaydi": "Заморозка: один пропущенный день не обнулит серию",
+  "{n} kunlik olovingiz bugun hali yoqilmadi": "Серия {n} дн. сегодня ещё не продлена",
+  "Bugun olovni yoqing": "Зажгите серию сегодня",
+  "Bitta ovqat yozish yoki 10 daqiqalik mashq yetarli.": "Достаточно записать одну еду или 10 минут тренировки.",
+  "Ovqat yozish": "Записать еду",
+  "10 daqiqa mashq": "10 минут тренировки",
   "100 g da:": "На 100 г:",
   "3. Haftaning qaysi kunlari mashq qilasiz?": "3. В какие дни недели вы тренируетесь?",
   "Barcha ma’lumotlar (profil, mashqlar, ovqatlar, rasmlar, suhbat) butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.": "Все данные (профиль, тренировки, питание, фото, чат) будут удалены навсегда. Это необратимо.",
@@ -769,6 +777,14 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "{n} kunlik olov — bugun yoqildi ✓": "{n}-day streak — lit today ✓",
+  "Rekord: {n} kun": "Best: {n} days",
+  "Muzlatish: bitta o‘tkazib yuborilgan kun olovni o‘chirmaydi": "Freeze: one missed day won't break your streak",
+  "{n} kunlik olovingiz bugun hali yoqilmadi": "Your {n}-day streak isn't lit today yet",
+  "Bugun olovni yoqing": "Light your streak today",
+  "Bitta ovqat yozish yoki 10 daqiqalik mashq yetarli.": "Log one meal or do a 10-minute workout.",
+  "Ovqat yozish": "Log a meal",
+  "10 daqiqa mashq": "10-min workout",
   "100 g da:": "Per 100 g:",
   "3. Haftaning qaysi kunlari mashq qilasiz?": "3. Which days of the week will you train?",
   "Barcha ma’lumotlar (profil, mashqlar, ovqatlar, rasmlar, suhbat) butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.": "All data (profile, workouts, meals, photos, chat) will be permanently deleted. This cannot be undone.",

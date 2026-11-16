@@ -681,3 +681,33 @@ def test_one_tap_workout_done_from_bot(monkeypatch):
             assert n == 1
 
     run(t)
+
+
+def test_streak_risk_warning_and_broken_streak_hidden(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        sent = []
+
+        async def fake_send(tg_id, text, kb=None):
+            sent.append(tg_id)
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        now = datetime.now(timezone.utc)
+        tz = "Asia/Kuala_Lumpur"
+        await _mk_user(maker, BASE_TG + 93, timezone=tz, current_streak_days=5, streak_last_date=now - timedelta(days=1))  # xavf ostida
+        await _mk_user(maker, BASE_TG + 94, timezone=tz, current_streak_days=5, streak_last_date=now)  # bugun yoqilgan
+        await _mk_user(maker, BASE_TG + 95, timezone=tz, current_streak_days=9, streak_last_date=now - timedelta(days=4))  # allaqachon uzilgan
+        await scheduler.send_streak_risk(tz)
+        assert {x for x in sent if BASE_TG <= x < BASE_TG + 100} == {BASE_TG + 93}
+        cur["tg"] = BASE_TG + 95
+        p = (await c.get("/users/profile")).json()["user"]
+        assert p["streak_days"] == 0 and p["streak_today"] is False  # eski uzilgan olov "9" bo'lib aldamasin
+        cur["tg"] = BASE_TG + 94
+        p = (await c.get("/users/profile")).json()["user"]
+        assert p["streak_days"] == 5 and p["streak_today"] is True
+
+    run(t)
