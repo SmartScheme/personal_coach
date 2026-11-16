@@ -75,6 +75,55 @@ async def handle_stats(message: Message):
     )
 
 
+WDONE = {
+    "uz": ("✅ <b>Mashq yozildi!</b> {n} ta mashq, {sets} ta set. 🔥 Olov: {streak} kun. Zo'r ish!", "Bugungi mashq allaqachon yozilgan 👍"),
+    "ru": ("✅ <b>Тренировка записана!</b> Упражнений: {n}, подходов: {sets}. 🔥 Серия: {streak} дн. Отлично!", "Сегодняшняя тренировка уже записана 👍"),
+    "en": ("✅ <b>Workout logged!</b> {n} exercises, {sets} sets. 🔥 Streak: {streak} days. Great job!", "Today's workout is already logged 👍"),
+}
+
+
+@router.callback_query(F.data == "wdone")
+async def handle_workout_done(callback: CallbackQuery):
+    """Bir bosishda mashqni yozish: bugungi rejadagi mashqlar rejadagi set/vazn bilan "bajarildi" deb saqlanadi
+    (har setni alohida belgilash erinchoqlik tug'diradi — odat buzilmasin)."""
+    from datetime import datetime, timezone
+
+    from fastapi import HTTPException
+    from sqlalchemy import func
+
+    from app.api.v1.workout import CompleteWorkout, _build_plan, _completed_count, complete_workout
+    from app.core.timeutil import local_day_start_utc
+    from app.db.models import DifficultyMode, WorkoutSession
+
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == callback.from_user.id))).scalar_one_or_none()
+        if not user:
+            await callback.answer("/start", show_alert=True)
+            return
+        ok_t, dup_t = WDONE.get(user.lang, WDONE["uz"])
+        today = (await session.execute(select(func.count()).select_from(WorkoutSession).where(
+            WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True),
+            WorkoutSession.created_at >= local_day_start_utc(user)))).scalar_one()
+        if today:  # ikki marta bosilsa — takror yozilmaydi
+            await callback.answer(dup_t, show_alert=True)
+            return
+        plan = await _build_plan(session, user, DifficultyMode.MIDDLE, await _completed_count(session, user))
+        body = CompleteWorkout(mode=DifficultyMode.MIDDLE, duration_minutes=45, exercises=[
+            {"exercise_id": e["exercise_id"], "working_sets": [{"weight": e.get("working_weight") or 0, "reps": int(str(e["reps_range"]).split("-")[0] or 8), "done": True}
+                                                              for _ in range(e["working_sets_count"])]}
+            for e in plan["exercises"]])
+        try:
+            res = await complete_workout(body, user, session)
+        except HTTPException as exc:
+            await callback.answer(msg("trial_used", user.lang) if exc.status_code == 402 else "⚠️", show_alert=True)
+            return
+        await session.commit()
+        sets = sum(len(e.working_sets) for e in body.exercises)
+        streak = (res.get("streak_info") or {}).get("streak", user.current_streak_days)
+    await callback.answer()
+    await callback.message.answer(ok_t.format(n=len(body.exercises), sets=sets, streak=streak))
+
+
 @router.message(Command("invite"))
 async def handle_invite(message: Message):
     """Do'st taklifi: shaxsiy havola + "Do'stga yuborish" tugmasi (1 do'st = 3 kun PRO)."""

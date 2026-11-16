@@ -6,7 +6,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy import select
 
-from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, skip_scan_keyboard, t
+from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, meal_from_text, skip_scan_keyboard, t
 from app.bot.keyboards import get_webapp_keyboard
 from app.core.config import settings
 from app.core.ratelimit import allowed
@@ -241,6 +241,11 @@ async def handle_voice(message: Message):
             voice.close()
         if not text.strip():
             await message.answer(VOICE_FAIL.get(lang, VOICE_FAIL["uz"]))
+            return
+        # "bugun tushlikka osh yedim" — ovoz bilan aytilgan ovqat darhol yoziladi (rasm olish esdan chiqadi)
+        logged = await meal_from_text(session, user, text)
+        if logged:
+            await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{logged}", reply_markup=get_webapp_keyboard(lang, "/nutrition"))
             return
         reply = await coach_reply(user, text, session)
     await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{html.escape(reply)}")

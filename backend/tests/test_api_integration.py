@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.db.models import GymDuel, MealLog, PaymentOrder, ProgressPhoto, User
+from app.db.models import GymDuel, MealLog, PaymentOrder, ProgressPhoto, User, WorkoutSession
 from app.main import app
 
 DB_URL = os.getenv("TEST_DATABASE_URL")
@@ -650,5 +650,34 @@ def test_admin_stats_sql_runs():
         async with maker() as s:
             row = (await s.execute(text(STATS_SQL))).one()
             assert len(row) == 14 and row[0] >= row[1] >= 0
+
+    run(t)
+
+
+def test_one_tap_workout_done_from_bot(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.bot.handlers import payments as pay
+
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, BASE_TG + 91, is_pro=True, pro_expires_at=__import__("datetime").datetime(2030, 1, 1, tzinfo=__import__("datetime").timezone.utc))
+        monkeypatch.setattr(pay, "async_session_maker", maker)
+        said, alerts = [], []
+
+        async def answer(text=None, show_alert=False):
+            if text:
+                alerts.append(text)
+
+        async def msg_answer(text, **kw):
+            said.append(text)
+
+        cb = SimpleNamespace(from_user=SimpleNamespace(id=BASE_TG + 91), answer=answer, message=SimpleNamespace(answer=msg_answer))
+        await pay.handle_workout_done(cb)
+        assert said and "Mashq yozildi" in said[0]
+        await pay.handle_workout_done(cb)  # ikkinchi bosish — takror yozilmaydi
+        assert alerts and "allaqachon" in alerts[-1]
+        async with maker() as s:
+            n = (await s.execute(select(func.count()).select_from(WorkoutSession).where(WorkoutSession.user_id == uid))).scalar_one()
+            assert n == 1
 
     run(t)

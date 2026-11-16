@@ -60,19 +60,19 @@ REPORT = {
            "protein": "💡 Oqsil yetmayapti: uxlashdan oldin 200 g tvorog (+34 g) yoki 3 ta tuxum (+19 g).",
            "over": "⚠️ Me'yordan {x} kkal ko'p — ertaga kechki ovqatni yengilroq qiling.",
            "good": "✅ Zo'r kun — me'yorga yaqin!",
-           "empty": "🍽 Bugun hali ovqat yozilmadi. Bitta xabar bilan yoz — masalan: «osh va salat yedim» — men hisoblayman.",
+           "empty": "🍽 Bugun hali ovqat yozilmadi. 🎙 Ovozli xabar yubor yoki yoz — masalan: «tushlikka osh, kechqurun salat yedim» — men hisoblayman.",
            "streak": "🔥 Olov: {n} kun — ertaga ham davom eting!", "save": "🔥 {n} kunlik olovingni saqla — bugun bitta ovqatni yoz!"},
     "ru": {"head": "📊 <b>Твой день:</b> {kcal} / {tk} ккал · белок {p} / {tp} г",
            "protein": "💡 Не хватает белка: перед сном 200 г творога (+34 г) или 3 яйца (+19 г).",
            "over": "⚠️ На {x} ккал больше нормы — завтра ужин полегче.",
            "good": "✅ Отличный день — близко к норме!",
-           "empty": "🍽 Сегодня еда ещё не записана. Напиши одним сообщением — например: «съел плов и салат» — посчитаю.",
+           "empty": "🍽 Сегодня еда ещё не записана. 🎙 Отправь голосовое или напиши — например: «на обед плов, вечером салат» — посчитаю.",
            "streak": "🔥 Серия: {n} дн. — продолжай завтра!", "save": "🔥 Сохрани серию {n} дн. — запиши хотя бы один приём пищи!"},
     "en": {"head": "📊 <b>Your day:</b> {kcal} / {tk} kcal · protein {p} / {tp} g",
            "protein": "💡 Protein is short: before bed 200 g cottage cheese (+34 g) or 3 eggs (+19 g).",
            "over": "⚠️ {x} kcal over target — go lighter at dinner tomorrow.",
            "good": "✅ Great day — right on target!",
-           "empty": "🍽 No food logged today. Just type it — e.g. “I ate rice and salad” — I'll count it.",
+           "empty": "🍽 No food logged today. 🎙 Send a voice note or type it — e.g. “rice for lunch, salad for dinner” — I'll count it.",
            "streak": "🔥 Streak: {n} days — keep it going tomorrow!", "save": "🔥 Save your {n}-day streak — log one meal today!"},
 }
 
@@ -455,7 +455,11 @@ async def send_train_reminders(tz_name: str, local_now) -> None:
             lines = [f"• {e['exercise_name']} — {e['working_sets_count']}×{e['reps_range']}" + (f", {e['working_weight']:g} kg" if show_kg and e.get("working_weight") else "")
                      for e in plan["exercises"][:5]]
             head, tail = TRAIN.get(u.lang, TRAIN["uz"])
-            plan_msgs.append((u.tg_id, head.format(t=target) + "\n".join(lines) + tail, get_webapp_keyboard(u.lang, "/workout")))
+            kb = get_webapp_keyboard(u.lang, "/workout")
+            done = {"uz": "✅ Bajardim (bir bosishda yozish)", "ru": "✅ Выполнил (записать в одно касание)", "en": "✅ Done (log in one tap)"}
+            from aiogram.types import InlineKeyboardButton
+            kb.inline_keyboard.append([InlineKeyboardButton(text=done.get(u.lang, done["uz"]), callback_data="wdone")])
+            plan_msgs.append((u.tg_id, head.format(t=target) + "\n".join(lines) + tail, kb))
     for tg_id, text, kb in plan_msgs:
         await _send(tg_id, text, kb)
 
