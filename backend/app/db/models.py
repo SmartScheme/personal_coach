@@ -103,7 +103,7 @@ class User(Base):
     coach_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)  # B2B trenerga biriktirilgan bo'lsa (trenerning tg_id si)
     is_coach: Mapped[bool] = mapped_column(Boolean, default=False)
     coach_code: Mapped[Optional[str]] = mapped_column(String(12), unique=True, nullable=True)  # shogirdlar havolasi uchun
-    # Do'st taklifi: kim taklif qilgan (users.id) va "3 do'st = 7 kun PRO" mukofoti necha marta berilgan
+    # Do'st taklifi: kim taklif qilgan (users.id) va "1 do'st = 3 kun PRO" mukofoti necha marta berilgan
     referred_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     referral_rewards: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     timezone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # telefon IANA zonasi; None -> settings.TIMEZONE

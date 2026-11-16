@@ -309,7 +309,7 @@ async def trial_status(user: User = Depends(get_current_user), db: AsyncSession 
 
 @router.get("/referral")
 async def get_referral(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """Do'st taklifi: shaxsiy havola, yuborish havolasi va "3 do'st = 7 kun PRO" bo'yicha holat."""
+    """Do'st taklifi: shaxsiy havola, yuborish havolasi va "1 do'st = 3 kun PRO" bo'yicha holat."""
     return await referral.status(db, user)
 
 

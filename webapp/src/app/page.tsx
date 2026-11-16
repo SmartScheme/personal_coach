@@ -336,7 +336,7 @@ export default function Dashboard() {
         <ChevronRight className="w-5 h-5 text-slate-500" />
       </Link>
 
-      {/* 8. Do'st taklifi: 3 do'st = 7 kun PRO */}
+      {/* 8. Do'st taklifi: har do'st = 3 kun PRO */}
       <InviteCard />
     </div>
   );

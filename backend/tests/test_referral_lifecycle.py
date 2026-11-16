@@ -8,11 +8,10 @@ def test_parse_arg_only_accepts_ref_ids():
     assert parse_arg("ref_") is None and parse_arg("ref_x1") is None and parse_arg("coach_42") is None and parse_arg("") is None
 
 
-def test_progress_resets_after_each_reward():
-    assert _progress(2, 0) == 2
-    assert _progress(3, 1) == 0
-    assert _progress(5, 1) == 2
-    assert _progress(1, 1) == 0  # do'st hisobini o'chirgan bo'lsa ham manfiy bo'lmaydi
+def test_progress_one_friend_per_reward():
+    assert _progress(1, 0) == 1  # mukofot hali berilmagan do'st
+    assert _progress(3, 3) == 0  # hamma do'st uchun mukofot berilgan
+    assert _progress(2, 3) == 0  # do'st hisobini o'chirgan bo'lsa ham manfiy bo'lmaydi
 
 
 def test_pick_lifecycle_priorities():

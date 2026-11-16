@@ -191,7 +191,7 @@ async def send_pro_expiry_notices() -> None:
             body = msg("trial_ending", u.lang, per_day=per_day) if u.subscription_tier == SubscriptionTier.TRIAL else msg("pro_ending", u.lang)
             notes.append((u.tg_id, await _stats_line(session, u) + body + "\n\n" + msg("invite_alt", u.lang), referral.share_keyboard(u)))
         for u in ended:
-            # Trial tugadi: 24 soatlik birinchi oy chegirmasi ("hozir qaror qil") + bepul yo'l: 3 do'st = yana 7 kun
+            # Trial tugadi: 24 soatlik birinchi oy chegirmasi ("hozir qaror qil") + bepul yo'l: har do'st = yana 3 kun
             offer, kb = "", referral.share_keyboard(u)
             if u.subscription_tier == SubscriptionTier.TRIAL:
                 start_offer(u)

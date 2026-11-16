@@ -1,7 +1,7 @@
-"""Do'st taklifi: har 3 ta do'st sozlashni tugatsa — taklif qilganga 7 kun PRO.
+"""Do'st taklifi: har bir do'st sozlashni tugatsa — taklif qilganga +3 kun PRO (bitta do'st — oson, mukofot darhol).
 
 Do'st faqat sozlashni (onboarding) tugatganda hisoblanadi: shunchaki /start bosgan yoki chala akkaunt mukofot bermaydi.
-Berilgan mukofotlar soni (referral_rewards) alohida saqlanadi — do'st hisobini o'chirsa ham bir xil 3 talik uchun ikki marta berilmaydi."""
+Berilgan mukofotlar soni (referral_rewards) alohida saqlanadi — do'st hisobini o'chirsa ham bir xil do'st uchun ikki marta berilmaydi."""
 import html
 from dataclasses import dataclass
 from typing import Optional
@@ -13,25 +13,25 @@ from app.core.config import settings
 from app.db.models import User
 from app.services.billing import grant_pro
 
-FRIENDS_PER_REWARD = 3
-REWARD_DAYS = 7
-MAX_REWARDS = 8  # shortcut: ~2 oy bepul PRO dan keyin to'xtaydi — soxta akkaunt fermasini cheklaydi; kerak bo'lsa oshiring
+FRIENDS_PER_REWARD = 1
+REWARD_DAYS = 3
+MAX_REWARDS = 20  # shortcut: 60 kun bepul PRO dan keyin to'xtaydi — soxta akkaunt fermasini cheklaydi; kerak bo'lsa oshiring
 
 TEXT = {
     "joined": {
-        "uz": "🎉 Do'stingiz <b>{name}</b> qo'shildi! {n}/{need} — yana {left} ta do'st va sizga <b>7 kun PRO</b> sovg'a.",
-        "ru": "🎉 Ваш друг <b>{name}</b> присоединился! {n}/{need} — ещё {left} и вам <b>7 дней PRO</b> в подарок.",
-        "en": "🎉 Your friend <b>{name}</b> joined! {n}/{need} — {left} more and you get <b>7 days of PRO</b> free.",
+        "uz": "🎉 Do'stingiz <b>{name}</b> qo'shildi!",
+        "ru": "🎉 Ваш друг <b>{name}</b> присоединился!",
+        "en": "🎉 Your friend <b>{name}</b> joined!",
     },
     "rewarded": {
-        "uz": "🎁 <b>{need} ta do'st qo'shildi — sizga 7 kun PRO berildi!</b> PRO {date} gacha ochiq. Yana {need} ta do'st = yana 7 kun.",
-        "ru": "🎁 <b>{need} друга присоединились — вам 7 дней PRO!</b> PRO открыт до {date}. Ещё {need} друга = ещё 7 дней.",
-        "en": "🎁 <b>{need} friends joined — you got 7 days of PRO!</b> PRO is open until {date}. {need} more friends = 7 more days.",
+        "uz": "🎁 Do'stingiz <b>{name}</b> qo'shildi — sizga <b>+{days} kun PRO</b>! PRO {date} gacha ochiq. Har yangi do'st = yana {days} kun.",
+        "ru": "🎁 Ваш друг <b>{name}</b> присоединился — вам <b>+{days} дня PRO</b>! PRO открыт до {date}. Каждый новый друг = ещё {days} дня.",
+        "en": "🎁 Your friend <b>{name}</b> joined — you got <b>+{days} days of PRO</b>! PRO is open until {date}. Every new friend = {days} more days.",
     },
     "invite": {
-        "uz": "👥 <b>Do'stlarni taklif qiling — PRO bepul!</b>\nHar {need} ta do'st qo'shilsa (sozlashni tugatsa) sizga <b>7 kun PRO</b>. Hozir: {n}/{need}.\n\nSizning havolangiz:\n{link}",
-        "ru": "👥 <b>Приглашайте друзей — PRO бесплатно!</b>\nЗа каждых {need} друзей (прошедших настройку) — <b>7 дней PRO</b>. Сейчас: {n}/{need}.\n\nВаша ссылка:\n{link}",
-        "en": "👥 <b>Invite friends — get PRO free!</b>\nEvery {need} friends who finish setup = <b>7 days of PRO</b>. Now: {n}/{need}.\n\nYour link:\n{link}",
+        "uz": "👥 <b>Do'st taklif qiling — PRO bepul!</b>\nHar bir do'stingiz qo'shilsa (sozlashni tugatsa) sizga <b>+{days} kun PRO</b>. Hozirgacha: {n} ta do'st.\n\nSizning havolangiz:\n{link}",
+        "ru": "👥 <b>Приглашайте друзей — PRO бесплатно!</b>\nЗа каждого друга (прошедшего настройку) — <b>+{days} дня PRO</b>. Сейчас: {n}.\n\nВаша ссылка:\n{link}",
+        "en": "👥 <b>Invite friends — get PRO free!</b>\nEvery friend who finishes setup = <b>+{days} days of PRO</b>. So far: {n}.\n\nYour link:\n{link}",
     },
     "share": {
         "uz": "Men AI murabbiy bilan mashq qilyapman 💪 Shaxsiy reja, ovqat kaloriyasi rasmdan — 1 hafta bepul. Sen ham sinab ko'r:",
@@ -107,7 +107,7 @@ def share_keyboard(user: User):
 
 async def invite_message(session: AsyncSession, user: User) -> str:
     s = await status(session, user)
-    return text("invite", user.lang, n=s["progress"], need=s["need"], link=s["link"])
+    return text("invite", user.lang, n=s["friends"], days=REWARD_DAYS, link=s["link"])
 
 
 @dataclass
@@ -131,12 +131,12 @@ async def credit_referrer(session: AsyncSession, invitee: User) -> Optional[Cred
     if earned > rewards:
         ref.referral_rewards = earned
         grant_pro(ref, REWARD_DAYS * (earned - rewards))
-        return Credit(ref.tg_id, text("rewarded", ref.lang, need=FRIENDS_PER_REWARD, date=f"{ref.pro_expires_at:%d.%m.%Y}"))
+        name = html.escape(invitee.full_name or (f"@{invitee.username}" if invitee.username else "—"))
+        return Credit(ref.tg_id, text("rewarded", ref.lang, name=name, days=REWARD_DAYS * (earned - rewards), date=f"{ref.pro_expires_at:%d.%m.%Y}"))
     if rewards >= MAX_REWARDS:
         return None
-    p = _progress(n, rewards)
     name = html.escape(invitee.full_name or (f"@{invitee.username}" if invitee.username else "—"))
-    return Credit(ref.tg_id, text("joined", ref.lang, name=name, n=p, need=FRIENDS_PER_REWARD, left=FRIENDS_PER_REWARD - p))
+    return Credit(ref.tg_id, text("joined", ref.lang, name=name))
 
 
 async def notify(credit: Optional[Credit]) -> None:

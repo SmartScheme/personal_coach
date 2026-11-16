@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n';
 
 interface Referral { link: string; share_url: string; friends: number; progress: number; need: number; rewards: number; reward_days: number; maxed: boolean }
 
-// "3 do'st = 7 kun PRO": progress, Telegram'ning "kimga yuborish" oynasi va havolani nusxalash
+// "Har do'st = +3 kun PRO": natija, Telegram'ning "kimga yuborish" oynasi va havolani nusxalash
 export function InviteCard() {
   const { t } = useI18n();
   const [r, setR] = useState<Referral | null>(null);
@@ -36,7 +36,6 @@ export function InviteCard() {
     } catch {}
   };
 
-  const left = r.need - r.progress;
   return (
     <section id="invite" className="rounded-3xl p-4 space-y-3 bg-gradient-to-br from-amber-400/15 to-lime-400/10 border border-amber-400/30">
       <div className="flex items-start gap-3">
@@ -44,22 +43,20 @@ export function InviteCard() {
           <Gift className="w-5 h-5 text-slate-950" aria-hidden />
         </div>
         <div className="min-w-0">
-          <p className="font-black text-white">{t('3 ta do‘st = 7 kun PRO bepul')}</p>
+          <p className="font-black text-white">{t('Har bir do‘st = +{d} kun PRO bepul', { d: r.reward_days })}</p>
           <p className="text-xs text-slate-300 mt-0.5">{t('Do‘stingiz havola orqali kirib, sozlashni tugatsa — hisoblanadi.')}</p>
         </div>
       </div>
 
-      <div>
-        <div className="flex justify-between text-[11px] font-bold text-slate-300 mb-1">
-          <span>{r.progress}/{r.need} {t('do‘st')}</span>
-          <span className="text-amber-300">{left > 0 ? `${t('yana')} ${left}` : '🎁'}</span>
+      <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="rounded-2xl bg-slate-950/50 border border-white/10 p-2.5">
+          <span className="block text-xl font-black text-white">{r.friends}</span>
+          <span className="text-[11px] text-slate-400">{t('taklif qilingan do‘st')}</span>
         </div>
-        <div className="flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={r.need} aria-valuenow={r.progress}>
-          {Array.from({ length: r.need }).map((_, i) => (
-            <div key={i} className={`h-2 flex-1 rounded-full ${i < r.progress ? 'bg-amber-400' : 'bg-white/10'}`} />
-          ))}
+        <div className="rounded-2xl bg-slate-950/50 border border-white/10 p-2.5">
+          <span className="block text-xl font-black text-amber-300">+{r.rewards * r.reward_days}</span>
+          <span className="text-[11px] text-slate-400">{t('kun PRO olingan')}</span>
         </div>
-        {r.rewards > 0 && <p className="text-[11px] text-lime-300 mt-1.5">✅ {t('Olingan sovg‘a:')} {r.rewards * r.reward_days} {t('kun PRO')}</p>}
       </div>
 
       <button onClick={share} className="w-full min-h-[48px] rounded-xl bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">

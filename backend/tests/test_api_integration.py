@@ -263,7 +263,7 @@ def test_pro_expiry_notices_and_downgrade(monkeypatch):
         assert "so'm" in texts[BASE_TG + 70] and "{per_day}" not in texts[BASE_TG + 70]  # kunlik narx hisoblangan
         assert mine == [BASE_TG + 70, BASE_TG + 72, BASE_TG + 73]  # 2 ta "ertaga tugaydi" + 1 ta "tugadi"; 3 kun qolgani — yo'q
         # tugash/tugagan xabarlarida bepul yo'l: 3 do'st taklifi va shaxsiy havola
-        assert "3 ta do'st" in texts[BASE_TG + 70] and "?start=ref_" in texts[BASE_TG + 73]
+        assert "+3 kun PRO" in texts[BASE_TG + 70] and "?start=ref_" in texts[BASE_TG + 73]
         async with maker() as s:
             u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 73))).scalar_one()
             assert u.is_pro is False and u.subscription_tier == SubscriptionTier.FREE
@@ -444,7 +444,7 @@ def test_modes_match_the_real_plan():
     run(t)
 
 
-def test_referral_three_friends_give_seven_days_pro(monkeypatch):
+def test_each_referred_friend_gives_three_days_pro(monkeypatch):
     from app.services import referral
 
     sent = []
@@ -466,11 +466,11 @@ def test_referral_three_friends_give_seven_days_pro(monkeypatch):
         await c.post("/users/onboarding", json=body)  # qayta sozlash: yangi xabar ham, ikkinchi mukofot ham yo'q
         async with maker() as s:
             r = (await s.execute(select(User).where(User.id == ref))).scalar_one()
-            assert r.referral_rewards == 1 and r.is_pro and r.pro_expires_at is not None
-        assert len(sent) == 3 and "1/3" in sent[0] and "2/3" in sent[1] and "7 kun PRO berildi" in sent[2]
+            assert r.referral_rewards == 3 and r.is_pro and r.pro_expires_at is not None  # 3 do'st × 3 kun
+        assert len(sent) == 3 and all("+3 kun PRO" in m for m in sent)  # har bir do'st — darhol mukofot
         cur["tg"] = BASE_TG + 60
         st = (await c.get("/users/referral")).json()
-        assert st["friends"] == 3 and st["progress"] == 0 and st["rewards"] == 1 and st["link"].endswith(f"ref_{ref}")
+        assert st["friends"] == 3 and st["rewards"] == 3 and st["reward_days"] == 3 and st["link"].endswith(f"ref_{ref}")
         assert "t.me/share/url" in st["share_url"]
 
     run(t)

@@ -77,7 +77,7 @@ async def handle_stats(message: Message):
 
 @router.message(Command("invite"))
 async def handle_invite(message: Message):
-    """Do'st taklifi: shaxsiy havola + "Do'stga yuborish" tugmasi (3 do'st = 7 kun PRO)."""
+    """Do'st taklifi: shaxsiy havola + "Do'stga yuborish" tugmasi (1 do'st = 3 kun PRO)."""
     from app.services import referral
 
     async with async_session_maker() as session:
