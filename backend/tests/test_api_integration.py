@@ -711,3 +711,33 @@ def test_streak_risk_warning_and_broken_streak_hidden(monkeypatch):
         assert p["streak_days"] == 5 and p["streak_today"] is True
 
     run(t)
+
+
+def test_activation_reminder_once_and_pings_referrer(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.core.redis import get_redis
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        sent = []
+
+        async def fake_send(tg_id, text, kb=None):
+            sent.append(tg_id)
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        now = datetime.now(timezone.utc)
+        off = 12 - now.hour  # foydalanuvchi uchun mahalliy vaqt ~12:00 bo'lsin (kunduzgi oyna)
+        tz = f"Etc/GMT{'-' if off >= 0 else '+'}{abs(off)}"
+        ref = await _mk_user(maker, BASE_TG + 96)
+        new = await _mk_user(maker, BASE_TG + 97, is_onboarded=False, timezone=tz, referred_by=ref, created_at=now - timedelta(hours=3))
+        old = await _mk_user(maker, BASE_TG + 98, is_onboarded=False, timezone=tz, created_at=now - timedelta(days=3))  # eski — tegilmaydi
+        await get_redis().delete(f"activate:{new}", f"activate:{old}")
+        await scheduler.send_activation_reminders()
+        assert sorted(x for x in sent if BASE_TG <= x < BASE_TG + 100) == [BASE_TG + 96, BASE_TG + 97]
+        sent.clear()
+        await scheduler.send_activation_reminders()  # bir marta
+        assert not [x for x in sent if BASE_TG <= x < BASE_TG + 100]
+
+    run(t)

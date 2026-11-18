@@ -118,6 +118,41 @@ async def send_streak_risk(tz_name: str) -> None:
             await _send(u.tg_id, text, get_webapp_keyboard(u.lang, "/workout?quick=1"))
 
 
+ACTIVATE = {
+    "uz": "👋 Siz botga kirdingiz, lekin shaxsiy rejangiz hali tayyor emas.\n\n<b>1 daqiqa</b>: maqsad, bo'y-vazn — va AI sizga mashq + ovqat rejasini tuzadi. 7 kun PRO bepul 🎁",
+    "ru": "👋 Вы зашли в бот, но ваш личный план ещё не готов.\n\n<b>1 минута</b>: цель, рост-вес — и AI составит план тренировок и питания. 7 дней PRO бесплатно 🎁",
+    "en": "👋 You joined, but your personal plan isn't ready yet.\n\n<b>1 minute</b>: goal, height/weight — and AI builds your workout + meal plan. 7 days of PRO free 🎁",
+}
+STALLED_FRIEND = {
+    "uz": "👀 Do'stingiz <b>{name}</b> havolangiz orqali kirdi, lekin sozlashni tugatmadi. Unga bir yozib qo'ying — tugatsa sizga <b>+3 kun PRO</b>.",
+    "ru": "👀 Ваш друг <b>{name}</b> зашёл по вашей ссылке, но не закончил настройку. Напишите ему — закончит, и вам <b>+3 дня PRO</b>.",
+    "en": "👀 Your friend <b>{name}</b> joined via your link but hasn't finished setup. Ping them — when they do, you get <b>+3 days of PRO</b>.",
+}
+
+
+async def send_activation_reminders() -> None:
+    """Har soat: /start bosib 2–24 soat ichida sozlashni tugatmaganlarga bitta eslatma (+ taklif qilgan do'stga), faqat ularning kunduzgi vaqtida."""
+    import html
+    from datetime import timedelta, timezone
+
+    from app.bot.handlers.start import setup_message
+    from app.core.timeutil import local_tz
+
+    now = datetime.now(timezone.utc)
+    async with async_session_maker() as session:
+        users = (await session.execute(select(User).where(
+            User.is_onboarded.is_(False), User.created_at <= now - timedelta(hours=2), User.created_at >= now - timedelta(hours=24)))).scalars().all()
+        for u in users:
+            if not 9 <= datetime.now(local_tz(u)).hour < 22 or not await get_redis().set(f"activate:{u.id}", "1", nx=True, ex=30 * 86400):
+                continue
+            _, kb = setup_message(u.lang)
+            await _send(u.tg_id, ACTIVATE.get(u.lang, ACTIVATE["uz"]), kb)
+            ref = await session.get(User, u.referred_by) if u.referred_by else None
+            if ref:
+                name = html.escape(u.full_name or (f"@{u.username}" if u.username else "—"))
+                await _send(ref.tg_id, STALLED_FRIEND.get(ref.lang, STALLED_FRIEND["uz"]).format(name=name))
+
+
 async def _run_slot(slot: str, tz: ZoneInfo) -> None:
     from datetime import timedelta
 
@@ -501,6 +536,8 @@ async def run_scheduler() -> None:
                 await send_pro_expiry_notices()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
                 await send_checkin_reminders()
+            if now.minute == 5 and await get_redis().set(f"activate_run:{now:%Y%m%d%H}", "1", nx=True, ex=7200):
+                await send_activation_reminders()
             for name in await _zones():
                 tz = ZoneInfo(name)
                 now = datetime.now(tz)

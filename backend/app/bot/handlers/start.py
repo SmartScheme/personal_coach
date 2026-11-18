@@ -2,6 +2,7 @@ import html
 
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandObject, CommandStart
 from sqlalchemy import func, select
 from app.bot.handlers.coach import MAX_STUDENTS
@@ -114,32 +115,10 @@ async def handle_start(message: Message, command: CommandObject):
         await message.answer(msg("welcome_back", user_lang), reply_markup=get_webapp_keyboard(user_lang))
         return
 
-    welcome_text = {
-        "uz": (
-            f"<b>Salom, {tg_user.first_name}! ⚡️</b>\n\n"
-            "Men sening shaxsiy <b>AI Fitnes Murabbiyingman</b>.\n"
-            "Bu yerda nazariya emas, haqiqiy zaldagi 'rabochniy' tizim ishlaydi.\n\n"
-            "Avval muloqot tilini tanlab olamiz:"
-        ),
-        "ru": (
-            f"<b>Привет, {tg_user.first_name}! ⚡️</b>\n\n"
-            "Я твой персональный <b>AI Фитнес-Тренер</b>.\n"
-            "Никакой сухой теории — только реальная рабочая система.\n\n"
-            "Для начала выбери язык общения:"
-        ),
-        "en": (
-            f"<b>Hey {tg_user.first_name}! ⚡️</b>\n\n"
-            "I'm your personal <b>AI Strength & Conditioning Coach</b>.\n"
-            "Real gym power, biomechanics, and direct results.\n\n"
-            "First, choose your preferred language:"
-        )
-    }
-
-    await message.answer(
-        welcome_text.get(detected_lang, welcome_text["uz"]),
-        reply_markup=get_language_keyboard()
-    )
-
+    # Til so'ralmaydi (Telegram tilidan aniqlanadi) — birinchi xabardayoq sozlash tugmasi; yangilar shu yerda ketib qolayotgan edi
+    text, kb = setup_message(user_lang)
+    hello = {"uz": "<b>Salom, {n}! ⚡️</b> Men shaxsiy AI fitnes murabbiyingizman.\n\n", "ru": "<b>Привет, {n}! ⚡️</b> Я твой персональный AI фитнес-тренер.\n\n", "en": "<b>Hey {n}! ⚡️</b> I'm your personal AI fitness coach.\n\n"}
+    await message.answer(hello.get(user_lang, hello["uz"]).format(n=html.escape(tg_user.first_name or "")) + text, reply_markup=kb)
 
 HERO_INTRO = {
     "uz": (
@@ -173,24 +152,30 @@ async def handle_language_choice(callback: CallbackQuery):
             user.lang = lang
             await session.commit()
 
-    hero_intro = HERO_INTRO
+    text, kb = setup_message(lang)
+    try:
+        await callback.message.edit_text(text, reply_markup=kb)
+    except TelegramBadRequest:  # o'sha tilni qayta bosdi — xabar o'zgarmagan
+        pass
+    await callback.answer()
 
-    # Asosiy yo'l — Mini App ichida rasmli, bosqichma-bosqich sozlash; bot savollari zaxira sifatida qoladi
+
+def setup_message(lang: str):
+    """Sozlashga chaqiruvchi xabar: asosiy yo'l — Mini App, zaxira — bot savollari; pastda til almashtirish."""
     setup = {
         "uz": ("<b>👋 Keling, tanishamiz!</b>\n\nMaqsad, tajriba, bo'y-vazn va tana turini Mini App ichida rasmlar bilan 1 daqiqada sozlaymiz 👇", "🚀 Mini App'da sozlash", "💬 Botda davom etish"),
         "ru": ("<b>👋 Давай знакомиться!</b>\n\nЦель, опыт, рост-вес и тип фигуры настроим в Mini App с картинками за 1 минуту 👇", "🚀 Настроить в Mini App", "💬 Продолжить в боте"),
         "en": ("<b>👋 Let's get you set up!</b>\n\nGoal, experience, height/weight and physique — set up in the Mini App with pictures in 1 minute 👇", "🚀 Set up in Mini App", "💬 Continue in the bot"),
     }
     text, app_btn, bot_btn = setup.get(lang, setup["uz"])
-    kb = InlineKeyboardMarkup(inline_keyboard=[
+    langs = get_language_keyboard().inline_keyboard[0]
+    if not settings.WEBAPP_URL.startswith("https://"):  # lokal http manzilni Telegram ochmaydi — bot savollari bilan
+        return HERO_INTRO.get(lang, HERO_INTRO["uz"]), InlineKeyboardMarkup(inline_keyboard=get_archetype_keyboard(lang).inline_keyboard + [langs])
+    return text, InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=app_btn, web_app=WebAppInfo(url=settings.WEBAPP_URL))],
         [InlineKeyboardButton(text=bot_btn, callback_data=f"botsetup_{lang}")],
+        langs,
     ])
-    if settings.WEBAPP_URL.startswith("https://"):
-        await callback.message.edit_text(text, reply_markup=kb)
-    else:  # lokal http manzilni Telegram ochmaydi — bot savollari bilan davom etamiz
-        await callback.message.edit_text(hero_intro.get(lang, hero_intro["uz"]), reply_markup=get_archetype_keyboard(lang))
-    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("botsetup_"))
