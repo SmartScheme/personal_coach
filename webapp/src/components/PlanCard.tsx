@@ -65,7 +65,12 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-lime-300">{t('Mening rejam')}</span>
         <button
-          onClick={() => { triggerHaptic('light'); setEdit((v) => !v); setErr(''); }}
+          onClick={() => {
+            triggerHaptic('light');
+            setDraft({ goal: plan.goal ?? 'recomp', tier: plan.tier, equipment: plan.equipment, injury: plan.injury, split: plan.split ?? 'auto' });
+            setEdit((v) => !v);
+            setErr('');
+          }}
           className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white/10 text-slate-200 active:scale-95 flex items-center gap-1 min-h-[36px]"
         >
           <Pencil className="w-3.5 h-3.5" /> {edit ? t('Yopish') : t('Tahrirlash')}
@@ -107,7 +112,14 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
                 {opts.map(([v, l]) => (
                   <button
                     key={v}
-                    onClick={() => setDraft((d) => ({ ...d, [key]: v }))}
+                    disabled={busy}
+                    onClick={() => {
+                      // Bosilishi bilan saqlanadi: "Saqlash"gacha tushmay chiqib ketganlarda tanlov yo'qolib qolardi
+                      if (draft[key] === v) return;
+                      const prev = draft[key];
+                      setDraft((d) => ({ ...d, [key]: v }));
+                      patch({ [key]: v }).then((ok) => { if (!ok) setDraft((d) => ({ ...d, [key]: prev })); });
+                    }}
                     aria-pressed={draft[key] === v}
                     className={`min-h-[44px] rounded-xl text-sm font-bold px-2 border transition ${draft[key] === v ? 'bg-lime-400 text-slate-950 border-lime-300' : 'bg-white/[0.04] border-white/10 text-slate-200'}`}
                   >
@@ -117,12 +129,12 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
               </div>
             </div>
           ))}
+          <p className="text-[11px] text-slate-400 text-center">{busy ? t('Saqlanmoqda…') : t('Tanlovingiz darhol saqlanadi ✓')}</p>
           <button
-            onClick={async () => { if (await patch(draft)) setEdit(false); }}
-            disabled={busy}
-            className="w-full min-h-[48px] rounded-2xl bg-lime-400 text-slate-950 font-black disabled:opacity-40"
+            onClick={() => setEdit(false)}
+            className="w-full min-h-[48px] rounded-2xl bg-lime-400 text-slate-950 font-black"
           >
-            {busy ? t('Saqlanmoqda…') : t('Saqlash')}
+            {t('Tayyor')}
           </button>
         </div>
       )}
