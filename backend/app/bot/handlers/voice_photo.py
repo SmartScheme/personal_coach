@@ -245,7 +245,7 @@ async def handle_voice(message: Message):
         # "bugun tushlikka osh yedim" — ovoz bilan aytilgan ovqat darhol yoziladi (rasm olish esdan chiqadi)
         logged = await meal_from_text(session, user, text)
         if logged:
-            await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{logged}", reply_markup=get_webapp_keyboard(lang, "/nutrition"))
+            await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{logged[0]}", reply_markup=logged[1])
             return
         reply = await coach_reply(user, text, session)
     await message.answer(f"<i>«{html.escape(text)}»</i>\n\n{html.escape(reply)}")

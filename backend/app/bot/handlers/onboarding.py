@@ -218,6 +218,10 @@ async def coach_reply(user: User, text: str, session=None, count_free: bool = Tr
         log.exception("coach chat failed")
         await refund_free(user, "chat")  # API'da ham hisoblangan bo'lsa, xato uchun limit yo'qolmasin
         return t(user.lang, "ai_off")
+    if resp is None or not resp.reply_message:  # model rad etsa/bo'sh qaytarsa — bot jim qolmasin (oldin 500 bo'lardi)
+        log.warning("coach returned empty reply for %s", user.tg_id)
+        await refund_free(user, "chat")
+        return t(user.lang, "ai_off")
     reply = resp.reply_message
     if session is not None and resp.plan_change is not None:
         changed = apply_plan_change(user, resp.plan_change, ids)
@@ -240,6 +244,15 @@ _ATE = re.compile(r"(?<!\w)(?:ye(?:d[iu]?[mk]|di|yapman|ganman|b\s?oldim)|ich(?:
 # "300ml sut", "2 dona lavlagi", "150gr sabzi" — miqdor + ovqat so'zi bo'lsa, "yedim" yozilmagan bo'lsa ham ovqat ro'yxati
 _QTY = re.compile(r"\d+(?:[.,]\d+)?\s*(?:g|gr|gramm?|kg|ml|l|litr|dona|ta|qoshiq|qoşiq|osh\s*qoshiq|stakan|piyola|kosa|tilim|bo'lak|г|гр|кг|мл|л|шт|ложк\w*|стакан\w*)(?!\w)", re.I)
 _FOODISH = re.compile(r"(?<!\w)(?:sut|non|go'sht|gosht|tovuq|guruch|osh|palov|salat|tuxum|qatiq|tvorog|protein|sabzi|kartoshka|makaron|baliq|olma|banan|yong'oq|choy|qahva|sho'rva|shorva|somsa|lag'mon|manti|lavlagi|pishloq|asal|bo'tqa|botqa|yorma|kasha|молок\w*|хлеб|мяс\w*|куриц\w*|рис|яйц\w*|салат|творог|протеин|каш\w*|рыб\w*|milk|bread|meat|chicken|rice|egg\w*|salad|oats|fish)", re.I)
+_MEALTIME = re.compile(r"(?<!\w)(?:ertalab|nonushta|tushlik\w*|kechki|kechqurun|kechasi|peshin\w*|завтрак\w*|обед\w*|ужин\w*|утром|вечером|breakfast|lunch|dinner)(?!\w)", re.I)
+MEAL_SUMMARY = {
+    "uz": "ℹ️ Bugun oldin ham ovqat yozilgan edi. Bu butun kunlik ro'yxat bo'lsa — «🔁 Bugungilar o'rniga» ni bosing, ikki marta hisoblanmasin.",
+    "ru": "ℹ️ Сегодня уже были записи. Если это список за весь день — нажмите «🔁 Вместо сегодняшних», чтобы не считать дважды.",
+    "en": "ℹ️ You already logged meals today. If this is the whole day — tap «🔁 Replace today's», so nothing counts twice.",
+}
+MEAL_BTN = {"uz": ("↩️ Bekor qilish", "🔁 Bugungilar o'rniga"), "ru": ("↩️ Отменить", "🔁 Вместо сегодняшних"), "en": ("↩️ Undo", "🔁 Replace today's")}
+MEAL_UNDONE = {"uz": "↩️ O'chirildi. Bugun jami: {day} kkal.", "ru": "↩️ Удалено. Сегодня всего: {day} ккал.", "en": "↩️ Removed. Today total: {day} kcal."}
+MEAL_REPLACED = {"uz": "🔁 Bugungi oldingi {n} ta yozuv o'chirildi. Bugun jami: {day} kkal.", "ru": "🔁 Удалено прежних записей: {n}. Сегодня всего: {day} ккал.", "en": "🔁 Removed {n} earlier entries. Today total: {day} kcal."}
 _ASK = re.compile(r"(?<!\w)(?:qancha|necha|nechta|bormi|mumkinmi|сколько|можно|how\s+much|how\s+many)(?!\w)", re.I)
 MEAL_OK = {
     "uz": "✅ Yozib qo'ydim: <b>{name}</b> — ~{kcal} kkal, {p} g oqsil.\nBugun jami: {day} / {target} kkal.",
@@ -248,7 +261,14 @@ MEAL_OK = {
 }
 
 
-async def meal_from_text(session, user: User, text: str):
+def meal_keyboard(lang: str, meal_id: int, summary: bool = False) -> InlineKeyboardMarkup:
+    labels = MEAL_BTN.get(lang, MEAL_BTN["uz"])
+    rows = [[InlineKeyboardButton(text=labels[1], callback_data=f"mealrep:{meal_id}")]] if summary else []
+    rows.append([InlineKeyboardButton(text=labels[0], callback_data=f"mealundo:{meal_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows + get_webapp_keyboard(lang, "/nutrition").inline_keyboard)
+
+
+async def meal_from_text(session, user: User, raw: str):
     """Matn bilan aytilgan ovqatni (ilovadagi mahalliy baza bilan) yozadi; ovqat emas yoki tanilmasa — None (AI murabbiyga)."""
     from datetime import timedelta
 
@@ -258,27 +278,81 @@ async def meal_from_text(session, user: User, text: str):
     from app.services.ai_vision import analyze_food_dish
     from app.services.retention_engine import update_daily_streak
 
-    if not text or "?" in text or _ASK.search(text) or not (_ATE.search(text) or len(_QTY.findall(text)) >= 1 and _FOODISH.search(text)):
+    if not raw or "?" in raw or _ASK.search(raw) or not (_ATE.search(raw) or len(_QTY.findall(raw)) >= 1 and _FOODISH.search(raw)):
         return None
     if not await allowed("meal_text", user.tg_id, 20, 3600):
         return None
     try:  # avval mahalliy baza, tanimasa AI ("300ml sut, 2 dona lavlagi, sabzi salat" kabi ro'yxatlar ham)
-        food = await analyze_food_dish(text_or_voice_input=text, lang=user.lang, region=user.region.value)
+        food = await analyze_food_dish(text_or_voice_input=raw, lang=user.lang, region=user.region.value)
     except Exception:
         log.info("meal text not recognized", exc_info=True)
         return None
     if not food or food.calories <= 0:
         return None
-    session.add(MealLog(user_id=user.id, dish_name=food.dish_name[:120], source_type="manual", kcal=food.calories,
-                        protein_g=food.protein_g, carbs_g=food.carbs_g, fats_g=food.fats_g, ai_comment=food.coach_nutrition_tip))
+    start = local_day_start_utc(user)
+    today_q = (MealLog.user_id == user.id, MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1))
+    earlier = (await session.execute(select(func.count()).select_from(MealLog).where(*today_q))).scalar_one()
+    meal = MealLog(user_id=user.id, dish_name=food.dish_name[:120], source_type="manual", kcal=food.calories,
+                   protein_g=food.protein_g, carbs_g=food.carbs_g, fats_g=food.fats_g, ai_comment=food.coach_nutrition_tip)
+    session.add(meal)
     update_daily_streak(user)
     await session.flush()
-    start = local_day_start_utc(user)
-    day = (await session.execute(select(func.coalesce(func.sum(MealLog.kcal), 0)).where(
-        MealLog.user_id == user.id, MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1)))).scalar_one()
+    meal_id = meal.id  # commit'dan keyin obyekt eskiradi — id oldin olinadi
+    day = (await session.execute(select(func.coalesce(func.sum(MealLog.kcal), 0)).where(*today_q))).scalar_one()
     await session.commit()
-    tpl = MEAL_OK.get(user.lang, MEAL_OK["uz"])
-    return tpl.format(name=html.escape(food.dish_name), kcal=food.calories, p=round(food.protein_g), day=round(day), target=user.target_kcal)
+    text = MEAL_OK.get(user.lang, MEAL_OK["uz"]).format(name=html.escape(food.dish_name), kcal=food.calories, p=round(food.protein_g), day=round(day), target=user.target_kcal)
+    # Butun kunni qayta yozgan bo'lsa (ertalab/tushlik/kechqurun…) — oldingilar ustiga ikki marta qo'shilmasin: almashtirish tugmasi
+    summary = bool(earlier) and len(set(m.lower() for m in _MEALTIME.findall(raw))) >= 2
+    if summary:
+        text += "\n\n" + MEAL_SUMMARY.get(user.lang, MEAL_SUMMARY["uz"])
+    return text, meal_keyboard(user.lang, meal_id, summary)
+
+
+async def _today_kcal(session, user: User) -> int:
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from app.core.timeutil import local_day_start_utc
+
+    start = local_day_start_utc(user)
+    return round((await session.execute(select(func.coalesce(func.sum(MealLog.kcal), 0)).where(
+        MealLog.user_id == user.id, MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1)))).scalar_one())
+
+
+@router.callback_query(F.data.regexp(r"^meal(undo|rep):\d+$"))
+async def handle_meal_button(callback: CallbackQuery):
+    """↩️ bitta bot yozuvini o'chiradi; 🔁 shu yozuvdan tashqari bugungi boshqa yozuvlarni o'chiradi (kunlik ro'yxat qayta yozilganda)."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from app.core.timeutil import local_day_start_utc
+
+    kind, meal_id = callback.data[4:].split(":")
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == callback.from_user.id))).scalar_one_or_none()
+        meal = await session.get(MealLog, int(meal_id))
+        if not user or not meal or meal.user_id != user.id:  # boshqa odamning yozuvi yoki allaqachon o'chirilgan
+            await callback.answer("—")
+            return
+        if kind == "undo":
+            await session.delete(meal)
+            n = 1
+        else:
+            start = local_day_start_utc(user)
+            n = (await session.execute(delete(MealLog).where(
+                MealLog.user_id == user.id, MealLog.id != meal.id, MealLog.logged_at >= start, MealLog.logged_at < start + timedelta(days=1)))).rowcount
+        await session.commit()
+        day = await _today_kcal(session, user)
+        lang = user.lang
+    tpl = (MEAL_UNDONE if kind == "undo" else MEAL_REPLACED).get(lang, MEAL_UNDONE["uz"] if kind == "undo" else MEAL_REPLACED["uz"])
+    await callback.answer()
+    try:
+        await callback.message.edit_reply_markup(reply_markup=get_webapp_keyboard(lang, "/nutrition"))
+    except TelegramBadRequest:
+        pass
+    await callback.message.answer(tpl.format(day=day, n=n))
 
 
 @router.message(F.text & ~F.text.startswith("/"))
@@ -321,7 +395,7 @@ async def handle_text(message: Message):
 
         logged = await meal_from_text(session, user, message.text)
         if logged:
-            await message.answer(logged, reply_markup=get_webapp_keyboard(lang, "/nutrition"))
+            await message.answer(logged[0], reply_markup=logged[1])
             return
         text = await coach_reply(user, message.text, session)
     await message.answer(html.escape(text))

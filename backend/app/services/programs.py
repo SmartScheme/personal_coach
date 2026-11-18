@@ -302,9 +302,18 @@ def program_for(archetype_id: Optional[str], profile: Optional[dict] = None) -> 
     return Program(style=style, days=days, finisher=base.finisher, daily_steps=base.daily_steps)
 
 
-def todays_day(program: Program, completed_sessions: int) -> Day:
-    """Bajarilgan seanslar soniga qarab navbatdagi kun (kuch → gipertrofiya → og'ir + hajm aylanadi)."""
-    return program.days[completed_sessions % len(program.days)]
+def todays_day(program: Program, completed_sessions: int, next_day: Optional[str] = None, pick: Optional[int] = None) -> Day:
+    """Navbatdagi kun: foydalanuvchi tanlagani (pick) > oxirgi bajarilganidan keyingisi (next_day) > seanslar soni bo'yicha aylanish."""
+    if pick is not None and 0 <= pick < len(program.days):
+        return program.days[pick]
+    named = next((d for d in program.days if d.name == next_day), None)
+    return named or program.days[completed_sessions % len(program.days)]
+
+
+def day_after(program: Program, done_day: Optional[str]) -> Optional[str]:
+    """Bajarilgan kundan keyingi kun nomi (split bo'yicha); kun bu dasturda bo'lmasa None."""
+    names = [d.name for d in program.days]
+    return names[(names.index(done_day) + 1) % len(names)] if done_day in names else None
 
 
 def slot_count(n_slots: int, tier: str, mode: str) -> int:

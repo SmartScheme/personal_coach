@@ -613,16 +613,18 @@ def test_bot_logs_meal_written_as_text():
         uid = await _mk_user(maker, BASE_TG + 98, target_kcal=2500)
         async with maker() as s:
             u = await s.get(User, uid)
-            reply = await meal_from_text(s, u, "Osh yedm")
-            assert reply and "kkal" in reply and "Bugun jami" in reply
+            reply, kb = await meal_from_text(s, u, "Osh yedm")
+            assert "kkal" in reply and "Bugun jami" in reply and kb.inline_keyboard[0][0].callback_data.startswith("mealundo:")
             assert await meal_from_text(s, u, "xozir zalga bormoqchiman") is None  # ovqat emas — AI murabbiyga
             assert await meal_from_text(s, u, "osh qanday pishiraman?") is None  # savol — AI murabbiyga
             assert await meal_from_text(s, u, "100g guruchda qancha oqsil bor") is None  # savol, "?" siz ham
-            listed = await meal_from_text(s, u, "300ml sut, 2 dona tuxum")  # "yedim" yozilmagan ro'yxat ham yoziladi
-            assert listed and "kkal" in listed
+            listed, _ = await meal_from_text(s, u, "300ml sut, 2 dona tuxum")  # "yedim" yozilmagan ro'yxat ham yoziladi
+            assert "kkal" in listed
+            day, kb = await meal_from_text(s, u, "ertalab 2 ta tuxum, tushlikda osh yedim")  # butun kun qayta yozildi
+            assert "ikki marta" in day and kb.inline_keyboard[0][0].callback_data.startswith("mealrep:")
         async with maker() as s:
             meals = (await s.execute(select(MealLog).where(MealLog.user_id == uid))).scalars().all()
-            assert len(meals) == 2 and all(m.kcal > 0 for m in meals)
+            assert len(meals) == 3 and all(m.kcal > 0 for m in meals)
 
     run(t)
 
@@ -799,5 +801,56 @@ def test_group_challenge_done_gives_one_day_pro_once_per_day(monkeypatch):
             left = (u.pro_expires_at - datetime.now(timezone.utc)).total_seconds() / 3600
         assert 23 < left < 25  # faqat bitta kun
         await get_redis().delete(f"chwin:{day}:{BASE_TG + 91}")
+
+    run(t)
+
+
+
+def test_meal_buttons_undo_and_replace_today(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from app.bot.handlers import onboarding
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(onboarding, "async_session_maker", maker)
+        uid = await _mk_user(maker, BASE_TG + 92, target_kcal=2500)
+        other = await _mk_user(maker, BASE_TG + 89)
+        async with maker() as s:
+            ids = [(await onboarding.meal_from_text(s, await s.get(User, uid), txt))[1].inline_keyboard[0][0].callback_data.split(":")[1]
+                   for txt in ("osh yedim", "2 ta tuxum yedim", "ertalab tuxum, tushlikda osh yedim")]
+            s.add(MealLog(user_id=other, dish_name="x", source_type="manual", kcal=100, protein_g=1, carbs_g=1, fats_g=1))
+            await s.commit()
+        sent = []
+
+        async def noop(*a, **k):
+            sent.append(a)
+
+        cb = lambda uid_, data: NS(from_user=NS(id=uid_), data=data, answer=noop, message=NS(edit_reply_markup=noop, answer=noop))  # noqa: E731
+        await onboarding.handle_meal_button(cb(BASE_TG + 89, f"mealundo:{ids[0]}"))  # begona — o'chirmaydi
+        await onboarding.handle_meal_button(cb(BASE_TG + 92, f"mealrep:{ids[2]}"))  # kunlik ro'yxat qolsin, oldingi 2 tasi o'chsin
+        async with maker() as s:
+            left = (await s.execute(select(MealLog.id).where(MealLog.user_id == uid))).scalars().all()
+            assert left == [int(ids[2])]
+            assert (await s.execute(select(MealLog).where(MealLog.user_id == other))).scalar_one()  # boshqa foydalanuvchiniki tegilmadi
+        await onboarding.handle_meal_button(cb(BASE_TG + 92, f"mealundo:{ids[2]}"))
+        async with maker() as s:
+            assert not (await s.execute(select(MealLog.id).where(MealLog.user_id == uid))).scalars().all()
+
+    run(t)
+
+
+def test_split_day_pick_and_next_day_after_completion(monkeypatch):
+    async def t(c, maker, cur):
+        from datetime import datetime, timedelta, timezone
+
+        await _mk_user(maker, BASE_TG + 88, is_pro=True, pro_expires_at=datetime.now(timezone.utc) + timedelta(days=5), ai_profile={"split": "bro"})
+        cur["tg"] = BASE_TG + 88
+        plan = (await c.get("/workouts/today")).json()
+        assert plan["program"]["days"][:2] == ["Ko'krak + triceps", "Orqa + biceps"] and plan["program"]["day_index"] == 0
+        legs = (await c.get("/workouts/today?day=2")).json()  # o'zi tanladi: oyoq
+        assert legs["program"]["day"] == "Oyoq"
+        body = {"mode": "middle", "day": "Oyoq", "exercises": [{"exercise_id": legs["exercises"][0]["exercise_id"], "working_sets": [{"weight": 50, "reps": 8, "done": True}]}]}
+        assert (await c.post("/workouts/complete", json=body)).status_code == 200
+        assert (await c.get("/workouts/today")).json()["program"]["day"] == "Yelka + qorin"  # oyoqdan keyingi kun
 
     run(t)

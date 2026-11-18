@@ -108,7 +108,7 @@ async def handle_workout_done(callback: CallbackQuery):
             await callback.answer(dup_t, show_alert=True)
             return
         plan = await _build_plan(session, user, DifficultyMode.MIDDLE, await _completed_count(session, user))
-        body = CompleteWorkout(mode=DifficultyMode.MIDDLE, duration_minutes=45, exercises=[
+        body = CompleteWorkout(mode=DifficultyMode.MIDDLE, duration_minutes=45, day=(plan.get("program") or {}).get("day"), exercises=[
             {"exercise_id": e["exercise_id"], "working_sets": [{"weight": e.get("working_weight") or 0, "reps": int(str(e["reps_range"]).split("-")[0] or 8), "done": True}
                                                               for _ in range(e["working_sets_count"])]}
             for e in plan["exercises"]])

@@ -76,6 +76,7 @@ CRITICAL RULES:
   (e.g. "today chest", "I trained arms Monday, what now?", "make me a weekly program"), set plan_change.split:
   bro = chest+triceps / back+biceps / legs / shoulders+abs, ppl = push/pull/legs, upper_lower = upper/lower, full_body = whole body.
   Then describe the resulting week day by day. The app builds each day's exercises and rotates accessories every few weeks.
+  In the app the user picks today's day on the Workout tab («Bugun qaysi kun?» buttons) — tell them which one to tap today.
   Weekdays: 0=Monday, 1=Tuesday, 2=Wednesday, 3=Thursday, 4=Friday, 5=Saturday, 6=Sunday.
 - If the findings above say onboarding is COMPLETE, SKIP the intake entirely: do not ask about goal, injuries, equipment or frequency again. Answer the user's actual question directly with concrete, practical coaching (sets, reps, exercise swaps, nutrition), using the profile given, and keep it under 120 words.
 """

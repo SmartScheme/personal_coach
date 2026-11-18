@@ -11,7 +11,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
-from app.services.programs import Slot, program_for, resolve_slots, slot_count, todays_day
+from app.services.programs import Slot, day_after, program_for, resolve_slots, slot_count, todays_day
 from app.services.progress import BOSS_XP, add_duel_point, boss_done_this_month, boss_target, rank_info
 from app.services.retention_engine import update_daily_streak
 from app.services.workout_engine import (
@@ -76,6 +76,7 @@ async def get_modes(user: User = Depends(get_current_user), db: AsyncSession = D
 @router.get("/today")
 async def get_today_workout(
     mode: DifficultyMode = Query(DifficultyMode.MIDDLE, description="Bugungi tanlangan rejim"),
+    day: Optional[int] = Query(None, ge=0, le=6, description="Split kunini o'zi tanlasa (indeks)"),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -86,7 +87,7 @@ async def get_today_workout(
     completed = await _completed_count(db, user)
     if not pro_active(user) and completed >= 1:
         raise HTTPException(status_code=402, detail="paywall: PRO required")
-    return await _build_plan(db, user, mode, completed)
+    return await _build_plan(db, user, mode, completed, pick=day)
 
 
 # 10 daqiqalik uy mashqi: jihozsiz, rasmli mashqlar; zal kuni bo'lmasa ham har kuni qilsa bo'ladigan odat
@@ -140,11 +141,11 @@ async def preview_next_workout(user: User = Depends(get_current_user), db: Async
     }
 
 
-async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, completed: int) -> dict:
+async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, completed: int, pick: Optional[int] = None) -> dict:
     tier, lang = user.athlete_tier, user.lang
     profile = user.ai_profile or {}
     program = program_for(user.archetype_id, profile)
-    day = todays_day(program, completed)
+    day = todays_day(program, completed, profile.get("next_day"), pick)
     matrix = TIER_DIFFICULTY_MATRIX[tier][mode]
 
     exercises = list((await db.execute(select(Exercise))).scalars().all())
@@ -225,6 +226,8 @@ async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, comple
             "archetype": user.archetype_id,
             "style": program.style,
             "day": day.name,
+            "days": [d.name for d in program.days],
+            "day_index": program.days.index(day),
             "finisher": program.finisher,
             "daily_steps": program.daily_steps,
         }
@@ -258,6 +261,7 @@ class CompleteWorkout(BaseModel):
     mode: DifficultyMode
     duration_minutes: Optional[int] = Field(None, ge=1, le=600)
     exercises: List[ExerciseLog] = Field(min_length=1, max_length=15)
+    day: Optional[str] = Field(None, max_length=80)  # bajarilgan split kuni — keyingisi shundan hisoblanadi
 
 
 @router.post("/complete", dependencies=[Depends(rate_limit("complete", 30))])
@@ -301,6 +305,9 @@ async def complete_workout(
     xp_gained = XP_PER_WORKOUT + (BOSS_XP if boss_cleared else 0)
     user.xp_points += xp_gained
     user.rpg_rank = rank_info(user.xp_points)["rank"]
+    nxt = None if quick else day_after(program_for(user.archetype_id, user.ai_profile), body.day)
+    if nxt:
+        user.ai_profile = {**(user.ai_profile or {}), "next_day": nxt}
     streak = update_daily_streak(user)
     if streak["status"] != "already_active":  # duelda kuniga 1 ball
         await add_duel_point(db, user)

@@ -1,5 +1,7 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Bugun qaysi kun?": "Какой сегодня день?",
+  "Joriy mashg'ulot natijalari yo'qoladi. Kunni almashtiraymi?": "Результаты текущей тренировки пропадут. Сменить день?",
   "Mashq bo‘linishi": "Сплит тренировок",
   "🤖 Avtomatik": "🤖 Авто",
   "🧍 Butun tana": "🧍 Всё тело",
@@ -797,6 +799,8 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Bugun qaysi kun?": "Which day today?",
+  "Joriy mashg'ulot natijalari yo'qoladi. Kunni almashtiraymi?": "Current workout progress will be lost. Switch day?",
   "Mashq bo‘linishi": "Training split",
   "🤖 Avtomatik": "🤖 Auto",
   "🧍 Butun tana": "🧍 Full body",

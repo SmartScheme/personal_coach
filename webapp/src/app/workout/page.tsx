@@ -119,7 +119,9 @@ export default function WorkoutPage() {
   const [editStrength, setEditStrength] = useState<{ experience: string; records: Record<string, number> } | null | undefined>(undefined);
   const [editDays, setEditDays] = useState<number[] | null>(null);
   const [tier, setTier] = useState<string | null>(null);
-  const [program, setProgram] = useState<{ style: string; day: string; finisher: string | null; daily_steps: number | null } | null>(null);
+  const [program, setProgram] = useState<{ style: string; day: string; days?: string[]; day_index?: number; finisher: string | null; daily_steps: number | null } | null>(null);
+  // Split kunini o'zi tanlaydi ("bugun orqa"); null — navbatdagi kun
+  const [pickDay, setPickDay] = useState<number | null>(null);
 
   // Bugungi reja backenddan; rejim o'zgarsa qayta yuklanadi
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function WorkoutPage() {
     setActiveExIndex(0);
     setFinishedMsg(null);
     setCompleteError(null);
-    api(quick ? '/workouts/quick' : `/workouts/today?mode=${mode}`)
+    api(quick ? '/workouts/quick' : `/workouts/today?mode=${mode}${pickDay !== null ? `&day=${pickDay}` : ''}`)
       .then((data) => {
         if (cancelled) return;
         setExercises(data.exercises.map(toExercise));
@@ -149,7 +151,7 @@ export default function WorkoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [mode, reloadKey, quick]);
+  }, [mode, reloadKey, quick, pickDay]);
 
   // Taymer hisobi
   useEffect(() => {
@@ -259,6 +261,7 @@ export default function WorkoutPage() {
     try {
       const res = await apiPost('/workouts/complete', {
         mode,
+        day: quick ? undefined : program?.day,
         exercises: exercises.map((e) => ({
           exercise_id: e.id,
           warmup_sets: e.warmups.filter((w) => w.isDone).map(({ weight, reps }) => ({ weight, reps })),
@@ -374,6 +377,29 @@ export default function WorkoutPage() {
           </button>
         )}
       </div>
+
+      {!quick && program?.days && program.days.length > 1 && (
+        <div className="space-y-1.5">
+          <span className="text-xs text-slate-400">{t('Bugun qaysi kun?')}</span>
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-4 px-4">
+            {program.days.map((d, i) => (
+              <button
+                key={d}
+                onClick={() => {
+                  if (i === program.day_index) return;
+                  if (doneCount > 0 && !window.confirm(t("Joriy mashg'ulot natijalari yo'qoladi. Kunni almashtiraymi?"))) return;
+                  triggerHaptic('light');
+                  setPickDay(i);
+                }}
+                aria-pressed={i === program.day_index}
+                className={`shrink-0 min-h-[40px] px-3 rounded-xl text-xs font-bold border transition ${i === program.day_index ? 'bg-lime-400 text-slate-950 border-lime-300' : 'bg-white/[0.04] border-white/10 text-slate-300'}`}
+              >
+                {t(d)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!quick && <ModeSelector selectedMode={mode} onSelect={changeMode} />}
 
