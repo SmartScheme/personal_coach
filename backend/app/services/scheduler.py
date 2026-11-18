@@ -536,6 +536,12 @@ async def run_scheduler() -> None:
                 await send_pro_expiry_notices()
             if slot == "11:00" and await get_redis().set(f"checkin_run:{now.date()}", "1", nx=True, ex=86400):
                 await send_checkin_reminders()
+            if slot in ("09:00", "21:00") and await get_redis().set(f"group:{now.date()}:{slot}", "1", nx=True, ex=86400):
+                from app.bot.handlers import community
+                try:
+                    await (community.post_daily_challenge(bot, now.date()) if slot == "09:00" else community.post_leaderboard(bot))
+                except TelegramAPIError as exc:
+                    log.warning("group post failed: %s", exc)
             if now.minute == 5 and await get_redis().set(f"activate_run:{now:%Y%m%d%H}", "1", nx=True, ex=7200):
                 await send_activation_reminders()
             for name in await _zones():

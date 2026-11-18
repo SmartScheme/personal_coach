@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     WEBHOOK_SECRET: str = "change-me-in-production"  # Telegram webhook secret_token (A-Z a-z 0-9 _ -)
     PRO_PRICE_UZS: int = 67000  # PRO / oy (Payme va karta, so'mda)
     COMMUNITY_URL: str = "https://t.me/+Nsw2N1mNy9xkNDQy"  # foydalanuvchilar guruhi (haftalik challenge)
+    COMMUNITY_CHAT_ID: int = 0  # bot guruhga admin qilingach logdan olinadi; 0 — guruh funksiyalari o'chiq
     OFFER_PRICE_UZS: int = 49000  # trial tugagandan keyin 24 soat amal qiladigan birinchi oy narxi
     PRO_LAUNCH_OFFER: bool = True  # "Birinchi mijozlar uchun maxsus narx" belgisi; narx oshganda false qiling
     PRO_STARS_PRICE: int = 250  # PRO / oy (Telegram Stars)

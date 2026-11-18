@@ -741,3 +741,31 @@ def test_activation_reminder_once_and_pings_referrer(monkeypatch):
         assert not [x for x in sent if BASE_TG <= x < BASE_TG + 100]
 
     run(t)
+
+
+def test_group_join_gives_five_days_pro_once_and_leaderboard_only_members(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.bot.handlers import community
+    from app.db.models import User
+    from sqlalchemy import select
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(community, "async_session_maker", maker)
+        await _mk_user(maker, BASE_TG + 99)
+        assert await community.mark_member(BASE_TG + 99, True) == (BASE_TG + 99, "uz")
+        async with maker() as s:
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 99))).scalar_one()
+            first = u.pro_expires_at
+        assert first > datetime.now(timezone.utc) + timedelta(days=4)
+        await community.mark_member(BASE_TG + 99, False)
+        assert await community.mark_member(BASE_TG + 99, True) is None  # chiqib-qayta kirsa yana berilmaydi
+        async with maker() as s:
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 99))).scalar_one()
+            assert u.pro_expires_at == first and u.ai_profile["in_group"] is True
+        assert await community.mark_member(BASE_TG + 1999, True) is None  # botda yo'q odam
+
+    run(t)
+    txt = community.leaderboard_text([("Ali", 5, True), ("<b>", 2, False), ("Vali", 0, False)])
+    assert "🥇 Ali — 🔥 5 kun ✅" in txt and "&lt;b&gt;" in txt and "Vali" not in txt
+    assert community.leaderboard_text([]) is None
