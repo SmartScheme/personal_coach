@@ -177,9 +177,9 @@ def parse_stats(text: str):
 
 
 CHANGED = {
-    "uz": {"goal": "maqsad", "tier": "daraja", "equipment": "jihoz", "injury": "jarohat", "schedule": "mashq kunlari", "exercises": "mashqlar", "weight_kg": "vazn"},
-    "ru": {"goal": "цель", "tier": "уровень", "equipment": "инвентарь", "injury": "травма", "schedule": "дни тренировок", "exercises": "упражнения", "weight_kg": "вес"},
-    "en": {"goal": "goal", "tier": "level", "equipment": "equipment", "injury": "injury", "schedule": "training days", "exercises": "exercises", "weight_kg": "weight"},
+    "uz": {"goal": "maqsad", "tier": "daraja", "equipment": "jihoz", "injury": "jarohat", "schedule": "mashq kunlari", "exercises": "mashqlar", "weight_kg": "vazn", "split": "mashq bo'linishi"},
+    "ru": {"goal": "цель", "tier": "уровень", "equipment": "инвентарь", "injury": "травма", "schedule": "дни тренировок", "exercises": "упражнения", "weight_kg": "вес", "split": "сплит"},
+    "en": {"goal": "goal", "tier": "level", "equipment": "equipment", "injury": "injury", "schedule": "training days", "exercises": "exercises", "weight_kg": "weight", "split": "split"},
 }
 UPDATED = {"uz": "✅ Reja yangilandi", "ru": "✅ План обновлён", "en": "✅ Plan updated"}
 
@@ -203,7 +203,7 @@ async def coach_reply(user: User, text: str, session=None, count_free: bool = Tr
         rows = (await session.execute(select(Exercise.id, Exercise.name_en))).all()
         ids = [i for i, _ in rows]
         catalog = "\nEXERCISE CATALOG (id: name): " + "; ".join(f"{i}: {n}" for i, n in rows)
-    program = program_for(user.archetype_id)
+    program = program_for(user.archetype_id, p)
     summary = (
         f"Onboarding is COMPLETE: answer the user's questions directly as their coach, do not run an intake. "
         f"Goal: {p.get('goal')}, level: {user.athlete_tier.value}, equipment: {p.get('equipment')}, "
@@ -237,6 +237,10 @@ async def coach_reply(user: User, text: str, session=None, count_free: bool = Tr
 
 # "osh yedim", "nonushtaga 2 ta tuxum" — ovqat yeganini aytgan xabar (savol emas)
 _ATE = re.compile(r"(?<!\w)(?:ye(?:d[iu]?[mk]|di|yapman|ganman|b\s?oldim)|ich(?:d[iu]?m|yapman)|съел|поел|выпил)(?!\w)|(?<!\w)(?:nonushta|tushlik|kechki\s+ovqat|завтрак|обед|ужин|i\s+ate|had\s+(?:breakfast|lunch|dinner))", re.I)
+# "300ml sut", "2 dona lavlagi", "150gr sabzi" — miqdor + ovqat so'zi bo'lsa, "yedim" yozilmagan bo'lsa ham ovqat ro'yxati
+_QTY = re.compile(r"\d+(?:[.,]\d+)?\s*(?:g|gr|gramm?|kg|ml|l|litr|dona|ta|qoshiq|qoşiq|osh\s*qoshiq|stakan|piyola|kosa|tilim|bo'lak|г|гр|кг|мл|л|шт|ложк\w*|стакан\w*)(?!\w)", re.I)
+_FOODISH = re.compile(r"(?<!\w)(?:sut|non|go'sht|gosht|tovuq|guruch|osh|palov|salat|tuxum|qatiq|tvorog|protein|sabzi|kartoshka|makaron|baliq|olma|banan|yong'oq|choy|qahva|sho'rva|shorva|somsa|lag'mon|manti|lavlagi|pishloq|asal|bo'tqa|botqa|yorma|kasha|молок\w*|хлеб|мяс\w*|куриц\w*|рис|яйц\w*|салат|творог|протеин|каш\w*|рыб\w*|milk|bread|meat|chicken|rice|egg\w*|salad|oats|fish)", re.I)
+_ASK = re.compile(r"(?<!\w)(?:qancha|necha|nechta|bormi|mumkinmi|сколько|можно|how\s+much|how\s+many)(?!\w)", re.I)
 MEAL_OK = {
     "uz": "✅ Yozib qo'ydim: <b>{name}</b> — ~{kcal} kkal, {p} g oqsil.\nBugun jami: {day} / {target} kkal.",
     "ru": "✅ Записал: <b>{name}</b> — ~{kcal} ккал, {p} г белка.\nСегодня всего: {day} / {target} ккал.",
@@ -251,13 +255,19 @@ async def meal_from_text(session, user: User, text: str):
     from sqlalchemy import func
 
     from app.core.timeutil import local_day_start_utc
-    from app.services.local_food import local_food_result
+    from app.services.ai_vision import analyze_food_dish
     from app.services.retention_engine import update_daily_streak
 
-    if not _ATE.search(text or "") or "?" in text:
+    if not text or "?" in text or _ASK.search(text) or not (_ATE.search(text) or len(_QTY.findall(text)) >= 1 and _FOODISH.search(text)):
         return None
-    food = local_food_result(text, user.lang)
-    if not food:
+    if not await allowed("meal_text", user.tg_id, 20, 3600):
+        return None
+    try:  # avval mahalliy baza, tanimasa AI ("300ml sut, 2 dona lavlagi, sabzi salat" kabi ro'yxatlar ham)
+        food = await analyze_food_dish(text_or_voice_input=text, lang=user.lang, region=user.region.value)
+    except Exception:
+        log.info("meal text not recognized", exc_info=True)
+        return None
+    if not food or food.calories <= 0:
         return None
     session.add(MealLog(user_id=user.id, dish_name=food.dish_name[:120], source_type="manual", kcal=food.calories,
                         protein_g=food.protein_g, carbs_g=food.carbs_g, fats_g=food.fats_g, ai_comment=food.coach_nutrition_tip))

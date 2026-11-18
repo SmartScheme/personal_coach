@@ -617,9 +617,12 @@ def test_bot_logs_meal_written_as_text():
             assert reply and "kkal" in reply and "Bugun jami" in reply
             assert await meal_from_text(s, u, "xozir zalga bormoqchiman") is None  # ovqat emas — AI murabbiyga
             assert await meal_from_text(s, u, "osh qanday pishiraman?") is None  # savol — AI murabbiyga
+            assert await meal_from_text(s, u, "100g guruchda qancha oqsil bor") is None  # savol, "?" siz ham
+            listed = await meal_from_text(s, u, "300ml sut, 2 dona tuxum")  # "yedim" yozilmagan ro'yxat ham yoziladi
+            assert listed and "kkal" in listed
         async with maker() as s:
             meals = (await s.execute(select(MealLog).where(MealLog.user_id == uid))).scalars().all()
-            assert len(meals) == 1 and meals[0].kcal > 0
+            assert len(meals) == 2 and all(m.kcal > 0 for m in meals)
 
     run(t)
 

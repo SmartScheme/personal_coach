@@ -142,13 +142,13 @@ async def preview_next_workout(user: User = Depends(get_current_user), db: Async
 
 async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, completed: int) -> dict:
     tier, lang = user.athlete_tier, user.lang
-    program = program_for(user.archetype_id)
+    profile = user.ai_profile or {}
+    program = program_for(user.archetype_id, profile)
     day = todays_day(program, completed)
     matrix = TIER_DIFFICULTY_MATRIX[tier][mode]
 
     exercises = list((await db.execute(select(Exercise))).scalars().all())
     by_id = {e.id: e for e in exercises}
-    profile = user.ai_profile or {}
     allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
     safe_spine = profile.get("injury") == "spine"
 
@@ -156,7 +156,8 @@ async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, comple
         return (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
 
     # Murabbiy shabloni: kun mashqlari belgilangan tartibda; rejim/daraja faqat sonini va setlarni o'zgartiradi
-    chosen = resolve_slots(day.slots, by_id, allowed, exclude=profile.get("avoid_exercises") or [])
+    # Yordamchi mashqlar har 2 to'liq aylanishda almashadi — "doim bir xil" bo'lmasin, asosiy mashq esa progressiya uchun qoladi
+    chosen = resolve_slots(day.slots, by_id, allowed, exclude=profile.get("avoid_exercises") or [], rotate=completed // (2 * len(program.days)))
     chosen = chosen[: slot_count(len(chosen), tier.value, mode.value)]
     focus = list(dict.fromkeys(list(profile.get("progress_focus") or []) + list((profile.get("inspiration") or {}).get("focus_muscles") or [])))
     covered = {e.primary_muscle for e, _ in chosen}

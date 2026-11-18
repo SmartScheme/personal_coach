@@ -12,18 +12,20 @@ export interface Plan {
   tier: string;
   equipment: string;
   injury: string;
+  split: string;
   style: string;
   days: string[];
   avoid: { id: string; name: string }[];
 }
 
-type Field = 'goal' | 'tier' | 'equipment' | 'injury';
+type Field = 'goal' | 'tier' | 'equipment' | 'injury' | 'split';
 // Welcome savolnomasi bilan bir xil variantlar va yozuvlar (tarjimalar allaqachon bor)
 const OPTIONS: [Field, string, [string, string][]][] = [
   ['goal', 'Asosiy maqsadingiz', [['fat_loss', '🔥 Yog‘ yoqish'], ['recomp', '⚖️ Yog‘ ↓, mushak ↑'], ['muscle_gain', '💪 Massa olish'], ['strength', '🏋️ Kuch']]],
   ['tier', 'Zaldagi tajribangiz', [['rookie', '🌱 0–6 oy'], ['warrior', '⚔️ 6–24 oy'], ['titan', '🗿 2+ yil']]],
   ['equipment', 'Qayerda shug‘ullanasiz', [['full_gym', '🏢 To‘liq zal'], ['dumbbells_only', '🏠 Faqat gantel'], ['home_calisthenics', '🤸 Uyda, o‘z vazn']]],
   ['injury', 'Bel yoki umurtqada muammo bormi', [['none', '✅ Yo‘q'], ['spine', '⚠️ Bor']]],
+  ['split', 'Mashq bo‘linishi', [['auto', '🤖 Avtomatik'], ['full_body', '🧍 Butun tana'], ['upper_lower', '↕️ Yuqori / pastki'], ['ppl', '🔁 Push / Pull / Legs'], ['bro', '🎯 Bo‘lim bo‘yicha']]],
 ];
 
 // Profil: joriy reja + "Tahrirlash" (o'zi o'zgartiradi) yoki murabbiy chatida gaplashib o'zgartirish
@@ -31,7 +33,7 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
   const { t } = useI18n();
   const [plan, setPlan] = useState(initial);
   const [edit, setEdit] = useState(false);
-  const [draft, setDraft] = useState<Record<Field, string>>({ goal: initial.goal ?? 'recomp', tier: initial.tier, equipment: initial.equipment, injury: initial.injury });
+  const [draft, setDraft] = useState<Record<Field, string>>({ goal: initial.goal ?? 'recomp', tier: initial.tier, equipment: initial.equipment, injury: initial.injury, split: initial.split ?? 'auto' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 

@@ -9,7 +9,9 @@ from app.db.seed_exercises_extra import EXTRA_EXERCISES
 from app.services.ai_vision import BodyScanResult, FoodItem, FoodNutritionResult, _sanitize_scan, _sum_items, hero_match
 from app.services.barcode import LabelRead, _per100, _variants, label_to_per100
 from app.services.plan import PlanChange, apply_plan_change
-from app.services.programs import DEFAULT_PROGRAM, PROGRAMS, resolve_slots, slot_count
+from app.services.programs import DEFAULT_PROGRAM, PROGRAMS, SPLITS, Program, program_for, resolve_slots, slot_count
+
+ALL = [*PROGRAMS.values(), DEFAULT_PROGRAM, *(Program(style=st, days=d) for st, d in SPLITS.values())]
 
 BY_ID = {}
 for e in INITIAL_EXERCISES + EXTRA_EXERCISES:
@@ -17,7 +19,7 @@ for e in INITIAL_EXERCISES + EXTRA_EXERCISES:
 
 
 def test_every_template_id_exists_in_library():
-    for p in [*PROGRAMS.values(), DEFAULT_PROGRAM]:
+    for p in ALL:
         for d in p.days:
             for s in d.slots:
                 assert all(i in BY_ID for i in s.ids), (d.name, s.ids)
@@ -34,7 +36,7 @@ def test_strength_day_is_the_professional_order():
     lambda e: e.spinal_load != "high",
 ])
 def test_filters_substitute_without_duplicates_or_forbidden(allowed):
-    for p in [*PROGRAMS.values(), DEFAULT_PROGRAM]:
+    for p in ALL:
         for d in p.days:
             chosen = resolve_slots(d.slots, BY_ID, allowed)
             ids = [e.id for e, _ in chosen]
@@ -129,3 +131,27 @@ def test_card_notification_parser(text, expected):
     from app.services.card_pay import parse_credit_amounts
 
     assert parse_credit_amounts(text) == expected
+
+
+def test_split_choice_and_auto_split_by_training_days():
+    assert [d.name for d in program_for("toji_fushiguro", {"split": "bro"}).days][:2] == ["Ko'krak + triceps", "Orqa + biceps"]
+    assert len(program_for("toji_fushiguro", {"schedule": [0, 1, 3, 4]}).days) == 4  # 4 kun -> yuqori/pastki
+    assert len(program_for(None, {"schedule": [0, 1, 2, 3, 4]}).days) == 3 and "Push" in program_for(None, {"schedule": [0, 1, 2, 3, 4]}).days[0].name
+    assert program_for("toji_fushiguro", {"schedule": [0, 2, 4]}) is PROGRAMS["toji_fushiguro"]  # 3 kun — butun tana
+    assert program_for("toji_fushiguro", {"split": "full_body", "schedule": [0, 1, 2, 3, 4]}) is PROGRAMS["toji_fushiguro"]
+    assert program_for("fight_club", {"schedule": [0, 1, 2, 3]}) is PROGRAMS["fight_club"]  # o'z dasturi bor maqsad tegilmaydi
+    assert program_for("fight_club", {"split": "ppl"}).finisher == PROGRAMS["fight_club"].finisher
+
+
+def test_rotation_keeps_main_lift_and_changes_accessories():
+    day = SPLITS["ppl"][1][0].slots
+    a = [e.id for e, _ in resolve_slots(day, BY_ID, lambda e: True, rotate=0)]
+    b = [e.id for e, _ in resolve_slots(day, BY_ID, lambda e: True, rotate=1)]
+    assert a[0] == b[0] and a[1:] != b[1:] and len(set(b)) == len(b)
+
+
+def test_coach_can_set_split():
+    user = N(ai_profile={}, athlete_tier=AthleteTier.WARRIOR, weight_kg=80)
+    assert apply_plan_change(user, PlanChange(split="bro"), []) == ["split"]
+    assert user.ai_profile["split"] == "bro"
+    assert apply_plan_change(user, PlanChange(split="nonsense"), []) == []

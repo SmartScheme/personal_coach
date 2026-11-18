@@ -11,6 +11,7 @@ GOALS = ("fat_loss", "recomp", "muscle_gain", "strength")
 TIERS = ("rookie", "warrior", "titan")
 EQUIPMENT = ("full_gym", "dumbbells_only", "home_calisthenics")
 INJURIES = ("none", "spine")
+SPLITS = ("auto", "full_body", "upper_lower", "ppl", "bro")
 
 
 class PlanChange(BaseModel):
@@ -18,6 +19,7 @@ class PlanChange(BaseModel):
     tier: Optional[str] = Field(None, description="rookie | warrior | titan (training experience)")
     equipment: Optional[str] = Field(None, description="full_gym | dumbbells_only | home_calisthenics")
     injury: Optional[str] = Field(None, description="none | spine (back problems)")
+    split: Optional[str] = Field(None, description="Training split: full_body | upper_lower | ppl (push/pull/legs) | bro (one body part per day: chest+triceps, back+biceps, legs, shoulders+abs) | auto")
     schedule_days: Optional[List[int]] = Field(None, description="Training weekdays, 0=Monday ... 6=Sunday")
     avoid_exercise_ids: Optional[List[str]] = Field(None, description="Exercise ids the user wants removed from the plan")
     restore_exercise_ids: Optional[List[str]] = Field(None, description="Previously removed exercise ids to bring back")
@@ -30,7 +32,7 @@ def apply_plan_change(user, change: PlanChange, known_exercise_ids: Iterable[str
     known = set(known_exercise_ids)
     changed: List[str] = []
 
-    for field, allowed in (("goal", GOALS), ("equipment", EQUIPMENT), ("injury", INJURIES)):
+    for field, allowed in (("goal", GOALS), ("equipment", EQUIPMENT), ("injury", INJURIES), ("split", SPLITS)):
         val = getattr(change, field)
         if val in allowed and profile.get(field) != val:
             profile[field] = val

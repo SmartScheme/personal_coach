@@ -227,8 +227,79 @@ PROGRAMS = {
 DEFAULT_PROGRAM = Program(style="Professional haftalik dastur: kuch, gipertrofiya, og'ir + hajm", days=DUP)
 
 
-def program_for(archetype_id: Optional[str]) -> Program:
-    return PROGRAMS.get(archetype_id or "", DEFAULT_PROGRAM)
+# Bo'lingan (split) dasturlar: har kuni 2–3 mushak guruhi — zalda ko'pchilik shunday shug'ullanadi va "hamma joyga har kuni" charchatadi
+SPLITS = {
+    "upper_lower": ("Yuqori / pastki tana", (
+        Day("Yuqori tana A", (
+            S(BENCH, 4, "5-8", 150), S(ROW, 4, "6-10", 120), S(OHP, 3, "6-10", 120), S(PULLDOWN, 3, "8-12", 90),
+            S(LATERAL, 3, "12-20", 60), S("ez_bar_curl barbell_bicep_curl hammer_curl", 3, "8-12", 60),
+            S("tricep_rope_pushdown overhead_tricep_extension skull_crusher", 3, "8-12", 60),
+        )),
+        Day("Pastki tana A", (
+            S(SQUAT, 4, "5-8", 180), S(HINGE, 3, "6-10", 150), S("leg_press_45 bulgarian_split_squat walking_lunge reverse_lunge_bw", 3, "10-12", 90),
+            S(LEG_CURL, 3, "10-15", 75), S(CALF, 4, "10-15", 60), S(ABS, 3, "12-15", 60),
+        )),
+        Day("Yuqori tana B", (
+            S(INCLINE, 4, "8-12", 120), S(VPULL, 4, "6-10", 120), S("chest_supported_row seated_cable_row single_arm_db_row inverted_row", 3, "8-12", 90),
+            S("cable_chest_fly pec_deck_fly flat_db_press", 3, "12-15", 60), S(REAR, 3, "15-20", 60),
+            S("incline_db_curl preacher_curl hammer_curl", 3, "10-15", 60), S("triceps_dips overhead_tricep_extension tricep_rope_pushdown", 3, "10-15", 60),
+        )),
+        Day("Pastki tana B", (
+            S("hip_thrust romanian_deadlift_db glute_bridge", 4, "8-12", 120), S("hack_squat_machine leg_press_45 goblet_squat bodyweight_squat", 4, "8-12", 120),
+            S("walking_lunge bulgarian_split_squat reverse_lunge_bw", 3, "12", 90), S("leg_extension sissy_squat goblet_squat", 3, "12-15", 60),
+            S("seated_leg_curl lying_leg_curl single_leg_rdl_bw", 3, "12-15", 60), S(CALF, 3, "15-20", 45), S(ABS, 3, "12-15", 60),
+        )),
+    )),
+    "ppl": ("Push / Pull / Legs", (
+        Day("Push: ko'krak, yelka, triceps", (
+            S(BENCH, 4, "5-8", 150), S(INCLINE, 3, "8-12", 120), S(OHP, 3, "8-10", 120), S(LATERAL, 4, "12-20", 60),
+            S("cable_chest_fly pec_deck_fly cable_crossover_low", 3, "12-15", 60),
+            S("tricep_rope_pushdown overhead_tricep_extension skull_crusher triceps_dips", 3, "10-12", 60),
+        )),
+        Day("Pull: orqa, biceps", (
+            S(VPULL, 4, "6-10", 120), S(ROW, 4, "6-10", 120), S("close_grip_pulldown lat_pulldown_wide single_arm_db_row inverted_row", 3, "10-12", 90),
+            S(REAR, 3, "15-20", 60), S("barbell_bicep_curl ez_bar_curl incline_db_curl", 3, "8-12", 60), S("hammer_curl cable_rope_hammer", 3, "10-12", 60),
+        )),
+        Day("Legs: oyoq, dumba, qorin", (
+            S(SQUAT, 4, "5-8", 180), S(HINGE, 3, "8-10", 150), S("leg_press_45 hack_squat_machine bulgarian_split_squat reverse_lunge_bw", 3, "10-12", 90),
+            S(LEG_CURL, 3, "10-15", 75), S(CALF, 4, "12-15", 60), S(ABS, 3, "12-15", 60),
+        )),
+    )),
+    "bro": ("Bo'lim bo'yicha (har kuni 1–2 mushak)", (
+        Day("Ko'krak + triceps", (
+            S(BENCH, 4, "6-10", 150), S(INCLINE, 4, "8-12", 120), S("cable_chest_fly pec_deck_fly cable_crossover_low flat_db_press", 3, "12-15", 60),
+            S("chest_dips weighted_push_up machine_chest_press", 3, "8-12", 90),
+            S("tricep_rope_pushdown skull_crusher close_grip_bench", 3, "10-12", 60), S("overhead_tricep_extension triceps_dips", 3, "10-12", 60),
+        )),
+        Day("Orqa + biceps", (
+            S(VPULL, 4, "6-10", 120), S(ROW, 4, "8-10", 120), S("seated_cable_row single_arm_db_row chest_supported_row inverted_row", 3, "10-12", 90),
+            S("close_grip_pulldown lat_pulldown_wide", 3, "10-12", 90), S(REAR, 3, "15-20", 45), S("barbell_bicep_curl ez_bar_curl preacher_curl", 3, "8-12", 60),
+            S("hammer_curl incline_db_curl cable_rope_hammer", 3, "10-12", 60),
+        )),
+        Day("Oyoq", (
+            S(SQUAT, 4, "6-10", 180), S("leg_press_45 hack_squat_machine goblet_squat", 4, "10-12", 120), S(HINGE, 3, "8-12", 120),
+            S("walking_lunge bulgarian_split_squat reverse_lunge_bw", 3, "12", 90), S(LEG_CURL, 3, "12-15", 60), S(CALF, 4, "12-20", 45),
+        )),
+        Day("Yelka + qorin", (
+            S(OHP, 4, "6-10", 120), S("arnold_press seated_db_shoulder_press machine_shoulder_press", 3, "10-12", 90), S(LATERAL, 4, "12-20", 45),
+            S(REAR, 3, "15-20", 45), S("hanging_leg_raise captain_chair_leg_raise", 3, "12-15", 60), S("cable_crunch ab_wheel_rollout plank", 3, "12-15", 60),
+        )),
+    )),
+}
+
+
+def program_for(archetype_id: Optional[str], profile: Optional[dict] = None) -> Program:
+    """Tanlangan split bo'lsa — shu; bo'lmasa haftada 4+ kun mashq qiladiganga avtomatik split (har kuni butun tana emas)."""
+    base = PROGRAMS.get(archetype_id or "", DEFAULT_PROGRAM)
+    profile = profile or {}
+    split = profile.get("split")
+    if split not in SPLITS and split != "full_body" and base.days is DUP:
+        n = len(profile.get("schedule") or [])
+        split = "ppl" if n >= 5 else "upper_lower" if n == 4 else None
+    if split not in SPLITS:
+        return base
+    style, days = SPLITS[split]
+    return Program(style=style, days=days, finisher=base.finisher, daily_steps=base.daily_steps)
 
 
 def todays_day(program: Program, completed_sessions: int) -> Day:
@@ -244,16 +315,18 @@ def slot_count(n_slots: int, tier: str, mode: str) -> int:
 
 
 def resolve_slots(
-    slots: Sequence[Slot], by_id: dict, allowed: Callable[[object], bool], exclude: Iterable[str] = ()
+    slots: Sequence[Slot], by_id: dict, allowed: Callable[[object], bool], exclude: Iterable[str] = (), rotate: int = 0
 ) -> List[Tuple[object, Slot]]:
-    """Har slot uchun foydalanuvchiga mos birinchi nomzod; hech biri to'g'ri kelmasa — shu mushak uchun ruxsat etilgan boshqa mashq."""
+    """Har slot uchun foydalanuvchiga mos nomzod; hech biri to'g'ri kelmasa — shu mushak uchun ruxsat etilgan boshqa mashq.
+    rotate: asosiy (1-) mashq doim bir xil (progressiya kuzatiladi), qolganlari har blokda mos nomzodlar orasida almashadi."""
     banned, used, out = set(exclude), set(), []
 
     def ok(e) -> bool:
         return e is not None and e.id not in used and e.id not in banned and allowed(e)
 
-    for slot in slots:
-        ex = next((by_id.get(i) for i in slot.ids if ok(by_id.get(i))), None)
+    for n, slot in enumerate(slots):
+        fits = [by_id[i] for i in slot.ids if ok(by_id.get(i))]
+        ex = fits[(rotate % len(fits)) if n and fits else 0] if fits else None
         if ex is None:
             first = next((by_id[i] for i in slot.ids if i in by_id), None)
             if first is not None:

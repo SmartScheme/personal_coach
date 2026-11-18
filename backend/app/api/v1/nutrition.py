@@ -294,7 +294,7 @@ def _save_daily(user: User, day: dict) -> None:
 
 
 def _daily_targets(user: User) -> dict:
-    prog = program_for(user.archetype_id)
+    prog = program_for(user.archetype_id, user.ai_profile)
     return {"water_ml": int(round((user.weight_kg or 70) * 35, -2)), "steps": (prog.daily_steps if prog and prog.daily_steps else 8000)}
 
 

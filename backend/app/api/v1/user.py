@@ -150,11 +150,11 @@ async def list_archetypes(
 
 async def _plan_view(db: AsyncSession, user: User) -> dict:
     p = user.ai_profile or {}
-    program = program_for(user.archetype_id)
+    program = program_for(user.archetype_id, p)
     avoid = p.get("avoid_exercises") or []
     names = dict((await db.execute(select(Exercise.id, getattr(Exercise, f"name_{user.lang}", Exercise.name_uz)).where(Exercise.id.in_(avoid)))).all()) if avoid else {}
     return {
-        "goal": p.get("goal"), "tier": user.athlete_tier.value, "equipment": p.get("equipment", "full_gym"), "injury": p.get("injury", "none"),
+        "goal": p.get("goal"), "tier": user.athlete_tier.value, "equipment": p.get("equipment", "full_gym"), "injury": p.get("injury", "none"), "split": p.get("split", "auto"),
         "style": program.style, "days": [d.name for d in program.days],
         "avoid": [{"id": i, "name": names.get(i, i)} for i in avoid],
     }
