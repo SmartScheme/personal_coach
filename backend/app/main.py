@@ -49,7 +49,8 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("Production'da haqiqiy TELEGRAM_BOT_TOKEN kerak (.env)")
     # Sxemani har doim Alembic yaratadi (dev: start_dev.sh, prod: Dockerfile) — create_all bilan migratsiya tarixi buzilmasin
     await seed_reference_data()
-    dp.message.filter(F.chat.type == "private")  # guruhda bot hech kimga javob bermaydi (AI murabbiy, skan) — faqat o'z postlari
+    # Guruhlarda bot javob bermaydi (AI murabbiy, skan); faqat jamoa guruhi — challenge ✅ larini community router ushlaydi
+    dp.message.filter((F.chat.type == "private") | F.chat.func(lambda c: c.id == settings.COMMUNITY_CHAT_ID != 0))
     dp.include_router(community.router)
     dp.include_router(feedback.router)  # asoschi so'roviga javoblar — AI murabbiydan oldin ushlanadi
     dp.include_router(start.router)

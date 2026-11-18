@@ -769,3 +769,32 @@ def test_group_join_gives_five_days_pro_once_and_leaderboard_only_members(monkey
     txt = community.leaderboard_text([("Ali", 5, True), ("<b>", 2, False), ("Vali", 0, False)])
     assert "🥇 Ali — 🔥 5 kun ✅" in txt and "&lt;b&gt;" in txt and "Vali" not in txt
     assert community.leaderboard_text([]) is None
+
+
+def test_group_challenge_done_gives_one_day_pro_once_per_day(monkeypatch):
+    from datetime import date, datetime, timezone
+    from types import SimpleNamespace as NS
+
+    from app.bot.handlers import community
+    from app.core.redis import get_redis
+    from app.db.models import User
+    from sqlalchemy import select
+
+    assert community.is_done_report(NS(text="Bajardim ✅", caption=None))
+    assert not community.is_done_report(NS(text="salom", caption=None))
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(community, "async_session_maker", maker)
+        await _mk_user(maker, BASE_TG + 91)
+        day = date(2030, 1, 1)
+        await get_redis().delete(f"chwin:{day}:{BASE_TG + 91}")
+        assert await community.reward_challenge(BASE_TG + 91, day) == "won"
+        assert await community.reward_challenge(BASE_TG + 91, day) == "again"
+        assert await community.reward_challenge(BASE_TG + 1991, day) == "stranger"
+        async with maker() as s:
+            u = (await s.execute(select(User).where(User.tg_id == BASE_TG + 91))).scalar_one()
+            left = (u.pro_expires_at - datetime.now(timezone.utc)).total_seconds() / 3600
+        assert 23 < left < 25  # faqat bitta kun
+        await get_redis().delete(f"chwin:{day}:{BASE_TG + 91}")
+
+    run(t)

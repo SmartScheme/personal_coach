@@ -1,17 +1,19 @@
 """Jamoa guruhi: qo'shilganga bir martalik +5 kun PRO, har kuni challenge va kechki "eng faollar" posti."""
 import html
 import logging
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Optional
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
-from aiogram.types import ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message, ReactionTypeEmoji
 from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.database import async_session_maker
+from app.core.redis import get_redis
 from app.db.models import User
 from app.services.billing import grant_pro
 from app.services.card_pay import admin_ids
@@ -21,6 +23,7 @@ log = logging.getLogger(__name__)
 router = Router()
 
 GROUP_BONUS_DAYS = 5
+WIN_DAYS = 1  # kun challenge'ini bajargan (✅ yozgan) har kimga — kuniga bir marta
 IN = {"member", "administrator", "creator", "restricted"}
 
 BONUS = {
@@ -124,7 +127,49 @@ def _bot_button() -> InlineKeyboardMarkup:
 
 async def post_daily_challenge(bot, today: date) -> None:
     if _group_id():
-        await bot.send_message(_group_id(), f"🔥 <b>KUN CHALLENGE'I</b>\n\n{challenge_for(today)}", reply_markup=_bot_button())
+        await bot.send_message(_group_id(), f"🔥 <b>KUN CHALLENGE'I</b>\n\n{challenge_for(today)}\n\n🎁 Bajargan har kim ✅ yozsin — <b>+{WIN_DAYS} kun PRO</b> (bot hisobidan).",
+                               reply_markup=_bot_button())
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo(settings.TIMEZONE)).date()
+
+
+DONE_MARKS = ("✅", "✔", "bajardim", "bajarildi", "qildim", "сделал", "сделала", "done")
+
+
+def is_done_report(message: Message) -> bool:
+    text = (message.text or message.caption or "").lower()
+    return any(m in text for m in DONE_MARKS)
+
+
+async def reward_challenge(tg_id: int, day: date) -> str:
+    """'won' — +1 kun PRO berildi; 'again' — bugun allaqachon olgan; 'stranger' — botda yo'q."""
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == tg_id).with_for_update())).scalar_one_or_none()
+        if not user:
+            return "stranger"
+        if not await get_redis().set(f"chwin:{day}:{tg_id}", "1", nx=True, ex=3 * 86400):
+            return "again"
+        grant_pro(user, WIN_DAYS)
+        await session.commit()
+        return "won"
+
+
+@router.message(F.chat.func(lambda c: c.id == settings.COMMUNITY_CHAT_ID != 0))
+async def group_message(message: Message):
+    """Guruhdagi barcha xabarlar shu yerda tugaydi (boshqa handlerlarga o'tmaydi); ✅ — challenge bajarildi."""
+    if not message.from_user or message.from_user.is_bot or not is_done_report(message):
+        return
+    result = await reward_challenge(message.from_user.id, _today())
+    try:
+        if result == "won":
+            await message.react([ReactionTypeEmoji(emoji="🔥")])
+            await message.reply(f"🎁 +{WIN_DAYS} kun PRO! Ertaga yangi challenge 💪")
+        elif result == "stranger" and await get_redis().set(f"chstranger:{_today()}:{message.from_user.id}", "1", nx=True, ex=86400):
+            await message.reply("🎁 Mukofot olish uchun botda ro'yxatdan o'ting — keyingi ✅ dan PRO kunlar yoziladi 👇", reply_markup=_bot_button())
+    except TelegramAPIError as exc:
+        log.info("challenge reply failed: %s", exc)
 
 
 def leaderboard_text(rows: list) -> Optional[str]:
