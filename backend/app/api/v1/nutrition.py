@@ -17,7 +17,7 @@ from app.services.ai_vision import analyze_food_dish, eat_out_advice_ai, fridge_
 from app.services.local_food import local_food_result
 from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
-from app.services.retention_engine import notify_gift, update_daily_streak
+from app.services.retention_engine import notify_gift, revert_streak_if_idle, update_daily_streak
 from app.services.shopping import FOODS, current_week, weekly_plan
 from app.services.barcode import lookup as barcode_lookup, read_label
 from app.services.limits import consume_free, limit_text, refund_free
@@ -273,6 +273,8 @@ async def edit_meal(meal_id: int, body: MealEdit, user: User = Depends(get_curre
 @router.delete("/meals/{meal_id}")
 async def delete_meal(meal_id: int, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await db.delete(await _own_meal(db, user, meal_id))
+    await db.flush()
+    await revert_streak_if_idle(db, await lock_user(db, user))
     await db.commit()
     return {"status": "success"}
 

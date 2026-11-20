@@ -5,7 +5,7 @@ import { Camera, CalendarClock, TrendingUp, Trash2, Lock, Share2 } from 'lucide-
 import { api, apiBlobUrl } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
 import { muscleLabel } from '@/lib/muscles';
-import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { triggerHaptic, triggerNotificationFeedback, askConfirm } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 import { ProLink } from '@/components/ProLink';
 
@@ -175,7 +175,7 @@ export function ProgressPhotos({ weightKg, onTargets }: { weightKg: number | nul
   };
 
   const remove = async (id: number) => {
-    if (!window.confirm(t('Bu rasmni butunlay o‘chiraymi?'))) return;
+    if (!(await askConfirm(t('Bu rasmni butunlay o‘chiraymi?')))) return;
     await api(`/users/progress-photo/${id}`, { method: 'DELETE' }).catch(() => {});
     setLast(null);
     load();

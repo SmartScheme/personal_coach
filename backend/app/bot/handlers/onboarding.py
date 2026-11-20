@@ -67,7 +67,7 @@ TXT = {
         "ai_off": "Murabbiy-AI hozir band. Birozdan keyin yana urinib ko'r. Mashq va ovqat esa Mini App'da ishlayapti: /app",
         "skip": "⏭ Skanersiz davom etish",
         "slow_down": "Sekinroq 🙂 Bir daqiqadan keyin yana yozing.",
-        "help": "<b>Buyruqlar</b>\n/app — Mini App'ni ochish\n/pro — PRO obuna (Telegram Stars)\n/scan — yangi Body Scan\n/start — qayta sozlash\n\n📸 Ovqat rasmini yuboring — KBJU hisoblayman\n🎙 Ovozli/yozma savol — murabbiyga",
+        "help": "<b>Buyruqlar</b>\n/app — Mini App'ni ochish (mashq, ovqat, reyting va battle)\n/pro — PRO obuna\n/scan — yangi tana skani\n/invite — do'st taklif qilish (+3 kun PRO)\n/jamoa — jamoa guruhi (+5 kun PRO)\n\n🍽 Ovqatni yozing yoki ovoz bilan ayting: «osh yedim», «300ml sut, 2 ta tuxum» — hisoblab, yozib qo'yaman\n📸 Ovqat rasmini yuboring — KBJU hisoblayman\n💬 Har qanday savol — murabbiyga",
     },
     "ru": {
         "goal": "<b>🎯 ШАГ 3: Главная цель?</b>",
@@ -82,7 +82,7 @@ TXT = {
         "ai_off": "AI-тренер сейчас занят. Попробуй позже. Тренировки и еда работают в Mini App: /app",
         "skip": "⏭ Продолжить без скана",
         "slow_down": "Помедленнее 🙂 Напиши снова через минуту.",
-        "help": "<b>Команды</b>\n/app — открыть Mini App\n/pro — PRO (Telegram Stars)\n/scan — новый Body Scan\n/start — настроить заново\n\n📸 Фото еды — посчитаю КБЖУ\n🎙 Голос/текст — вопрос тренеру",
+        "help": "<b>Команды</b>\n/app — открыть Mini App (тренировки, еда, рейтинг и батл)\n/pro — PRO подписка\n/scan — новый скан тела\n/invite — пригласить друга (+3 дня PRO)\n/jamoa — группа сообщества (+5 дней PRO)\n\n🍽 Напишите или скажите голосом, что съели: «ел плов», «300мл молока, 2 яйца» — посчитаю и запишу\n📸 Фото еды — посчитаю КБЖУ\n💬 Любой вопрос — тренеру",
     },
     "en": {
         "goal": "<b>🎯 STEP 3: Your main goal?</b>",
@@ -97,7 +97,7 @@ TXT = {
         "ai_off": "The AI coach is busy right now. Try again later. Workouts and food tracking work in the Mini App: /app",
         "skip": "⏭ Continue without scan",
         "slow_down": "Slow down 🙂 Try again in a minute.",
-        "help": "<b>Commands</b>\n/app — open the Mini App\n/pro — PRO (Telegram Stars)\n/scan — new Body Scan\n/start — redo setup\n\n📸 Send a food photo — I'll count macros\n🎙 Voice/text — ask your coach",
+        "help": "<b>Commands</b>\n/app — open the Mini App (workouts, food, ranking & battles)\n/pro — PRO subscription\n/scan — new body scan\n/invite — invite a friend (+3 days PRO)\n/jamoa — community group (+5 days PRO)\n\n🍽 Type or say what you ate: «had plov», «300ml milk, 2 eggs» — I'll count and log it\n📸 Send a food photo — I'll count macros\n💬 Any question — to your coach",
     },
 }
 
@@ -330,6 +330,7 @@ async def handle_meal_button(callback: CallbackQuery):
     from sqlalchemy import delete
 
     from app.core.timeutil import local_day_start_utc
+    from app.services.retention_engine import revert_streak_if_idle
 
     kind, meal_id = callback.data[4:].split(":")
     async with async_session_maker() as session:
@@ -340,6 +341,8 @@ async def handle_meal_button(callback: CallbackQuery):
             return
         if kind == "undo":
             await session.delete(meal)
+            await session.flush()
+            await revert_streak_if_idle(session, user)
             n = 1
         else:
             start = local_day_start_utc(user)
@@ -410,9 +413,9 @@ async def _lang_of(tg_id: int) -> str:
 
 
 JAMOA = {
-    "uz": "👥 <b>Iron Form jamoasi</b> — har hafta challenge, g'oliblarga 1 oy PRO, savollarga asoschi javob beradi.",
-    "ru": "👥 <b>Сообщество Iron Form</b> — еженедельные челленджи, победителям 1 месяц PRO, основатель отвечает на вопросы.",
-    "en": "👥 <b>Iron Form community</b> — weekly challenges, 1 month of PRO for winners, the founder answers questions.",
+    "uz": "👥 <b>Iron Form jamoasi</b>\n🎁 Qo'shilganingiz uchun +5 kun PRO (bot avtomatik beradi)\n🔥 Har kuni 5 daqiqalik challenge — bajarib ✅ yozsangiz +1 kun PRO\n🏆 Kechqurun jamoa olovi TOP-10, savollarga asoschi javob beradi.",
+    "ru": "👥 <b>Сообщество Iron Form</b>\n🎁 За вступление +5 дней PRO (бот начислит сам)\n🔥 Каждый день 5-минутный челлендж — выполнили и написали ✅, +1 день PRO\n🏆 Вечером ТОП-10 серий, основатель отвечает на вопросы.",
+    "en": "👥 <b>Iron Form community</b>\n🎁 +5 days of PRO for joining (the bot adds it)\n🔥 A daily 5-minute challenge — do it, write ✅, get +1 day PRO\n🏆 Evening streak TOP-10, the founder answers questions.",
 }
 
 

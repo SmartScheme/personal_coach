@@ -71,7 +71,7 @@ async def start_free_trial(user: User = Depends(get_current_user), db: AsyncSess
 async def create_stars_invoice(user: User = Depends(get_current_user)):
     """TMA uchun Telegram Stars invoice havolasi (tg.openInvoice). PRO bot'dagi successful_payment orqali yoqiladi."""
     link = await bot.create_invoice_link(
-        title="Peak PRO",
+        title="Iron Form AI PRO",
         description=f"{settings.PRO_DAYS} kunlik PRO: cheksiz reja, ovqat KBJU, progressiv yuklama",
         payload=f"pro:{user.tg_id}",
         provider_token="",  # Stars (XTR) uchun bo'sh

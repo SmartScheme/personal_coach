@@ -21,7 +21,7 @@ router = Router()
 async def handle_pro(message: Message):
     """Telegram Stars orqali PRO obuna invoice'ini yuboradi"""
     await message.answer_invoice(
-        title="Peak PRO",
+        title="Iron Form AI PRO",
         description=f"{settings.PRO_DAYS} kunlik PRO obuna",
         payload=f"pro:{message.from_user.id}",
         provider_token="",

@@ -5,7 +5,7 @@ import {
   Play, CheckCircle2, RotateCcw, RefreshCw, ChevronDown, 
   ChevronUp, Zap, Clock, Dumbbell, AlertTriangle, Trophy, Camera
 } from 'lucide-react';
-import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { getTelegramWebApp, triggerHaptic, triggerNotificationFeedback, askConfirm } from '@/lib/telegram';
 import Link from 'next/link';
 import { ModeSelector, DifficultyMode } from '@/components/ModeSelector';
 import { api, apiPost, ApiError } from '@/lib/api';
@@ -247,13 +247,23 @@ export default function WorkoutPage() {
 
   const anySetDone = exercises.some((e) => e.workingSets.some((s) => s.isDone));
 
-  const changeMode = (m: DifficultyMode) => {
+  const changeMode = async (m: DifficultyMode) => {
     if (m === mode) return;
-    if (anySetDone && !finishedMsg && !window.confirm(t("Joriy mashg'ulot natijalari yo'qoladi. Rejimni almashtiraymi?"))) return;
+    if (anySetDone && !finishedMsg && !(await askConfirm(t("Joriy mashg'ulot natijalari yo'qoladi. Rejimni almashtiraymi?")))) return;
     setMode(m);
   };
 
-  const finishWorkout = async () => {
+  // Bir bosishda: hamma ishchi setlar rejadagi vazn/takror bilan bajarildi deb belgilanadi va yakunlanadi —
+  // har setni alohida bosish erinchoqlik sababli tashlab ketilardi
+  const finishAll = async () => {
+    if (finishing) return;
+    if (!(await askConfirm(t('Hamma setlar rejadagidek bajarildi deb yakunlaymi?')))) return;
+    const all = exercises.map((e) => ({ ...e, workingSets: e.workingSets.map((s) => ({ ...s, isDone: true })) }));
+    setExercises(all);
+    await finishWorkout(all);
+  };
+
+  const finishWorkout = async (list: Exercise[] = exercises) => {
     if (finishing) return; // ikki marta bosishdan himoya
     setFinishing(true);
     setCompleteError(null);
@@ -262,7 +272,7 @@ export default function WorkoutPage() {
       const res = await apiPost('/workouts/complete', {
         mode,
         day: quick ? undefined : program?.day,
-        exercises: exercises.map((e) => ({
+        exercises: list.map((e) => ({
           exercise_id: e.id,
           warmup_sets: e.warmups.filter((w) => w.isDone).map(({ weight, reps }) => ({ weight, reps })),
           working_sets: e.workingSets.map((s) => ({ weight: s.weight, reps: s.reps, rpe: s.rpe, done: s.isDone })),
@@ -387,9 +397,9 @@ export default function WorkoutPage() {
             {program.days.map((d, i) => (
               <button
                 key={d}
-                onClick={() => {
+                onClick={async () => {
                   if (i === program.day_index) return;
-                  if (doneCount > 0 && !window.confirm(t("Joriy mashg'ulot natijalari yo'qoladi. Kunni almashtiraymi?"))) return;
+                  if (doneCount > 0 && !(await askConfirm(t("Joriy mashg'ulot natijalari yo'qoladi. Kunni almashtiraymi?")))) return;
                   triggerHaptic('light');
                   setPickDay(i);
                 }}
@@ -572,7 +582,7 @@ export default function WorkoutPage() {
             </div>
           ) : (
             <button
-              onClick={finishWorkout}
+              onClick={() => finishWorkout()}
               disabled={!anySetDone || finishing}
               className={`w-full min-h-[54px] rounded-2xl font-black transition active:scale-[0.98] disabled:opacity-40 ${currentDone && activeExIndex < exercises.length - 1 ? 'bg-white/10 text-white' : 'bg-lime-400 text-slate-950'}`}
             >
@@ -580,7 +590,16 @@ export default function WorkoutPage() {
             </button>
           )}
           {completeError && <p className="text-xs text-rose-400 text-center">{completeError}</p>}
-          {!finishedMsg && !anySetDone && <p className="text-xs text-slate-500 text-center">{t("Avval kamida bitta setni ✓ bilan belgilang")}</p>}
+          {!finishedMsg && (
+            <button
+              onClick={finishAll}
+              disabled={finishing}
+              className="w-full min-h-[52px] rounded-2xl bg-white/[0.06] border border-lime-400/40 text-lime-300 font-black active:scale-[0.98] disabled:opacity-40"
+            >
+              {t('✅ Hammasini bajardim — bir bosishda yakunlash')}
+            </button>
+          )}
+          {!finishedMsg && !anySetDone && <p className="text-xs text-slate-500 text-center">{t("Yoki har setni ✓ bilan belgilab, so'ng yakunlang")}</p>}
           <button onClick={openStrength} className="w-full text-xs text-slate-500 underline underline-offset-4 min-h-[36px]">
             {t('Vaznlar mos emasmi? Tajriba va rekordlarni o‘zgartirish')}
           </button>

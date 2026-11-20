@@ -22,6 +22,21 @@ export const triggerNotificationFeedback = (type: 'error' | 'success' | 'warning
   }
 };
 
+// Tasdiqlash: Telegram'ning o'z oynasi. window.confirm Telegram WebView'da bloklanadi yoki ilovani qotiradi (jonli testda topildi)
+export const askConfirm = (message: string): Promise<boolean> => {
+  const tg = getTelegramWebApp();
+  if (tg?.showConfirm && tg.isVersionAtLeast?.('6.2')) {
+    return new Promise((resolve) => {
+      try {
+        tg.showConfirm(message, (ok: boolean) => resolve(!!ok));
+      } catch {
+        resolve(window.confirm(message));
+      }
+    });
+  }
+  return Promise.resolve(window.confirm(message));
+};
+
 export const getTelegramUser = () => {
   const tg = getTelegramWebApp();
   return tg?.initDataUnsafe?.user || {

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
+import { triggerHaptic, triggerNotificationFeedback, askConfirm } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
 export interface Meal {
@@ -44,7 +44,7 @@ export function MealItem({ meal, onChange }: { meal: Meal; onChange: (m: Meal | 
   };
 
   const remove = async () => {
-    if (!window.confirm(t('Bu ovqatni o‘chiraymi?'))) return;
+    if (!(await askConfirm(t('Bu ovqatni o‘chiraymi?')))) return;
     setBusy(true);
     try {
       await api(`/nutrition/meals/${meal.id}`, { method: 'DELETE' });

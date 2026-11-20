@@ -1,5 +1,8 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Отметить все подходы выполненными по плану и завершить?",
+  "✅ Hammasini bajardim — bir bosishda yakunlash": "✅ Всё выполнил — завершить в одно касание",
+  "Yoki har setni ✓ bilan belgilab, so'ng yakunlang": "Или отмечайте каждый подход ✓ и завершите",
   "Reyting va Battle": "Рейтинг и Батл",
   "{name} sizni battle’ga chaqiryapti!": "{name} вызывает вас на батл!",
   "7 kun ichida kim ko‘p ball yig‘sa — yutadi. 🎁 G‘olibga +3 kun PRO, raqibga +1 kun.": "За 7 дней побеждает тот, кто наберёт больше баллов. 🎁 Победителю +3 дня PRO, сопернику +1 день.",
@@ -849,6 +852,9 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Mark all sets done as planned and finish?",
+  "✅ Hammasini bajardim — bir bosishda yakunlash": "✅ Did it all — finish in one tap",
+  "Yoki har setni ✓ bilan belgilab, so'ng yakunlang": "Or tick each set ✓, then finish",
   "Reyting va Battle": "Ranking & Battle",
   "{name} sizni battle’ga chaqiryapti!": "{name} challenges you to a battle!",
   "7 kun ichida kim ko‘p ball yig‘sa — yutadi. 🎁 G‘olibga +3 kun PRO, raqibga +1 kun.": "Most points in 7 days wins. 🎁 Winner +3 days PRO, opponent +1 day.",

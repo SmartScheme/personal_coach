@@ -272,3 +272,28 @@ def test_scheduler_week_prizes_once_and_battle_messages(monkeypatch):
         assert "yutdingiz" in texts[T + 10] and "ball yig'ilmadi" in texts[T + 11]
 
     run(t)
+
+
+def test_undo_only_meal_reverts_streak(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from app.bot.handlers import onboarding
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(onboarding, "async_session_maker", maker)
+        uid = await _mk_user(maker, T + 15, current_streak_days=4, longest_streak_days=4, ai_profile={"streak_gifts": [3]},
+                             streak_last_date=datetime.now(timezone.utc) - timedelta(days=1), timezone="Asia/Tashkent")
+        async with maker() as s:
+            _, kb = await onboarding.meal_from_text(s, await s.get(User, uid), "osh yedim")
+            assert (await s.get(User, uid)).current_streak_days == 5
+        data = kb.inline_keyboard[0][0].callback_data
+
+        async def noop(*a, **k):
+            pass
+
+        await onboarding.handle_meal_button(NS(from_user=NS(id=T + 15), data=data, answer=noop, message=NS(edit_reply_markup=noop, answer=noop)))
+        async with maker() as s:
+            u = await s.get(User, uid)
+        assert u.current_streak_days == 4 and u.streak_last_date.date() < datetime.now(timezone.utc).date() + timedelta(days=1)
+
+    run(t)

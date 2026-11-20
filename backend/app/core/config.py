@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 from typing import Optional
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Peak AI Fitness Coach"
+    PROJECT_NAME: str = "Iron Form AI"
     ENVIRONMENT: str = "production"  # "development" faqat lokal .env da: tg_id orqali auth bypass yoqiladi
     DEV_AUTH_BYPASS: bool = True  # development'da ?tg_id= bilan kirish; ochiq tunnel orqali sinashda False qiling
     TIMEZONE: str = "Asia/Tashkent"  # proaktiv eslatmalar (08:30/14:30/20:30) shu vaqt zonasida

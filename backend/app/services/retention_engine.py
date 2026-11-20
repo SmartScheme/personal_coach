@@ -115,3 +115,24 @@ async def notify_gift(user: User, info: Dict[str, Any]) -> None:
         await bot.send_message(user.tg_id, msg("streak_gift", user.lang, n=info["streak"], d=info["gift"]))
     except Exception:  # botni bloklagan bo'lsa ham sovg'a berilgan
         pass
+
+
+async def revert_streak_if_idle(db, user: User) -> None:
+    """Bugungi yagona yozuv o'chirilsa — olov ham qaytariladi (yozib-o'chirib olovni saqlab bo'lmasin)."""
+    from sqlalchemy import func, select
+
+    from app.core.timeutil import local_day_start_utc
+    from app.db.models import MealLog, WorkoutSession
+
+    tz = local_tz(user)
+    if not user.streak_last_date or user.streak_last_date.astimezone(tz).date() != datetime.now(tz).date():
+        return
+    start = local_day_start_utc(user)
+    meals = (await db.execute(select(func.count()).select_from(MealLog).where(MealLog.user_id == user.id, MealLog.logged_at >= start))).scalar_one()
+    workouts = (await db.execute(select(func.count()).select_from(WorkoutSession).where(
+        WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True), WorkoutSession.created_at >= start))).scalar_one()
+    if meals or workouts:
+        return
+    user.current_streak_days = max(0, (user.current_streak_days or 0) - 1)
+    # shortcut: kecha yoqilgan deb belgilanadi — oldingi aniq sana saqlanmaydi; olov uzilgan bo'lsa ham bir kunlik farq ko'rinmaydi
+    user.streak_last_date = datetime.now(timezone.utc) - timedelta(days=1) if user.current_streak_days else None
