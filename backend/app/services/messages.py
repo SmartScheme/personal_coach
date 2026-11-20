@@ -5,6 +5,8 @@ MESSAGES = {
     "streak_active": {"uz": "🔥 {n}-kunlik olov yonmoqda!", "ru": "🔥 Серия: {n} дн.!", "en": "🔥 {n}-day streak is burning!"},
     "streak_up": {"uz": "🔥 Daxshat! {n}-kunlik uzluksiz olov!", "ru": "🔥 Огонь! Серия {n} дн. подряд!", "en": "🔥 Awesome! {n} days in a row!"},
     "streak_freeze": {"uz": "🛡 'Streak Freeze' olovingni qutqarib qoldi! ({n}-kun)", "ru": "🛡 «Streak Freeze» спас твою серию! (день {n})", "en": "🛡 Streak Freeze saved your streak! (day {n})"},
+    "streak_gift": {"uz": "🎁 {n} kunlik olov uchun sovg'a: <b>+{d} kun PRO</b>!", "ru": "🎁 Подарок за серию {n} дн.: <b>+{d} дн. PRO</b>!", "en": "🎁 Gift for a {n}-day streak: <b>+{d} days PRO</b>!"},
+    "new_record": {"uz": "🏆 <b>Yangi rekord!</b> {ex}: {kg} kg (oldin {old} kg). Davom eting! 💪", "ru": "🏆 <b>Новый рекорд!</b> {ex}: {kg} кг (было {old} кг). Так держать! 💪", "en": "🏆 <b>New record!</b> {ex}: {kg} kg (was {old} kg). Keep going! 💪"},
     "streak_reset": {"uz": "🔥 Yangi olov boshlandi! Bu safar rekordni yangilaymiz!", "ru": "🔥 Новая серия началась! Побьём рекорд!", "en": "🔥 A new streak begins! Let's beat the record!"},
     "decay": {
         "uz": "🚨 Diqqat! {muscle} oxirgi marta {days} kun oldin ishlangan! Mushak shakli va kuchi pasayishni boshlamoqda. Bugun hech bo'lmasa 20 daqiqa qon haydab qo'y!",

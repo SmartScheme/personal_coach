@@ -1,4 +1,5 @@
 import asyncio
+import html
 import logging
 from datetime import datetime
 from typing import Optional
@@ -128,6 +129,45 @@ STALLED_FRIEND = {
     "ru": "👀 Ваш друг <b>{name}</b> зашёл по вашей ссылке, но не закончил настройку. Напишите ему — закончит, и вам <b>+3 дня PRO</b>.",
     "en": "👀 Your friend <b>{name}</b> joined via your link but hasn't finished setup. Ping them — when they do, you get <b>+3 days of PRO</b>.",
 }
+
+
+async def finish_battles() -> None:
+    """Muddati tugagan battle'larni yopadi, sovg'a beradi va ikkala tomonga natijani yozadi."""
+    from app.services import social
+
+    async with async_session_maker() as session:
+        notes = []
+        for d in await social.due_battles(session):
+            notes += await social.finish_battle(session, d)
+        await session.commit()
+    for tg_id, lang, kind, my, other, name, days in notes:
+        await _send(tg_id, social.text("battle_" + (kind if days or kind == "win" else "idle"), lang, my=my, other=other, name=name, days=days))
+
+
+async def give_week_prizes() -> None:
+    """Dushanba: o'tgan haftaning TOP-3 iga PRO kunlar + guruhda e'lon (faqat ism)."""
+    from datetime import timedelta
+
+    from app.services import social
+
+    begin = social.week_start() - timedelta(days=7)
+    if not await get_redis().set(f"week_prize:{begin.date()}", "1", nx=True, ex=14 * 86400):
+        return
+    async with async_session_maker() as session:
+        winners = await social.week_winners(session, begin)
+        for u, _, days in winners:
+            social.grant_pro(u, days)
+        await session.commit()
+        rows = [(u.tg_id, u.lang, social.display_name(u), p, days) for u, p, days in winners]
+    medals = ["🥇", "🥈", "🥉"]
+    for i, (tg_id, lang, _, p, days) in enumerate(rows):
+        await _send(tg_id, social.text("week_prize", lang, place=i + 1, pts=p, days=days))
+    if rows and settings.COMMUNITY_CHAT_ID:
+        lines = "\n".join(f"{medals[i]} {html.escape(name)} — {p} ball (+{days} kun PRO)" for i, (_, _, name, p, days) in enumerate(rows))
+        try:
+            await bot.send_message(settings.COMMUNITY_CHAT_ID, f"🏆 <b>HAFTA G'OLIBLARI</b>\n\n{lines}\n\nYangi hafta boshlandi — reyting 0 dan. Ilovada: Arena → Reyting 💪")
+        except TelegramAPIError as exc:
+            log.warning("week prize post failed: %s", exc)
 
 
 async def send_activation_reminders() -> None:
@@ -396,7 +436,18 @@ async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
             u.streak_freezes_left = max(u.streak_freezes_left or 0, 1)  # har hafta kamida 1 ta muzlatish — bitta o'tkazib yuborilgan kun olovni o'chirmasin
             try:
                 text = await build_weekly_report(session, u, now)
-                await bot.send_message(u.tg_id, text, reply_markup=get_webapp_keyboard(u.lang))
+                try:  # hisobot "Mening haftam" kartasi bilan — ulashish tugmasi ostida (do'st havolasi)
+                    from aiogram.types import BufferedInputFile
+
+                    from app.services import cards, referral
+
+                    jpeg = await cards.week_card(session, u)
+                    await bot.send_photo(u.tg_id, BufferedInputFile(jpeg, filename="week.jpg"), caption=text[:1000], reply_markup=referral.share_keyboard(u))
+                except TelegramAPIError:
+                    raise
+                except Exception:
+                    log.exception("weekly card failed for %s", u.tg_id)
+                    await bot.send_message(u.tg_id, text, reply_markup=get_webapp_keyboard(u.lang))
             except TelegramAPIError as exc:
                 log.warning("weekly report to %s failed: %s", u.tg_id, exc)
             except Exception:
@@ -542,6 +593,10 @@ async def run_scheduler() -> None:
                     await (community.post_daily_challenge(bot, now.date()) if slot == "09:00" else community.post_leaderboard(bot))
                 except TelegramAPIError as exc:
                     log.warning("group post failed: %s", exc)
+            if now.minute == 10 and await get_redis().set(f"battles:{now:%Y%m%d%H}", "1", nx=True, ex=7200):
+                await finish_battles()
+            if now.weekday() == 0 and slot == "10:05":
+                await give_week_prizes()
             if now.minute == 5 and await get_redis().set(f"activate_run:{now:%Y%m%d%H}", "1", nx=True, ex=7200):
                 await send_activation_reminders()
             for name in await _zones():

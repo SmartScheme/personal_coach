@@ -13,7 +13,7 @@ from app.db.models import DifficultyMode, Exercise, User, WorkoutSession
 from app.services.heatmap import get_current_recovery_heatmap, log_workout_impact_to_heatmap
 from app.services.programs import Slot, day_after, program_for, resolve_slots, slot_count, todays_day
 from app.services.progress import BOSS_XP, add_duel_point, boss_done_this_month, boss_target, rank_info
-from app.services.retention_engine import update_daily_streak
+from app.services.retention_engine import notify_gift, update_daily_streak
 from app.services.workout_engine import (
     TIER_DIFFICULTY_MATRIX,
     calculate_swap_exercise_weight,
@@ -312,6 +312,7 @@ async def complete_workout(
     if streak["status"] != "already_active":  # duelda kuniga 1 ball
         await add_duel_point(db, user)
 
+    records = await _new_records(db, user, body)
     db.add(
         WorkoutSession(
             user_id=user.id,
@@ -322,7 +323,33 @@ async def complete_workout(
             exercises_log=[e.model_dump() for e in body.exercises],
         )
     )
-    return {"status": "success", "xp_gained": xp_gained, "boss_cleared": boss_cleared, "streak_info": streak}
+    await notify_gift(user, streak)
+    return {"status": "success", "xp_gained": xp_gained, "boss_cleared": boss_cleared, "streak_info": streak, "records": records}
+
+
+async def _new_records(db: AsyncSession, user: User, body: "CompleteWorkout") -> List[dict]:
+    """Shu mashg'ulotda oldingi eng og'ir vazndan oshgan mashqlar (birinchi marta qilingani rekord hisoblanmaydi)."""
+    now_max = {}
+    for e in body.exercises:
+        ws = [st.weight for st in e.working_sets if st.done and st.weight > 0]
+        if ws:
+            now_max[e.exercise_id] = max(ws)
+    if not now_max:
+        return []
+    # shortcut: barcha o'tgan seanslar o'qiladi — yuzlab seansli foydalanuvchilar ko'paysa, PR'ni alohida ustunda saqlash kerak
+    logs = (await db.execute(select(WorkoutSession.exercises_log).where(WorkoutSession.user_id == user.id, WorkoutSession.is_completed.is_(True)))).scalars().all()
+    best: dict = {}
+    for log in logs:
+        for item in log or []:
+            if item.get("exercise_id") in now_max:
+                for st in item.get("working_sets", []):
+                    if st.get("done") and st.get("weight", 0) > best.get(item["exercise_id"], 0):
+                        best[item["exercise_id"]] = st["weight"]
+    beaten = {k: v for k, v in now_max.items() if best.get(k, 0) > 0 and v > best[k]}
+    if not beaten:
+        return []
+    names = dict((await db.execute(select(Exercise.id, getattr(Exercise, f"name_{user.lang}", Exercise.name_uz)).where(Exercise.id.in_(beaten)))).all())
+    return [{"exercise": names.get(k, k), "weight": v, "old": best[k]} for k, v in beaten.items()]
 
 
 @router.get("/heatmap")

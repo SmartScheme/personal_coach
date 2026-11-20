@@ -120,7 +120,7 @@ def test_workout_impact_accumulates_and_caps():
 # --- Retention ---
 def _user(**kw):
     base = dict(current_streak_days=0, longest_streak_days=0, streak_last_date=None,
-                streak_freezes_left=2, last_muscle_train_dates={})
+                streak_freezes_left=2, last_muscle_train_dates={}, ai_profile={}, pro_expires_at=None, timezone=None)
     return SimpleNamespace(**{**base, **kw})
 
 

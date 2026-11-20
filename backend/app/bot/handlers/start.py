@@ -7,14 +7,13 @@ from aiogram.filters import CommandObject, CommandStart
 from sqlalchemy import func, select
 from app.bot.handlers.coach import MAX_STUDENTS
 from app.core.database import async_session_maker
-from app.db.models import GymDuel, User
-from app.services import referral
+from app.db.models import User
+from app.services import referral, social
 from app.services.messages import msg
 from app.services.region_engine import detect_user_region
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from app.core.config import settings
 from app.bot.keyboards import get_language_keyboard, get_archetype_keyboard, get_webapp_keyboard
-from app.services.progress import expire_duels
 
 router = Router()
 
@@ -61,25 +60,13 @@ async def handle_start(message: Message, command: CommandObject):
         challenger = None
         challenger_lang = "uz"
         arg = command.args or ""
-        if arg.startswith("duel_"):
-            await expire_duels(session)
         if arg.startswith("duel_") and arg[5:].isdigit() and int(arg[5:]) != tg_user.id:
             challenger = (await session.execute(select(User).where(User.tg_id == int(arg[5:])))).scalar_one_or_none()
+            if challenger and (await social.active_battle(session, user) or await social.active_battle(session, challenger)):
+                challenger = None  # kimdadir faol battle bor — ikkinchisi ochilmaydi
             if challenger:
-                busy = (
-                    await session.execute(
-                        select(GymDuel.id).where(
-                            GymDuel.status == "active",
-                            GymDuel.challenger_id.in_([user.id, challenger.id])
-                            | GymDuel.opponent_id.in_([user.id, challenger.id]),
-                        ).limit(1)
-                    )
-                ).first()
-                if busy:
-                    challenger = None
-                else:
-                    challenger_lang = challenger.lang
-                    session.add(GymDuel(challenger_id=challenger.id, opponent_id=user.id, duration_days=30))
+                challenger_lang = challenger.lang
+                await social.start_battle(session, challenger, user)
         # Trener havolasi: /start coach_<kod> => shogird sifatida biriktiriladi (25 tagacha)
         coach_event = None
         if arg.startswith("coach_"):
@@ -105,8 +92,11 @@ async def handle_start(message: Message, command: CommandObject):
 
     if challenger:
         who = html.escape(f"@{tg_user.username}" if tg_user.username else tg_user.full_name)
-        await message.answer(msg("duel_started", detected_lang, name=html.escape(challenger.full_name or "—")))
-        await message.bot.send_message(challenger.tg_id, msg("duel_accepted", challenger_lang, name=who))
+        await message.answer(social.text("battle_found", detected_lang, name=html.escape(social.display_name(challenger))))
+        try:
+            await message.bot.send_message(challenger.tg_id, social.text("battle_found", challenger_lang, name=who))
+        except TelegramBadRequest:
+            pass
 
     if inviter_name:
         await message.answer(referral.text("invited_by", detected_lang, name=html.escape(inviter_name)))

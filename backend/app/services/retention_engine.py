@@ -4,7 +4,31 @@ from app.db.models import User
 from app.core.timeutil import local_tz
 from app.services.messages import msg
 
+# Olov sovg'alari: shu kunga yetganda bir marta (umr bo'yi) PRO kunlar — kutilmagan mukofot odatni mustahkamlaydi
+STREAK_GIFTS = {3: 1, 7: 2, 14: 3, 30: 7}
+
+
+def _streak_gift(user: User, info: Dict[str, Any]) -> Dict[str, Any]:
+    from app.services.billing import grant_pro  # lazy: aylana import oldini oladi
+
+    n = info["streak"]
+    if n not in STREAK_GIFTS or info["status"] == "already_active":
+        return info
+    prof = dict(user.ai_profile or {})
+    got = list(prof.get("streak_gifts") or [])
+    if n not in got:
+        grant_pro(user, STREAK_GIFTS[n])
+        prof["streak_gifts"] = got + [n]
+        user.ai_profile = prof
+        info["gift"] = STREAK_GIFTS[n]
+    return info
+
+
 def update_daily_streak(user: User) -> Dict[str, Any]:
+    return _streak_gift(user, _update_streak(user))
+
+
+def _update_streak(user: User) -> Dict[str, Any]:
     """
     Foydalanuvchi har kuni ovqat yoki mashq kiritganda Duolingo uslubidagi
     'Streak' hisobini yangilaydi.
@@ -62,7 +86,8 @@ def streak_state(user: User) -> Dict[str, Any]:
 
 def streak_message(info: Dict[str, Any], lang: str = "uz") -> str:
     """update_daily_streak natijasini foydalanuvchi tilida matnga aylantiradi."""
-    return msg(STREAK_KEYS[info["status"]], lang, n=info["streak"])
+    out = msg(STREAK_KEYS[info["status"]], lang, n=info["streak"])
+    return out + ("\n" + msg("streak_gift", lang, n=info["streak"], d=info["gift"]) if info.get("gift") else "")
 
 
 def detect_muscle_decay_alerts(user: User, lang: str = "uz") -> List[str]:
@@ -78,3 +103,15 @@ def detect_muscle_decay_alerts(user: User, lang: str = "uz") -> List[str]:
         if days_passed >= 5:
             alerts.append(msg("decay", lang, muscle=msg(f"muscle_{muscle_key}", lang), days=days_passed))
     return alerts
+
+
+async def notify_gift(user: User, info: Dict[str, Any]) -> None:
+    """Ilovadan (API) olingan olov sovg'asi haqida botda ham xabar — sovg'a e'tibordan chetda qolmasin."""
+    if not info.get("gift"):
+        return
+    from app.bot.bot_instance import bot
+
+    try:
+        await bot.send_message(user.tg_id, msg("streak_gift", user.lang, n=info["streak"], d=info["gift"]))
+    except Exception:  # botni bloklagan bo'lsa ham sovg'a berilgan
+        pass

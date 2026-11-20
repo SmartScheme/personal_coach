@@ -269,7 +269,9 @@ export default function WorkoutPage() {
         })),
       });
       triggerNotificationFeedback('success');
-      setFinishedMsg(t('+{xp} XP • 🔥 {days}-kunlik olov', { xp: res.xp_gained, days: res.streak_info.streak }));
+      const recs = (res.records ?? []).map((r: any) => t('🏆 Yangi rekord: {ex} — {kg} kg (oldin {old})', { ex: r.exercise, kg: r.weight, old: r.old }));
+      const gift = res.streak_info?.gift ? [t('🎁 Olov sovg‘asi: +{d} kun PRO', { d: res.streak_info.gift })] : [];
+      setFinishedMsg([t('+{xp} XP • 🔥 {days}-kunlik olov', { xp: res.xp_gained, days: res.streak_info.streak }), ...recs, ...gift].join('\n'));
     } catch (e) {
       triggerNotificationFeedback('error');
       if (e instanceof ApiError && e.status === 402) {

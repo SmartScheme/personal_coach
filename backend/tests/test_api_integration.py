@@ -26,6 +26,8 @@ def run(test):
         import app.core.redis as rd
 
         rd.redis_client = None  # Redis klienti ham loop'ga bog'liq: har test o'zinikini oladi
+        for k in await rd.get_redis().keys("rl:meal_text:71000*"):  # soatlik limit qayta-qayta ishga tushirishda to'lmasin
+            await rd.get_redis().delete(k)
         engine = create_async_engine(DB_URL)
         maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         current: dict = {}
@@ -59,7 +61,7 @@ def run(test):
 
 async def _mk_user(maker, tg: int, **kw) -> int:
     async with maker() as s:
-        u = User(tg_id=tg, full_name="T", lang="uz", is_onboarded=kw.pop("is_onboarded", True), **kw)
+        u = User(tg_id=tg, full_name=kw.pop("full_name", "T"), lang="uz", is_onboarded=kw.pop("is_onboarded", True), **kw)
         s.add(u)
         await s.commit()
         return u.id

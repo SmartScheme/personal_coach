@@ -137,6 +137,18 @@ export default function Dashboard() {
 
       <StreakCard days={u.streak_days ?? 0} today={!!u.streak_today} best={u.streak_best ?? 0} freezes={u.streak_freezes ?? 0} />
 
+      {/* Arena: reyting va battle — har kuni qaytishga sabab */}
+      <Link href="/arena" className="flex items-center gap-3 p-4 rounded-3xl bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 border border-violet-400/20 active:scale-[0.99] transition">
+        <span className="w-11 h-11 rounded-2xl bg-violet-500 text-white flex items-center justify-center shrink-0">
+          <Swords className="w-5 h-5" />
+        </span>
+        <div className="flex-1">
+          <p className="font-bold text-white">{t('Reyting va Battle ⚔️')}</p>
+          <p className="text-xs text-slate-400">{t('Do‘st yoki random raqib bilan 7 kunlik battle — g‘olibga PRO sovg‘a')}</p>
+        </div>
+        <ChevronRight className="w-5 h-5 text-slate-500" />
+      </Link>
+
       <TrialCountdown />
 
       {/* Zal vaqti so'ralmagan bo'lsa: shu vaqtdan 1 soat oldin bot reja yuboradi */}
@@ -326,18 +338,6 @@ export default function Dashboard() {
           )}
         </div>
       )}
-
-      {/* 7. Arena */}
-      <Link href="/arena" className="flex items-center gap-3 p-4 rounded-3xl bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 border border-violet-400/20 active:scale-[0.99] transition">
-        <span className="w-11 h-11 rounded-2xl bg-violet-500 text-white flex items-center justify-center shrink-0">
-          <Swords className="w-5 h-5" />
-        </span>
-        <div className="flex-1">
-          <p className="font-bold text-white">{t('Do‘st bilan bellashuv')}</p>
-          <p className="text-xs text-slate-400">{t('7 kunlik duel, reyting va boss jangi')}</p>
-        </div>
-        <ChevronRight className="w-5 h-5 text-slate-500" />
-      </Link>
 
       {/* 8. Do'st taklifi: har do'st = 3 kun PRO */}
       <InviteCard />

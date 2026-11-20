@@ -295,7 +295,7 @@ async def meal_from_text(session, user: User, raw: str):
     meal = MealLog(user_id=user.id, dish_name=food.dish_name[:120], source_type="manual", kcal=food.calories,
                    protein_g=food.protein_g, carbs_g=food.carbs_g, fats_g=food.fats_g, ai_comment=food.coach_nutrition_tip)
     session.add(meal)
-    update_daily_streak(user)
+    streak = update_daily_streak(user)
     await session.flush()
     meal_id = meal.id  # commit'dan keyin obyekt eskiradi — id oldin olinadi
     day = (await session.execute(select(func.coalesce(func.sum(MealLog.kcal), 0)).where(*today_q))).scalar_one()
@@ -305,6 +305,8 @@ async def meal_from_text(session, user: User, raw: str):
     summary = bool(earlier) and len(set(m.lower() for m in _MEALTIME.findall(raw))) >= 2
     if summary:
         text += "\n\n" + MEAL_SUMMARY.get(user.lang, MEAL_SUMMARY["uz"])
+    if streak.get("gift"):
+        text += "\n\n" + msg("streak_gift", user.lang, n=streak["streak"], d=streak["gift"])
     return text, meal_keyboard(user.lang, meal_id, summary)
 
 

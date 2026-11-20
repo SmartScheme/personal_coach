@@ -17,7 +17,7 @@ from app.services.ai_vision import analyze_food_dish, eat_out_advice_ai, fridge_
 from app.services.local_food import local_food_result
 from app.services.nutrition_targets import daily_targets
 from app.services.progress import add_duel_point
-from app.services.retention_engine import update_daily_streak
+from app.services.retention_engine import notify_gift, update_daily_streak
 from app.services.shopping import FOODS, current_week, weekly_plan
 from app.services.barcode import lookup as barcode_lookup, read_label
 from app.services.limits import consume_free, limit_text, refund_free
@@ -92,6 +92,7 @@ async def analyze_food(
         await add_duel_point(db, user)
     await db.flush()  # haqiqiy id: frontend yozuvni keyin tuzata yoki o'chira olsin
 
+    await notify_gift(user, streak_info)
     return {"status": "success", "meal_id": meal.id, "nutrition": result.model_dump(), "streak_info": streak_info}
 
 
