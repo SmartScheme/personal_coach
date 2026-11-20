@@ -67,6 +67,7 @@ export default function ArenaPage() {
       setNotice(e instanceof ApiError && e.status === 404 ? t('Avval tana skanini qiling (Profil → Skan).') : t((e as Error)?.message || 'Xatolik. Qayta urinib ko‘ring.'));
     } finally {
       setBusy(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' }); // natija xabari tepada — pastdagi tugmani bosgan ham ko'rsin
     }
   };
 
