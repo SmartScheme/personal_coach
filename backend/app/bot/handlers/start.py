@@ -57,16 +57,17 @@ async def handle_start(message: Message, command: CommandObject):
             user.full_name = tg_user.full_name or user.full_name
 
         # Do'st havolasi: /start duel_<challenger_tg_id> => 30 kunlik 1v1 avtomat ochiladi
-        challenger = None
-        challenger_lang = "uz"
+        challenger = invite = invite_id = None
         arg = command.args or ""
         if arg.startswith("duel_") and arg[5:].isdigit() and int(arg[5:]) != tg_user.id:
             challenger = (await session.execute(select(User).where(User.tg_id == int(arg[5:])))).scalar_one_or_none()
-            if challenger and (await social.active_battle(session, user) or await social.active_battle(session, challenger)):
-                challenger = None  # kimdadir faol battle bor — ikkinchisi ochilmaydi
+            invite = None
             if challenger:
-                challenger_lang = challenger.lang
-                await social.start_battle(session, challenger, user)
+                await session.flush()  # yangi foydalanuvchi id'si kerak
+                invite, _ = await social.invite(session, challenger, user)  # havola bosilsa ham qabul qilish so'raladi
+            if not invite:
+                challenger = None
+            invite_id = invite.id if invite else None
         # Trener havolasi: /start coach_<kod> => shogird sifatida biriktiriladi (25 tagacha)
         coach_event = None
         if arg.startswith("coach_"):
@@ -91,12 +92,8 @@ async def handle_start(message: Message, command: CommandObject):
             await message.bot.send_message(coach.tg_id, msg("coach_new_student", coach.lang, name=html.escape(str(tg_user.full_name or tg_user.username or tg_user.id))))
 
     if challenger:
-        who = html.escape(f"@{tg_user.username}" if tg_user.username else tg_user.full_name)
-        await message.answer(social.text("battle_found", detected_lang, name=html.escape(social.display_name(challenger))))
-        try:
-            await message.bot.send_message(challenger.tg_id, social.text("battle_found", challenger_lang, name=who))
-        except TelegramBadRequest:
-            pass
+        await message.answer(social.text("battle_invite", user_lang, name=html.escape(social.display_name(challenger))),
+                             reply_markup=social.invite_keyboard(user_lang, invite_id))
 
     if inviter_name:
         await message.answer(referral.text("invited_by", detected_lang, name=html.escape(inviter_name)))
@@ -173,3 +170,33 @@ async def handle_bot_setup(callback: CallbackQuery):
     lang = callback.data.split("_")[1]
     await callback.message.edit_text(HERO_INTRO.get(lang, HERO_INTRO["uz"]), reply_markup=get_archetype_keyboard(lang))
     await callback.answer()
+
+
+@router.callback_query(F.data.regexp(r"^bt:(acc|dec):\d+$"))
+async def handle_battle_answer(callback: CallbackQuery):
+    """Battle taklifiga javob: qabul qilinsa ikkala tomonga «boshlandi», rad etilsa chaqiruvchiga xabar."""
+    _, kind, duel_id = callback.data.split(":")
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == callback.from_user.id))).scalar_one_or_none()
+        if not user:
+            await callback.answer("/start")
+            return
+        d, result = await social.respond(session, int(duel_id), user, kind == "acc")
+        await session.commit()
+        challenger = await session.get(User, d.challenger_id) if d else None
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    if result in ("gone", "busy"):
+        await callback.answer(social.text("battle_" + result, user.lang), show_alert=True)
+        return
+    await callback.answer()
+    if result == "accepted":
+        await social.notify_start(callback.bot, challenger, user)
+    else:
+        await callback.message.answer("👌")
+        try:
+            await callback.bot.send_message(challenger.tg_id, social.text("battle_declined", challenger.lang, name=social.display_name(user)))
+        except TelegramBadRequest:
+            pass

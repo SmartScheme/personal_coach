@@ -69,15 +69,24 @@ def test_random_battle_pairs_two_waiting_users_and_finish_gives_prizes(monkeypat
         assert (await c.post("/arena/battle/random")).json()["status"] == "waiting"  # ikki marta bosish navbatni ikkilantirmaydi
         assert await r.llen(arena.QUEUE) == 1
         cur["tg"] = T + 4
-        assert (await c.post("/arena/battle/random")).json()["status"] == "active"
-        assert sorted(sent) == [T + 3, T + 4]
+        assert (await c.post("/arena/battle/random")).json()["status"] == "invited"  # navbatdagi A ga taklif ketdi
+        assert sent == [T + 3]
+        cur["tg"] = T + 3
+        st = (await c.get("/arena/status")).json()
+        assert st["battle"] is None and st["invites"]["incoming"][0]["name"] == "B"  # qabul qilinmaguncha boshlanmaydi
+        cur["tg"] = T + 4
+        assert (await c.post(f"/arena/battle/{st['invites']['incoming'][0]['id']}/respond?accept=true")).status_code == 409  # faqat taklif qilingan javob beradi
+        cur["tg"] = T + 3
+        assert (await c.post(f"/arena/battle/{st['invites']['incoming'][0]['id']}/respond?accept=true")).json()["status"] == "accepted"
+        assert sorted(sent) == [T + 3, T + 3, T + 4]  # taklif + ikkala tomonga «boshlandi»
+        cur["tg"] = T + 4
         assert (await c.post("/arena/battle/random")).status_code == 409  # faol battle bor
         st = (await c.get("/arena/status")).json()
         assert st["battle"]["opponent_name"] == "A" and st["battle"]["hours_left"] >= 167
 
         # 7 kun o'tdi: B faolroq — yutadi (+3), A ham faol bo'lgan — +1
         async with maker() as s:
-            d = (await s.execute(select(GymDuel).where(GymDuel.opponent_id == b))).scalar_one()
+            d = (await s.execute(select(GymDuel).where(GymDuel.challenger_id == b))).scalar_one()
             d.started_at = datetime.now(timezone.utc) - timedelta(days=7, hours=1)
             await s.commit()
         when = datetime.now(timezone.utc) - timedelta(days=6)
@@ -86,14 +95,14 @@ def test_random_battle_pairs_two_waiting_users_and_finish_gives_prizes(monkeypat
         async with maker() as s:
             notes = []
             for duel in await social.due_battles(s):
-                if duel.opponent_id == b:
+                if duel.challenger_id == b:
                     notes += await social.finish_battle(s, duel)
             await s.commit()
             ua, ub = await s.get(User, a), await s.get(User, b)
         assert {tg: (kind, days) for tg, _, kind, _, _, _, days in notes} == {T + 3: ("lose", 1), T + 4: ("win", 3)}
         assert (ub.pro_expires_at - datetime.now(timezone.utc)).days >= 2 and ua.pro_expires_at
         async with maker() as s:
-            assert all(x.opponent_id != b for x in await social.due_battles(s))  # ikkinchi marta yopilmaydi
+            assert all(x.challenger_id != b for x in await social.due_battles(s))  # ikkinchi marta yopilmaydi
 
     run(t)
 
@@ -115,11 +124,63 @@ def test_friend_battle_link_starts_seven_day_battle(monkeypatch):
         async def send(chat_id, text, **kw):
             out.append(text)
 
+        kb = []
+
+        async def answer(text, reply_markup=None, **kw):
+            out.append(text)
+            kb.append(reply_markup)
+
         m = NS(from_user=NS(id=T + 6, language_code="uz", username="fr", full_name="Friend", first_name="Friend"), answer=answer, bot=NS(send_message=send))
         await start.handle_start(m, NS(args=f"duel_{T + 5}"))
         async with maker() as s:
             d = (await s.execute(select(GymDuel).where(GymDuel.challenger_id == a))).scalar_one()
-        assert d.duration_days == 7 and sum("Battle boshlandi" in x for x in out) == 2  # ikkala tomonga
+        assert d.status == "pending" and "chaqiryapti" in out[0]  # havola bosildi — avval qabul qilish so'raladi
+        data = kb[0].inline_keyboard[0][0].callback_data
+        assert data == f"bt:acc:{d.id}"
+
+        async def cb_answer(*a, **k):
+            pass
+
+        async def edit(**k):
+            pass
+
+        cb = NS(from_user=NS(id=T + 6), data=data, answer=cb_answer, bot=NS(send_message=send), message=NS(edit_reply_markup=edit, answer=answer))
+        await start.handle_battle_answer(cb)
+        async with maker() as s:
+            d = await s.get(GymDuel, d.id)
+        assert d.status == "active" and d.duration_days == 7 and sum("Battle boshlandi" in x for x in out) == 2  # ikkala tomonga
+
+        # ID orqali taklif va rad etish
+        c_id = await _mk_user(maker, T + 12, full_name="Third")
+        cur["tg"] = T + 12
+        assert (await c.post(f"/arena/battle/invite?code={a}")).status_code == 409  # Challenger band (faol battle)
+        assert (await c.post("/arena/battle/invite?code=999999999")).status_code == 404
+        assert (await c.post(f"/arena/battle/invite?code={c_id}")).status_code == 409  # o'zini
+
+    run(t)
+
+
+def test_invite_by_id_then_decline(monkeypatch):
+    from app.api.v1 import arena
+
+    async def t(c, maker, cur):
+        sent = []
+
+        async def fake_send(chat_id, text, **kw):
+            sent.append((chat_id, text))
+
+        monkeypatch.setattr(arena.bot, "send_message", fake_send)
+        a = await _mk_user(maker, T + 13, full_name="Inviter")
+        await _mk_user(maker, T + 14, full_name="Invitee", username="invitee_x")
+        cur["tg"] = T + 13
+        r = (await c.post("/arena/battle/invite?code=@Invitee_X")).json()
+        assert r["status"] == "invited" and sent[0][0] == T + 14
+        cur["tg"] = T + 14
+        inv = (await c.get("/arena/status")).json()["invites"]["incoming"][0]
+        assert (await c.post(f"/arena/battle/{inv['id']}/respond?accept=false")).json()["status"] == "declined"
+        assert sent[-1][0] == T + 13 and "rad etdi" in sent[-1][1]
+        assert (await c.post(f"/arena/battle/{inv['id']}/respond?accept=true")).status_code == 409  # endi amal qilmaydi
+        assert a
 
     run(t)
 

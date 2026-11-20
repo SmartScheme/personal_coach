@@ -136,11 +136,87 @@ async def battle_view(db: AsyncSession, user: User) -> Optional[dict]:
     }
 
 
-async def start_battle(db: AsyncSession, a: User, b: User) -> GymDuel:
-    d = GymDuel(challenger_id=a.id, opponent_id=b.id, duration_days=BATTLE_DAYS, started_at=datetime.now(timezone.utc))
+INVITE_HOURS = 24  # javob berilmagan taklif shuncha vaqtdan keyin o'z-o'zidan bekor
+
+
+async def invite(db: AsyncSession, frm: User, to: User) -> Tuple[Optional[GymDuel], Optional[str]]:
+    """Battle taklifi (status=pending) — raqib qabul qilmaguncha boshlanmaydi. Xato bo'lsa (None, sabab)."""
+    if frm.id == to.id:
+        return None, "self"
+    if await active_battle(db, frm):
+        return None, "you_busy"
+    if await active_battle(db, to):
+        return None, "they_busy"
+    pend = (await db.execute(select(GymDuel).where(GymDuel.status == "pending", or_(
+        (GymDuel.challenger_id == frm.id) & (GymDuel.opponent_id == to.id),
+        (GymDuel.challenger_id == to.id) & (GymDuel.opponent_id == frm.id))))).scalars().all()
+    fresh = [d for d in pend if not invite_expired(d)]
+    if fresh:  # bir-biriga allaqachon taklif bor — yangisini ochmaymiz
+        return fresh[0], None
+    d = GymDuel(challenger_id=frm.id, opponent_id=to.id, duration_days=BATTLE_DAYS, status="pending", started_at=datetime.now(timezone.utc))
     db.add(d)
     await db.flush()
-    return d
+    return d, None
+
+
+def invite_expired(d: GymDuel) -> bool:
+    return d.status == "pending" and datetime.now(timezone.utc) >= d.started_at + timedelta(hours=INVITE_HOURS)
+
+
+async def respond(db: AsyncSession, duel_id: int, user: User, accept: bool) -> Tuple[Optional[GymDuel], str]:
+    """Faqat taklif qilingan odam javob beradi. Natija: 'accepted' | 'declined' | 'gone' | 'busy'."""
+    d = (await db.execute(select(GymDuel).where(GymDuel.id == duel_id).with_for_update())).scalar_one_or_none()
+    if not d or d.opponent_id != user.id or d.status != "pending" or invite_expired(d):
+        return None, "gone"
+    if not accept:
+        d.status = "declined"
+        return d, "declined"
+    challenger = await db.get(User, d.challenger_id)
+    if not challenger or await active_battle(db, user) or await active_battle(db, challenger):
+        return d, "busy"
+    d.status, d.started_at = "active", datetime.now(timezone.utc)  # 7 kun qabul qilingan paytdan boshlanadi
+    return d, "accepted"
+
+
+async def pending_view(db: AsyncSession, user: User) -> dict:
+    rows = (await db.execute(select(GymDuel).where(GymDuel.status == "pending", or_(
+        GymDuel.challenger_id == user.id, GymDuel.opponent_id == user.id)).order_by(GymDuel.started_at.desc()))).scalars().all()
+    rows = [d for d in rows if not invite_expired(d)]
+    people = {u.id: u for u in (await db.execute(select(User).where(User.id.in_(
+        {d.challenger_id for d in rows} | {d.opponent_id for d in rows})))).scalars().all()} if rows else {}
+    name = lambda uid: display_name(people[uid]) if uid in people else "—"  # noqa: E731
+    return {
+        "incoming": [{"id": d.id, "name": name(d.challenger_id)} for d in rows if d.opponent_id == user.id],
+        "outgoing": [{"id": d.id, "name": name(d.opponent_id)} for d in rows if d.challenger_id == user.id],
+    }
+
+
+def invite_keyboard(lang: str, duel_id: int):
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+    yes, no = BTN.get(lang, BTN["uz"])
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=yes, callback_data=f"bt:acc:{duel_id}"),
+        InlineKeyboardButton(text=no, callback_data=f"bt:dec:{duel_id}"),
+    ]])
+
+
+async def send_invite(bot, d: GymDuel, frm: User, to: User, random: bool = False) -> bool:
+    try:
+        await bot.send_message(to.tg_id, text("battle_invite_random" if random else "battle_invite", to.lang, name=display_name(frm)),
+                               reply_markup=invite_keyboard(to.lang, d.id))
+        return True
+    except Exception:  # botni bloklagan — taklif baribir Arena'da ko'rinadi
+        log.info("battle invite to %s failed", to.tg_id)
+        return False
+
+
+async def notify_start(bot, a: User, b: User) -> None:
+    for me, opp in ((a, b), (b, a)):
+        try:
+            await bot.send_message(me.tg_id, text("battle_found", me.lang, name=display_name(opp)))
+        except Exception:
+            pass
 
 
 async def finish_battle(db: AsyncSession, d: GymDuel) -> list:
@@ -184,6 +260,20 @@ TEXT = {
         "ru": "⚔️ <b>Батл начался!</b> Соперник: <b>{name}</b>. За 7 дней побеждает тот, кто наберёт больше баллов.\nБаллы: еда +5, тренировка +30, каждый активный день +10.\n🎁 Победителю +3 дня PRO, сопернику +1 день.",
         "en": "⚔️ <b>Battle started!</b> Opponent: <b>{name}</b>. Most points in 7 days wins.\nPoints: meal +5, workout +30, each active day +10.\n🎁 Winner +3 days PRO, opponent +1 day.",
     },
+    "battle_invite": {
+        "uz": "⚔️ <b>{name}</b> sizni 7 kunlik battle'ga chaqiryapti!\nKim ko'p ball yig'sa (ovqat +5, mashq +30, faol kun +10) — yutadi. 🎁 G'olibga +3 kun PRO, raqibga +1 kun.\n\nQabul qilasizmi?",
+        "ru": "⚔️ <b>{name}</b> вызывает вас на 7-дневный батл!\nПобеждает тот, кто наберёт больше баллов (еда +5, тренировка +30, активный день +10). 🎁 Победителю +3 дня PRO, сопернику +1 день.\n\nПринимаете?",
+        "en": "⚔️ <b>{name}</b> challenges you to a 7-day battle!\nMost points wins (meal +5, workout +30, active day +10). 🎁 Winner +3 days PRO, opponent +1 day.\n\nAccept?",
+    },
+    "battle_invite_random": {
+        "uz": "🎲 Random raqib topildi: <b>{name}</b> siz bilan 7 kunlik battle o'ynamoqchi!\n🎁 G'olibga +3 kun PRO, raqibga +1 kun.\n\nQabul qilasizmi?",
+        "ru": "🎲 Найден случайный соперник: <b>{name}</b> хочет 7-дневный батл с вами!\n🎁 Победителю +3 дня PRO, сопернику +1 день.\n\nПринимаете?",
+        "en": "🎲 Random opponent found: <b>{name}</b> wants a 7-day battle with you!\n🎁 Winner +3 days PRO, opponent +1 day.\n\nAccept?",
+    },
+    "battle_declined": {"uz": "😕 {name} battle taklifini rad etdi. Boshqa do'stni chaqiring yoki «Random raqib»ni bosing.", "ru": "😕 {name} отклонил(а) батл. Позовите другого друга или нажмите «Случайный соперник».", "en": "😕 {name} declined the battle. Invite another friend or tap «Random opponent»."},
+    "battle_sent": {"uz": "✅ Taklif yuborildi: {name}. Qabul qilishi bilan battle boshlanadi.", "ru": "✅ Приглашение отправлено: {name}. Батл начнётся, как только примет.", "en": "✅ Invite sent to {name}. The battle starts once they accept."},
+    "battle_gone": {"uz": "Bu taklif endi amal qilmaydi.", "ru": "Это приглашение больше не действует.", "en": "This invite is no longer valid."},
+    "battle_busy": {"uz": "Kimdadir allaqachon faol battle bor — avval u tugasin.", "ru": "У кого-то уже идёт батл — дождитесь окончания.", "en": "Someone already has an active battle — wait for it to finish."},
     "battle_win": {"uz": "🏆 <b>Battle'ni yutdingiz!</b> {my} : {other} ({name}). Sovg'a: <b>+{days} kun PRO</b> 🎁", "ru": "🏆 <b>Вы выиграли батл!</b> {my} : {other} ({name}). Подарок: <b>+{days} дн. PRO</b> 🎁", "en": "🏆 <b>You won the battle!</b> {my} : {other} ({name}). Gift: <b>+{days} days PRO</b> 🎁"},
     "battle_lose": {"uz": "⚔️ Battle tugadi: {my} : {other} ({name}). Bu safar u yutdi — lekin ishtirok uchun <b>+{days} kun PRO</b> 🎁 Revansh?", "ru": "⚔️ Батл окончен: {my} : {other} ({name}). В этот раз победил соперник — но за участие <b>+{days} дн. PRO</b> 🎁 Реванш?", "en": "⚔️ Battle over: {my} : {other} ({name}). They won this time — but you get <b>+{days} days PRO</b> 🎁 Rematch?"},
     "battle_tie": {"uz": "🤝 Durang! {my} : {other} ({name}). Ikkalangizga <b>+{days} kun PRO</b> 🎁", "ru": "🤝 Ничья! {my} : {other} ({name}). Обоим <b>+{days} дн. PRO</b> 🎁", "en": "🤝 Tie! {my} : {other} ({name}). Both get <b>+{days} days PRO</b> 🎁"},
@@ -192,6 +282,9 @@ TEXT = {
     "share_caption": {"uz": "💪 Mening natijam Iron Form AI'da! Sen ham bepul sinab ko'r 👉 {link}", "ru": "💪 Мой результат в Iron Form AI! Попробуй бесплатно 👉 {link}", "en": "💪 My result on Iron Form AI! Try it free 👉 {link}"},
     "share_hint": {"uz": "👆 Rasmni do'stlaringizga yuboring yoki storisga joylang. Havolangiz orqali kirgan har bir do'st = +3 kun PRO 🎁", "ru": "👆 Отправьте картинку друзьям или выложите в сторис. Каждый друг по вашей ссылке = +3 дня PRO 🎁", "en": "👆 Send the picture to friends or post it to your story. Every friend via your link = +3 days PRO 🎁"},
 }
+
+
+BTN = {"uz": ("✅ Qabul qilaman", "❌ Rad etish"), "ru": ("✅ Принять", "❌ Отклонить"), "en": ("✅ Accept", "❌ Decline")}
 
 
 def text(key: str, lang: str, **kw) -> str:
