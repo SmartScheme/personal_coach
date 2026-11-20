@@ -17,9 +17,28 @@ log = logging.getLogger(__name__)
 router = Router()
 
 
+PRO_CARD = {
+    "uz": "💎 <b>Iron Form AI PRO</b> — har kuni yangi reja, cheksiz AI murabbiy, ovqat skaneri va battle'lar.\n\n💳 <b>Karta orqali (Humo/Uzcard): {price} so'm / oy</b> — pastdagi tugma, ilovada 1 daqiqada.\n⭐ Yoki Telegram Stars bilan — quyidagi to'lov 👇",
+    "ru": "💎 <b>Iron Form AI PRO</b> — новый план каждый день, безлимитный AI тренер, сканер еды и батлы.\n\n💳 <b>Картой (Humo/Uzcard): {price} сум / мес</b> — кнопка ниже, в приложении за 1 минуту.\n⭐ Или Telegram Stars — оплата ниже 👇",
+    "en": "💎 <b>Iron Form AI PRO</b> — a fresh plan every day, unlimited AI coach, food scanner and battles.\n\n💳 <b>By card (Humo/Uzcard): {price} UZS / month</b> — button below, 1 minute in the app.\n⭐ Or pay with Telegram Stars below 👇",
+}
+CARD_BTN = {"uz": "💳 Karta bilan to'lash", "ru": "💳 Оплатить картой", "en": "💳 Pay by card"}
+
+
 @router.message(Command("pro"))
 async def handle_pro(message: Message):
-    """Telegram Stars orqali PRO obuna invoice'ini yuboradi"""
+    """PRO: avval karta varianti (mahalliy, so'mda — ko'pchilik uchun qulay), keyin Telegram Stars invoice"""
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+
+    from app.services.billing import price_uzs
+    from app.services.card_pay import card_enabled
+
+    async with async_session_maker() as session:
+        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one_or_none()
+    if user and card_enabled() and settings.WEBAPP_URL.startswith("https://"):
+        lang = user.lang if user.lang in PRO_CARD else "uz"
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=CARD_BTN[lang], web_app=WebAppInfo(url=f"{settings.WEBAPP_URL}/profile?pro=1"))]])
+        await message.answer(PRO_CARD[lang].format(price=f"{price_uzs(user):,}".replace(",", " ")), reply_markup=kb)
     await message.answer_invoice(
         title="Iron Form AI PRO",
         description=f"{settings.PRO_DAYS} kunlik PRO obuna",

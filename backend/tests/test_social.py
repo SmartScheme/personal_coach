@@ -297,3 +297,28 @@ def test_undo_only_meal_reverts_streak(monkeypatch):
         assert u.current_streak_days == 4 and u.streak_last_date.date() < datetime.now(timezone.utc).date() + timedelta(days=1)
 
     run(t)
+
+
+def test_pro_command_offers_card_then_stars(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from app.bot.handlers import payments
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(payments, "async_session_maker", maker)
+        monkeypatch.setattr(payments.settings, "HUMO_CARD_NUMBER", "8600000000000000")
+        monkeypatch.setattr(payments.settings, "WEBAPP_URL", "https://app.example")
+        await _mk_user(maker, T + 16)
+        out = []
+
+        async def answer(text, reply_markup=None, **kw):
+            out.append(("msg", text, reply_markup))
+
+        async def invoice(**kw):
+            out.append(("invoice", kw["title"], None))
+
+        await payments.handle_pro(NS(from_user=NS(id=T + 16), answer=answer, answer_invoice=invoice))
+        assert out[0][0] == "msg" and "67 000 so'm" in out[0][1] and out[0][2].inline_keyboard[0][0].web_app.url.endswith("/profile?pro=1")
+        assert out[1] == ("invoice", "Iron Form AI PRO", None)
+
+    run(t)

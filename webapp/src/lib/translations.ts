@@ -1,5 +1,7 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Hali skan yo‘q. To‘liq bo‘yingiz ko‘rinadigan rasm yuklang — AI yog‘ foizi va orqada qolgan mushaklarni aniqlaydi.": "Скана пока нет. Загрузите фото в полный рост — AI определит процент жира и отстающие мышцы.",
+  "📸 Rasm yuklab skan qilish": "📸 Загрузить фото и сканировать",
   "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Отметить все подходы выполненными по плану и завершить?",
   "✅ Hammasini bajardim — bir bosishda yakunlash": "✅ Всё выполнил — завершить в одно касание",
   "Yoki har setni ✓ bilan belgilab, so'ng yakunlang": "Или отмечайте каждый подход ✓ и завершите",
@@ -852,6 +854,8 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Hali skan yo‘q. To‘liq bo‘yingiz ko‘rinadigan rasm yuklang — AI yog‘ foizi va orqada qolgan mushaklarni aniqlaydi.": "No scan yet. Upload a full-body photo — AI estimates body fat and lagging muscles.",
+  "📸 Rasm yuklab skan qilish": "📸 Upload a photo to scan",
   "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Mark all sets done as planned and finish?",
   "✅ Hammasini bajardim — bir bosishda yakunlash": "✅ Did it all — finish in one tap",
   "Yoki har setni ✓ bilan belgilab, so'ng yakunlang": "Or tick each set ✓, then finish",

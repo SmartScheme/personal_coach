@@ -170,7 +170,7 @@ export default function ProfilePage() {
 
       <TrainTimeCard days={schedule} time={trainTime} withDays={false} onSaved={(tm) => setTrainTime(tm)} />
 
-      <ProgressPhotos weightKg={body?.weight_kg ?? null} onTargets={setKcal} />
+      <div id="photos" className="scroll-mt-4"><ProgressPhotos weightKg={body?.weight_kg ?? null} onTargets={setKcal} /></div>
 
       {/* 2. Maqsad tana turi: faqat tanlangani; o'zgartirish ataylab bosilgandagina ochiladi */}
       {(() => {
@@ -250,7 +250,16 @@ export default function ProfilePage() {
             {scan.feedback && <p className="text-[11px] text-slate-400 italic">{scan.feedback}</p>}
           </>
         ) : (
-          <p className="text-xs text-slate-400">{t("Hali skan yo'q. Botga /scan yozing va oyna oldidagi rasmingizni yuboring.")}</p>
+          <div className="space-y-2">
+            <p className="text-xs text-slate-400">{t('Hali skan yo‘q. To‘liq bo‘yingiz ko‘rinadigan rasm yuklang — AI yog‘ foizi va orqada qolgan mushaklarni aniqlaydi.')}</p>
+            {/* Oldin/keyin rasm yuklash ayni paytda AI skan ham qiladi — o'sha joyga olib boradi (botga chiqish shart emas) */}
+            <button
+              onClick={() => document.getElementById('photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="w-full min-h-[44px] rounded-xl bg-sky-500 text-white font-bold text-sm"
+            >
+              {t('📸 Rasm yuklab skan qilish')}
+            </button>
+          </div>
         )}
       </div>
 

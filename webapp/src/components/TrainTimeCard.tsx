@@ -10,7 +10,7 @@ import { SchedulePicker } from '@/components/SchedulePicker';
 const PRESETS = ['07:00', '09:00', '12:00', '17:00', '19:00', '21:00'];
 
 // "Soat nechada zalga borasan?" — shu vaqtdan 1 soat oldin bot bugungi rejani yuboradi
-export function TrainTimeCard({ days, time, withDays = true, onSaved }: { days: number[]; time: string | null; withDays?: boolean; onSaved?: (t: string, d: number[]) => void }) {
+export function TrainTimeCard({ days, time, withDays = true, onSaved, onLater }: { days: number[]; time: string | null; withDays?: boolean; onSaved?: (t: string, d: number[]) => void; onLater?: () => void }) {
   const { t } = useI18n();
   const [sel, setSel] = useState<number[]>(days.length ? days : [0, 2, 4]);
   const [tm, setTm] = useState<string>(time ?? '');
@@ -83,6 +83,9 @@ export function TrainTimeCard({ days, time, withDays = true, onSaved }: { days: 
         </p>
       )}
       {err && <p className="text-xs text-red-400">{err}</p>}
+      {onLater && !saved && (
+        <button onClick={onLater} className="w-full min-h-[40px] text-xs text-slate-400 underline underline-offset-4">{t('Keyinroq')}</button>
+      )}
     </section>
   );
 }

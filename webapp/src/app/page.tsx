@@ -55,6 +55,11 @@ export default function Dashboard() {
   const { t } = useI18n();
   const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
+  // "Keyinroq" — zal vaqti kartasi 3 kun ko'rinmaydi (bosh sahifa juda uzun edi); faqat shu qurilmada eslab qolinadi
+  const [trainLater, setTrainLater] = useState(false);
+  useEffect(() => {
+    try { setTrainLater(Number(localStorage.getItem('trainTimeLater') || 0) > Date.now()); } catch {}
+  }, []);
   const [error, setError] = useState<unknown>(null);
   const [nut, setNut] = useState<any>(null);
   const [heatmap, setHeatmap] = useState<Record<string, any> | null>(null);
@@ -152,7 +157,16 @@ export default function Dashboard() {
       <TrialCountdown />
 
       {/* Zal vaqti so'ralmagan bo'lsa: shu vaqtdan 1 soat oldin bot reja yuboradi */}
-      {!profile.train_time && <TrainTimeCard days={profile.schedule ?? []} time={null} />}
+      {!profile.train_time && !trainLater && (
+        <TrainTimeCard
+          days={profile.schedule ?? []}
+          time={null}
+          onLater={() => {
+            setTrainLater(true);
+            try { localStorage.setItem('trainTimeLater', String(Date.now() + 3 * 86400000)); } catch {}
+          }}
+        />
+      )}
 
       {/* 2. Maqsad */}
       {arch.id && (
