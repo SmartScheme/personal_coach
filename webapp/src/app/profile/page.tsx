@@ -327,6 +327,7 @@ export default function ProfilePage() {
 
             <div className="space-y-2 text-xs text-slate-300">
               {[
+                [t('🤖 AI sizga moslab tuzgan shaxsiy dastur (170+ mashq)'), t('bepul: umumiy shablon')],
                 [t('Har kunlik professional mashq rejasi va progressiv yuklama'), t('bepul: faqat 1-mashq')],
                 [t('Jonli kamera murabbiy va texnika tekshiruvi'), t('bepul: faqat 1-mashqda')],
                 [t('Cheksiz ovqat rasmi tahlili'), t('bepul: kuniga {n} ta', { n: payme.limits.food_photo ?? 3 })],

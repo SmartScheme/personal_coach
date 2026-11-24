@@ -1,5 +1,7 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "🤖 AI sizga moslab tuzgan shaxsiy dastur (170+ mashq)": "🤖 Персональная программа от AI (170+ упражнений)",
+  "bepul: umumiy shablon": "бесплатно: общий шаблон",
   "AI shaxsiy dastur — PRO imkoniyati.": "Персональная AI-программа — функция PRO.",
   "AI shaxsiy dastur": "AI персональная программа",
   "AI dastur tuzmoqda… (10–30 soniya)": "AI составляет программу… (10–30 сек)",
@@ -860,6 +862,8 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "🤖 AI sizga moslab tuzgan shaxsiy dastur (170+ mashq)": "🤖 Personal AI-built program (170+ exercises)",
+  "bepul: umumiy shablon": "free: generic template",
   "AI shaxsiy dastur — PRO imkoniyati.": "Personal AI program is a PRO feature.",
   "AI shaxsiy dastur": "Personal AI program",
   "AI dastur tuzmoqda… (10–30 soniya)": "AI is building your program… (10–30 s)",
