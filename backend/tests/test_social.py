@@ -344,7 +344,7 @@ def test_ai_program_validation_and_flow(monkeypatch):
     assert s[0] == {"id": "flat_barbell_bench", "sets": 6, "reps": "8-12", "rest": 30}  # chegaralandi
     assert ai_program.validate(raw, ok_ids, 6) is None  # 6 kun so'ralgan, 2 tasi chiqdi — yaroqsiz
 
-    async def fake_generate(user, pool, lagging):
+    async def fake_generate(user, pool, lagging, target="athletic"):
         assert pool and all(e.equipment in {"dumbbell", "bodyweight"} for e in pool)  # jihozga mos katalog
         return v
 

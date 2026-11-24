@@ -163,8 +163,12 @@ async def build_ai_program(user: User = Depends(get_current_user), db: AsyncSess
     pool = [e for e in (await db.execute(select(Exercise))).scalars().all() if allowed(e) and e.id not in avoid]
     scan = (await db.execute(select(BodyScan.lagging_muscles).where(BodyScan.user_id == user.id).order_by(BodyScan.id.desc()).limit(1))).scalar_one_or_none()
     lagging = list(dict.fromkeys(list(scan or []) + list(profile.get("progress_focus") or [])))
+    from app.db.models import Archetype
+
+    arch = await db.get(Archetype, user.archetype_id) if user.archetype_id else None
+    target = (getattr(arch, "name_en", None) or "athletic") if arch else "athletic"  # anime/ID emas — "Athletic V-taper" kabi nom
     try:
-        program = await ai_program.generate(user, pool, lagging)
+        program = await ai_program.generate(user, pool, lagging, target)
     except Exception:
         log.exception("ai program failed for %s", user.id)
         program = None

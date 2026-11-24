@@ -46,7 +46,10 @@ not a generic beginner template. Rules:
 - Prioritise the person's lagging muscles (extra sets or an extra exercise) and their goal:
   strength = 3-6 reps for main lifts, longer rest; muscle_gain = 6-12 reps; fat_loss/recomp = 8-15 reps, shorter rest.
 - Level: rookie = 3 sets, simpler machines/dumbbells, max 6 exercises; warrior = 3-4 sets; titan = 4-5 sets, heavier compounds.
-- Sets 2-6, rest 30-240 seconds, reps like '8-10'. Write day names, coach notes, title and 'why' in {lang}. Be concrete and motivating."""
+- Sets 2-6, rest 30-240 seconds, reps like '8-10'. Write day names, coach notes, title and 'why' in {lang}. Be concrete and motivating.
+- Language quality matters: use only simple, correct everyday gym words. In Uzbek use exactly these muscle words: ko'krak, yelka, orqa,
+  bel, oyoq, son, son orqasi, dumba, boldir, qorin, biseps, tritseps, bilak, trapetsiya. Never invent or guess words. Day name format:
+  '<part> — <focus>', e.g. 'Pastki tana — Kuch', 'Yuqori tana — Ko'krak va yelka'. Never mention character, celebrity or brand names."""
 
 
 def validate(program: AIProgram, allowed_ids: set, days_wanted: int) -> Optional[dict]:
@@ -73,7 +76,7 @@ def validate(program: AIProgram, allowed_ids: set, days_wanted: int) -> Optional
     }
 
 
-async def generate(user, pool: list, lagging: List[str]) -> Optional[dict]:
+async def generate(user, pool: list, lagging: List[str], target: str = "athletic") -> Optional[dict]:
     """pool — foydalanuvchiga ruxsat etilgan mashqlar (jihoz, bel, olib tashlanganlar allaqachon hisobga olingan)."""
     p = user.ai_profile or {}
     days_wanted = len(p.get("schedule") or []) or 3
@@ -81,7 +84,7 @@ async def generate(user, pool: list, lagging: List[str]) -> Optional[dict]:
         f"Goal: {p.get('goal') or 'recomp'}. Level: {user.athlete_tier.value}. Sex: {p.get('sex', 'male')}. Age: {user.age}. "
         f"Weight: {user.weight_kg} kg. Equipment: {p.get('equipment', 'full_gym')}. Back problems: {p.get('injury') == 'spine'}. "
         f"Training days per week: {days_wanted}. Split preference: {p.get('split') or 'auto'}. "
-        f"Target physique: {user.archetype_id or 'athletic'}. Lagging muscles from body scan: {', '.join(lagging) or 'unknown'}."
+        f"Target physique: {target}. Lagging muscles from body scan: {', '.join(lagging) or 'unknown'}."
     )
     catalog = "\n".join(f"{e.id}: {e.name_en} [{e.primary_muscle}, {e.equipment}, {'compound' if e.is_compound else 'isolation'}]" for e in pool)
     system = SYSTEM.replace("{min}", str(MIN_SLOTS)).replace("{max}", str(MAX_SLOTS)).replace("{lang}", LANG.get(user.lang, LANG["uz"]))
