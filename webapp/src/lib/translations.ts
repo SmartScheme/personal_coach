@@ -1,5 +1,11 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "AI shaxsiy dastur — PRO imkoniyati.": "Персональная AI-программа — функция PRO.",
+  "AI shaxsiy dastur": "AI персональная программа",
+  "AI dastur tuzmoqda… (10–30 soniya)": "AI составляет программу… (10–30 сек)",
+  "🔄 Yangi AI dastur tuzish": "🔄 Составить новую AI-программу",
+  "🤖 AI menga shaxsiy dastur tuzsin": "🤖 Пусть AI составит мне программу",
+  "🤖 Bu umumiy shablon — AI sizga moslab dastur tuzsinmi?": "🤖 Это общий шаблон — пусть AI составит программу под вас?",
   "Hali skan yo‘q. To‘liq bo‘yingiz ko‘rinadigan rasm yuklang — AI yog‘ foizi va orqada qolgan mushaklarni aniqlaydi.": "Скана пока нет. Загрузите фото в полный рост — AI определит процент жира и отстающие мышцы.",
   "📸 Rasm yuklab skan qilish": "📸 Загрузить фото и сканировать",
   "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Отметить все подходы выполненными по плану и завершить?",
@@ -854,6 +860,12 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "AI shaxsiy dastur — PRO imkoniyati.": "Personal AI program is a PRO feature.",
+  "AI shaxsiy dastur": "Personal AI program",
+  "AI dastur tuzmoqda… (10–30 soniya)": "AI is building your program… (10–30 s)",
+  "🔄 Yangi AI dastur tuzish": "🔄 Build a new AI program",
+  "🤖 AI menga shaxsiy dastur tuzsin": "🤖 Let AI build my personal program",
+  "🤖 Bu umumiy shablon — AI sizga moslab dastur tuzsinmi?": "🤖 This is a generic template — let AI build one for you?",
   "Hali skan yo‘q. To‘liq bo‘yingiz ko‘rinadigan rasm yuklang — AI yog‘ foizi va orqada qolgan mushaklarni aniqlaydi.": "No scan yet. Upload a full-body photo — AI estimates body fat and lagging muscles.",
   "📸 Rasm yuklab skan qilish": "📸 Upload a photo to scan",
   "Hamma setlar rejadagidek bajarildi deb yakunlaymi?": "Mark all sets done as planned and finish?",

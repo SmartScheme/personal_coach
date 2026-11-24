@@ -156,6 +156,7 @@ async def _plan_view(db: AsyncSession, user: User) -> dict:
     return {
         "goal": p.get("goal"), "tier": user.athlete_tier.value, "equipment": p.get("equipment", "full_gym"), "injury": p.get("injury", "none"), "split": p.get("split", "auto"),
         "style": program.style, "days": [d.name for d in program.days],
+        "ai": bool(p.get("ai_program")), "why": (p.get("ai_program") or {}).get("why"),
         "avoid": [{"id": i, "name": names.get(i, i)} for i in avoid],
     }
 

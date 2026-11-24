@@ -56,6 +56,8 @@ def apply_plan_change(user, change: PlanChange, known_exercise_ids: Iterable[str
         changed.append("weight_kg")
 
     if changed:
+        if {"goal", "tier", "equipment", "injury", "split", "schedule"} & set(changed):
+            profile.pop("ai_program", None)  # eski AI dastur yangi sozlamaga mos emas — shablon ishlaydi, foydalanuvchi qayta tuzdiradi
         user.ai_profile = profile
         if {"goal", "weight_kg"} & set(changed):
             apply_targets(user)  # maqsad yoki vazn o'zgarsa kaloriya/oqsil qayta hisoblanadi

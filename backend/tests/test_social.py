@@ -322,3 +322,45 @@ def test_pro_command_offers_card_then_stars(monkeypatch):
         assert out[1] == ("invoice", "Iron Form AI PRO", None)
 
     run(t)
+
+
+def test_ai_program_validation_and_flow(monkeypatch):
+    from app.services import ai_program
+    from app.services.ai_program import AIDay, AIProgram, AISlot
+
+    def slots(*ids):
+        return [AISlot(exercise_id=i, sets=9, reps="lots", rest_seconds=5) for i in ids]
+
+    raw = AIProgram(title="Temir V", why="Yelka va orqa orqada", days=[
+        AIDay(name="Push", coach_note="Kuch!", slots=slots("flat_barbell_bench", "flat_barbell_bench", "hack", "db_flyes", "cable_crossover", "skull_crusher")),
+        AIDay(name="Pull", coach_note="Tortamiz", slots=slots("pull_up_bodyweight", "barbell_row", "db_bicep_curl", "face_pull_cable")),
+        AIDay(name="Bad", coach_note="x", slots=slots("nope1", "nope2")),
+    ])
+    ok_ids = {"flat_barbell_bench", "db_flyes", "cable_crossover", "skull_crusher", "pull_up_bodyweight", "barbell_row", "db_bicep_curl", "face_pull_cable"}
+    v = ai_program.validate(raw, ok_ids, 3)
+    assert [d["name"] for d in v["days"]] == ["Push", "Pull"]  # yaroqsiz kun tashlandi
+    s = v["days"][0]["slots"]
+    assert [x["id"] for x in s] == ["flat_barbell_bench", "db_flyes", "cable_crossover", "skull_crusher"]  # dublikat va begona id yo'q
+    assert s[0] == {"id": "flat_barbell_bench", "sets": 6, "reps": "8-12", "rest": 30}  # chegaralandi
+    assert ai_program.validate(raw, ok_ids, 6) is None  # 6 kun so'ralgan, 2 tasi chiqdi — yaroqsiz
+
+    async def fake_generate(user, pool, lagging):
+        assert pool and all(e.equipment in {"dumbbell", "bodyweight"} for e in pool)  # jihozga mos katalog
+        return v
+
+    monkeypatch.setattr(ai_program, "generate", fake_generate)
+
+    async def t(c, maker, cur):
+        await _mk_user(maker, T + 17, is_pro=True, pro_expires_at=datetime.now(timezone.utc) + timedelta(days=5),
+                       ai_profile={"equipment": "dumbbells_only", "schedule": [0, 2, 4]})
+        cur["tg"] = T + 17
+        r = (await c.post("/workouts/ai-program")).json()
+        assert r["title"] == "Temir V" and r["days"] == ["Push", "Pull"]
+        plan = (await c.get("/workouts/today")).json()
+        assert plan["program"]["ai"] and plan["program"]["day"] == "Push" and plan["program"]["note"] == "Kuch!"
+        assert (await c.patch("/users/plan", json={"split": "ppl"})).json()["plan"]["ai"] is False  # sozlama o'zgardi — AI dastur bekor
+        await _mk_user(maker, T + 18)
+        cur["tg"] = T + 18
+        assert (await c.post("/workouts/ai-program")).status_code == 402  # PRO emas
+
+    run(t)

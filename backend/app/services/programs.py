@@ -292,6 +292,10 @@ def program_for(archetype_id: Optional[str], profile: Optional[dict] = None) -> 
     """Tanlangan split bo'lsa — shu; bo'lmasa haftada 4+ kun mashq qiladiganga avtomatik split (har kuni butun tana emas)."""
     base = PROGRAMS.get(archetype_id or "", DEFAULT_PROGRAM)
     profile = profile or {}
+    ai = profile.get("ai_program")
+    if ai and ai.get("days"):  # AI tuzgan shaxsiy dastur — eng ustun
+        days = tuple(Day(d["name"], tuple(Slot((s["id"],), s["sets"], s["reps"], s["rest"]) for s in d["slots"])) for d in ai["days"])
+        return Program(style=ai.get("title") or base.style, days=days, finisher=ai.get("finisher") or base.finisher, daily_steps=base.daily_steps)
     split = profile.get("split")
     if split not in SPLITS and split != "full_body" and base.days is DUP:
         n = len(profile.get("schedule") or [])

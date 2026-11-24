@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional, List, Dict, Any
 from sqlalchemy import (
@@ -7,6 +7,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def _now() -> datetime:
+    """Vaqt zonasi bilan (UTC): baza zonasi UTC bo'lmasa ham vaqt siljimasin."""
+    return datetime.now(timezone.utc)
 
 class Base(DeclarativeBase):
     pass
@@ -108,7 +113,7 @@ class User(Base):
     referral_rewards: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     timezone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # telefon IANA zonasi; None -> settings.TIMEZONE
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     # Relationships
     body_scans: Mapped[List["BodyScan"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -146,7 +151,7 @@ class ProgressPhoto(Base):
     weight_kg: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     scan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("body_scans.id", ondelete="SET NULL"), nullable=True)
     comparison: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class BodyScan(Base):
@@ -168,7 +173,7 @@ class BodyScan(Base):
     ai_feedback_ru: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     ai_feedback_en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     user: Mapped["User"] = relationship(back_populates="body_scans")
 
 
@@ -211,7 +216,7 @@ class WorkoutSession(Base):
 
     # [{"exercise_id": "incline_db_press", "warmup_sets": [...], "working_sets": [{"weight": 40, "reps": 8, "rpe": 9, "is_dropset": false, "done": true}]}]
     exercises_log: Mapped[list] = mapped_column(JSONB, default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     user: Mapped["User"] = relationship(back_populates="workout_sessions")
 
@@ -231,7 +236,7 @@ class MealLog(Base):
     fats_g: Mapped[float] = mapped_column(Float)
     
     ai_comment: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
-    logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     user: Mapped["User"] = relationship(back_populates="meal_logs")
 
@@ -247,7 +252,7 @@ class GymDuel(Base):
     challenger_score: Mapped[int] = mapped_column(Integer, default=0)
     opponent_score: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active, completed
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 # --- 8. TO'LOV BUYURTMALARI (Payme Merchant API tranzaksiyalari bilan) ---
@@ -260,7 +265,7 @@ class PaymentOrder(Base):
     provider: Mapped[str] = mapped_column(String(16), default="payme")
     amount_tiyin: Mapped[int] = mapped_column(BigInteger)  # 1 so'm = 100 tiyin
     state: Mapped[str] = mapped_column(String(16), default="pending")  # pending, paid, cancelled
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     # Payme tranzaksiyasi (vaqtlar: millisekund, Payme protokoli bo'yicha)
     payme_id: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True)

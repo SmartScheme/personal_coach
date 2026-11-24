@@ -119,7 +119,8 @@ export default function WorkoutPage() {
   const [editStrength, setEditStrength] = useState<{ experience: string; records: Record<string, number> } | null | undefined>(undefined);
   const [editDays, setEditDays] = useState<number[] | null>(null);
   const [tier, setTier] = useState<string | null>(null);
-  const [program, setProgram] = useState<{ style: string; day: string; days?: string[]; day_index?: number; finisher: string | null; daily_steps: number | null } | null>(null);
+  const [program, setProgram] = useState<{ style: string; day: string; days?: string[]; day_index?: number; note?: string | null; ai?: boolean; finisher: string | null; daily_steps: number | null } | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   // Split kunini o'zi tanlaydi ("bugun orqa"); null — navbatdagi kun
   const [pickDay, setPickDay] = useState<number | null>(null);
 
@@ -389,6 +390,34 @@ export default function WorkoutPage() {
           </button>
         )}
       </div>
+
+      {!quick && program?.note && (
+        <p className="text-xs text-violet-100 bg-violet-500/15 border border-violet-400/30 rounded-xl px-3 py-2">🤖 {program.note}</p>
+      )}
+      {!quick && program && !program.ai && loadState === 'ready' && (
+        <button
+          onClick={async () => {
+            if (aiBusy) return;
+            triggerHaptic('medium');
+            setAiBusy(true);
+            try {
+              await apiPost('/workouts/ai-program');
+              triggerNotificationFeedback('success');
+              setPickDay(null);
+              setReloadKey((k) => k + 1);
+            } catch (e) {
+              triggerNotificationFeedback('error');
+              setCompleteError((e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+            } finally {
+              setAiBusy(false);
+            }
+          }}
+          disabled={aiBusy}
+          className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-black text-sm disabled:opacity-70"
+        >
+          {aiBusy ? t('AI dastur tuzmoqda… (10–30 soniya)') : t('🤖 Bu umumiy shablon — AI sizga moslab dastur tuzsinmi?')}
+        </button>
+      )}
 
       {!quick && program?.days && program.days.length > 1 && (
         <div className="space-y-1.5">

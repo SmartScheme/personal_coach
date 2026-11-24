@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -25,6 +26,7 @@ from app.services.ai_vision import form_check_ai
 from app.api.v1.nutrition import read_image_upload
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 XP_PER_WORKOUT = 50
 # Onboarding "equipment" javobi => ruxsat etilgan uskunalar (None = hammasi)
@@ -141,6 +143,40 @@ async def preview_next_workout(user: User = Depends(get_current_user), db: Async
     }
 
 
+def _allowed_fn(profile: dict):
+    allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
+    safe_spine = profile.get("injury") == "spine"
+    return lambda e: (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
+
+
+@router.post("/ai-program", dependencies=[Depends(rate_limit("ai_program", 3, 3600))])
+async def build_ai_program(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """AI shaxsiy haftalik dastur tuzadi va saqlaydi (PRO). Soatiga 3 marta — AI xarajati cheklangan."""
+    from app.db.models import BodyScan
+    from app.services import ai_program
+
+    if not pro_active(user):
+        raise HTTPException(status_code=402, detail="paywall: PRO required")
+    user = await lock_user(db, user)
+    profile = dict(user.ai_profile or {})
+    allowed, avoid = _allowed_fn(profile), set(profile.get("avoid_exercises") or [])
+    pool = [e for e in (await db.execute(select(Exercise))).scalars().all() if allowed(e) and e.id not in avoid]
+    scan = (await db.execute(select(BodyScan.lagging_muscles).where(BodyScan.user_id == user.id).order_by(BodyScan.id.desc()).limit(1))).scalar_one_or_none()
+    lagging = list(dict.fromkeys(list(scan or []) + list(profile.get("progress_focus") or [])))
+    try:
+        program = await ai_program.generate(user, pool, lagging)
+    except Exception:
+        log.exception("ai program failed for %s", user.id)
+        program = None
+    if not program:
+        raise HTTPException(status_code=502, detail="AI hozir dastur tuza olmadi. Birozdan keyin qayta urinib ko'ring.")
+    profile["ai_program"] = program
+    profile.pop("next_day", None)  # yangi dastur birinchi kunidan boshlanadi
+    user.ai_profile = profile
+    await db.commit()
+    return {"status": "ok", "title": program["title"], "why": program["why"], "days": [d["name"] for d in program["days"]]}
+
+
 async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, completed: int, pick: Optional[int] = None) -> dict:
     tier, lang = user.athlete_tier, user.lang
     profile = user.ai_profile or {}
@@ -150,11 +186,7 @@ async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, comple
 
     exercises = list((await db.execute(select(Exercise))).scalars().all())
     by_id = {e.id: e for e in exercises}
-    allowed_eq = EQUIPMENT_ALLOWED.get(profile.get("equipment", "full_gym"))
-    safe_spine = profile.get("injury") == "spine"
-
-    def allowed(e: Exercise) -> bool:
-        return (allowed_eq is None or e.equipment in allowed_eq) and not (safe_spine and e.spinal_load == "high")
+    allowed = _allowed_fn(profile)
 
     # Murabbiy shabloni: kun mashqlari belgilangan tartibda; rejim/daraja faqat sonini va setlarni o'zgartiradi
     # Yordamchi mashqlar har 2 to'liq aylanishda almashadi — "doim bir xil" bo'lmasin, asosiy mashq esa progressiya uchun qoladi
@@ -226,6 +258,8 @@ async def _build_plan(db: AsyncSession, user: User, mode: DifficultyMode, comple
             "archetype": user.archetype_id,
             "style": program.style,
             "day": day.name,
+            "note": next((d.get("note") for d in (profile.get("ai_program") or {}).get("days", []) if d["name"] == day.name), None),
+            "ai": bool(profile.get("ai_program")),
             "days": [d.name for d in program.days],
             "day_index": program.days.index(day),
             "finisher": program.finisher,

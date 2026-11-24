@@ -248,3 +248,22 @@ def test_meal_names_show_grams_and_tip_matches():
     assert m["names"] == ["Tovuq ko'kragi 200 g", "Guruch (pishgan) 150 g"] and m["all_grams"] is True
     assert "grammlar bo'yicha" in local_food_result("200g tovuq", "uz").coach_nutrition_tip
     assert "gramm yozing" in local_food_result("2 ta tuxum", "uz").coach_nutrition_tip
+
+
+def test_more_exercises_are_valid_unique_and_have_images():
+    from pathlib import Path
+
+    from app.db.seed_exercises_more import MORE_EXERCISES
+    from app.services.programs import ALL_MUSCLES
+
+    every = INITIAL_EXERCISES + EXTRA_EXERCISES + MORE_EXERCISES
+    ids = [e["id"] for e in every]
+    assert len(ids) == len(set(ids)) >= 170
+    names = [e["name_en"].lower() for e in every]
+    assert len(names) == len(set(names))  # bir mashq ikki xil id bilan kirmasin
+    img = Path(__file__).resolve().parents[2] / "webapp" / "public" / "exercises"
+    for e in MORE_EXERCISES:
+        assert e["primary_muscle"] in ALL_MUSCLES and set(e["secondary_muscles"]) <= set(ALL_MUSCLES), e["id"]
+        assert e["equipment"] in {"barbell", "dumbbell", "cable", "machine", "bodyweight"} and e["spinal_load"] in {"low", "medium", "high"}
+        assert all(len(e[f"cues_{l}"]) == 3 for l in ("uz", "ru", "en")) and e["name_uz"] and e["name_ru"]
+        assert (img / e["id"] / "0.jpg").exists() and (img / e["id"] / "1.jpg").exists(), e["id"]

@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Pencil, MessageCircle, RotateCcw } from 'lucide-react';
-import { api } from '@/lib/api';
+import { Pencil, MessageCircle, RotateCcw, Sparkles, Loader2 } from 'lucide-react';
+import { api, apiPost, ApiError } from '@/lib/api';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
@@ -14,6 +14,8 @@ export interface Plan {
   injury: string;
   split: string;
   style: string;
+  ai?: boolean;
+  why?: string | null;
   days: string[];
   avoid: { id: string; name: string }[];
 }
@@ -36,6 +38,25 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
   const [draft, setDraft] = useState<Record<Field, string>>({ goal: initial.goal ?? 'recomp', tier: initial.tier, equipment: initial.equipment, injury: initial.injury, split: initial.split ?? 'auto' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+
+  const [aiBusy, setAiBusy] = useState(false);
+  // AI shaxsiy dastur: shablon o'rniga odamga moslab (maqsad, kunlar, orqada qolgan mushaklar) 170+ mashqdan tuziladi
+  const buildAi = async () => {
+    if (aiBusy) return;
+    triggerHaptic('medium');
+    setAiBusy(true);
+    setErr('');
+    try {
+      const r = await apiPost('/workouts/ai-program');
+      setPlan((p) => ({ ...p, ai: true, style: r.title, why: r.why, days: r.days }));
+      triggerNotificationFeedback('success');
+    } catch (e) {
+      triggerNotificationFeedback('error');
+      setErr(e instanceof ApiError && e.status === 402 ? t('AI shaxsiy dastur — PRO imkoniyati.') : (e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const patch = async (body: object) => {
     setBusy(true);
@@ -79,8 +100,17 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
 
       {!edit ? (
         <>
+          {plan.ai && <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-violet-200 bg-violet-500/20 border border-violet-400/30 rounded-full px-2 py-0.5"><Sparkles className="w-3 h-3" aria-hidden /> {t('AI shaxsiy dastur')}</span>}
           <p className="text-sm font-bold text-white">{t(plan.style)}</p>
+          {plan.ai && plan.why && <p className="text-xs text-slate-300">{plan.why}</p>}
           <p className="text-xs text-slate-400">{plan.days.map((d) => t(d)).join(' → ')}</p>
+          <button
+            onClick={buildAi}
+            disabled={aiBusy}
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-70"
+          >
+            {aiBusy ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> {t('AI dastur tuzmoqda… (10–30 soniya)')}</> : <><Sparkles className="w-4 h-4" aria-hidden /> {plan.ai ? t('🔄 Yangi AI dastur tuzish') : t('🤖 AI menga shaxsiy dastur tuzsin')}</>}
+          </button>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {OPTIONS.map(([f, title]) => (
               <div key={f} className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50">
