@@ -43,6 +43,7 @@ async def read_image_upload(file: UploadFile) -> BytesIO:
 @router.post("/analyze-food", dependencies=[Depends(rate_limit("food", 12))])
 async def analyze_food(
     notes: Optional[str] = Query(None, max_length=500),
+    eaten_at: Optional[int] = Query(None, description="Galereyadagi rasm olingan vaqt (ms, epoch) — keyinroq yuklansa ham o'sha kunga yoziladi"),
     file: Optional[UploadFile] = File(None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -86,6 +87,9 @@ async def analyze_food(
         fats_g=result.fats_g,
         ai_comment=result.coach_nutrition_tip,
     )
+    when = _eaten_time(eaten_at)
+    if when:
+        meal.logged_at = when
     db.add(meal)
     streak_info = update_daily_streak(user)
     if streak_info["status"] != "already_active":  # duelda kuniga 1 ball
@@ -93,7 +97,20 @@ async def analyze_food(
     await db.flush()  # haqiqiy id: frontend yozuvni keyin tuzata yoki o'chira olsin
 
     await notify_gift(user, streak_info)
-    return {"status": "success", "meal_id": meal.id, "nutrition": result.model_dump(), "streak_info": streak_info}
+    return {"status": "success", "meal_id": meal.id, "nutrition": result.model_dump(), "streak_info": streak_info,
+            "logged_at": (when or datetime.now(timezone.utc)).isoformat()}
+
+
+def _eaten_time(ms: Optional[int]) -> Optional[datetime]:
+    """Rasm vaqti faqat oxirgi 48 soat ichida bo'lsa ishlatiladi (eski/kelajak/soxta sanalar — hozirgi vaqt)."""
+    if not ms:
+        return None
+    try:
+        t = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    now = datetime.now(timezone.utc)
+    return t if now - timedelta(hours=48) <= t <= now - timedelta(minutes=5) else None
 
 
 @router.get("/today")

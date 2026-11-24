@@ -1,5 +1,9 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Kamera": "Камера",
+  "Galereya": "Галерея",
+  "Rasm olingan kunga yozildi: {d}": "Записано на день съёмки: {d}",
+  "Hozir rasmga oling yoki galereyadan tanlang — oldin olingan rasm o‘sha vaqtga yoziladi.": "Сфотографируйте сейчас или выберите из галереи — старое фото запишется на своё время.",
   "🤖 AI sizga moslab tuzgan shaxsiy dastur (170+ mashq)": "🤖 Персональная программа от AI (170+ упражнений)",
   "bepul: umumiy shablon": "бесплатно: общий шаблон",
   "AI shaxsiy dastur — PRO imkoniyati.": "Персональная AI-программа — функция PRO.",
@@ -862,6 +866,10 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Kamera": "Camera",
+  "Galereya": "Gallery",
+  "Rasm olingan kunga yozildi: {d}": "Logged to the day the photo was taken: {d}",
+  "Hozir rasmga oling yoki galereyadan tanlang — oldin olingan rasm o‘sha vaqtga yoziladi.": "Snap now or pick from your gallery — an earlier photo is logged at its own time.",
   "🤖 AI sizga moslab tuzgan shaxsiy dastur (170+ mashq)": "🤖 Personal AI-built program (170+ exercises)",
   "bepul: umumiy shablon": "free: generic template",
   "AI shaxsiy dastur — PRO imkoniyati.": "Personal AI program is a PRO feature.",

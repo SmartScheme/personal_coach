@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { 
   Camera, Mic, Refrigerator, ShoppingCart, Coffee, 
-  Sparkles, Plus, Check, Flame, AlertCircle
+  Sparkles, Plus, Check, Flame, AlertCircle, Image as ImageIcon,
 } from 'lucide-react';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { api, apiPost } from '@/lib/api';
@@ -40,6 +40,7 @@ export default function NutritionPage() {
   const [error, setError] = useState<string | null>(null);
   const isLocal = region === 'UZ' || region === 'CIS';
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const galleryRef = React.useRef<HTMLInputElement>(null);
   const [mealText, setMealText] = useState('');
   const [shop, setShop] = useState<any>(null);
   const [shopError, setShopError] = useState<string | null>(null);
@@ -135,7 +136,8 @@ export default function NutritionPage() {
   }, []);
 
   // Ovqat rasmi: RAM'da tahlil qilinadi, serverda saqlanmaydi
-  const handleVision = async (file: File) => {
+  // fromGallery: rasm oldin olingan bo'lishi mumkin — u olingan vaqt yuboriladi (server faqat oxirgi 48 soatni qabul qiladi)
+  const handleVision = async (file: File, fromGallery = false) => {
     triggerHaptic('heavy');
     setIsAnalyzing(true);
     setError(null);
@@ -143,12 +145,19 @@ export default function NutritionPage() {
       const form = new FormData();
       // Telefon rasmi 5 MB dan oshishi mumkin: brauzerda kichraytirib, burilishini to'g'rilab yuboramiz
       form.append('file', await shrinkImage(file, 1600, 0.88).catch(() => file), 'meal.jpg');
-      const res = await api('/nutrition/analyze-food', { method: 'POST', body: form });
+      const res = await api(`/nutrition/analyze-food${fromGallery && file.lastModified ? `?eaten_at=${file.lastModified}` : ''}`, { method: 'POST', body: form });
       const n = res.nutrition;
       setLastFood({ name: n.dish_name, kcal: n.calories, tip: n.coach_nutrition_tip, items: n.items ?? [] });
+      const when = new Date(res.logged_at ?? Date.now());
+      if (when.toDateString() !== new Date().toDateString()) {
+        // boshqa kunga yozildi — bugungi ro'yxat va kaloriyaga qo'shilmaydi
+        setError(t('Rasm olingan kunga yozildi: {d}', { d: when.toLocaleDateString([], { day: 'numeric', month: 'long' }) }));
+        triggerNotificationFeedback('success');
+        return;
+      }
       setMeals((prev) => [
         { id: res.meal_id, name: n.dish_name, kcal: n.calories, p: n.protein_g, c: n.carbs_g, f: n.fats_g,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+          time: when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
         ...prev,
       ]);
       setEatenKcal((k) => k + n.calories);
@@ -245,17 +254,39 @@ export default function NutritionPage() {
                 {t("Taomni rasmga oling")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                {t("Istalgan taomni rasmga oling — AI har bir qismini alohida hisoblaydi.")}
+                {t("Hozir rasmga oling yoki galereyadan tanlang — oldin olingan rasm o‘sha vaqtga yoziladi.")}
               </p>
             </div>
-            <button
-              onClick={() => fileRef.current?.click()}
-              disabled={isAnalyzing}
-              className="bg-lime-500 hover:bg-lime-400 text-slate-950 p-3 rounded-xl font-bold shadow-lg shadow-lime-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
-            >
-              <Camera className="w-5 h-5" />
-              <span>{isAnalyzing ? '...' : t('Foto')}</span>
-            </button>
+            <div className="flex flex-col gap-1.5 shrink-0">
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={isAnalyzing}
+                className="bg-lime-500 hover:bg-lime-400 text-slate-950 px-3 min-h-[40px] rounded-xl font-bold shadow-lg shadow-lime-500/25 active:scale-95 transition flex items-center gap-1 text-xs"
+              >
+                <Camera className="w-4 h-4" aria-hidden />
+                <span>{isAnalyzing ? '...' : t('Kamera')}</span>
+              </button>
+              <button
+                onClick={() => galleryRef.current?.click()}
+                disabled={isAnalyzing}
+                className="bg-white/10 border border-white/15 text-white px-3 min-h-[40px] rounded-xl font-bold active:scale-95 transition flex items-center gap-1 text-xs"
+              >
+                <ImageIcon className="w-4 h-4" aria-hidden />
+                <span>{t('Galereya')}</span>
+              </button>
+            </div>
+            {/* capture yo'q — galereyadan oldin olingan rasmni tanlash mumkin */}
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleVision(f, true);
+                e.target.value = '';
+              }}
+            />
             <input
               ref={fileRef}
               type="file"

@@ -364,3 +364,21 @@ def test_ai_program_validation_and_flow(monkeypatch):
         assert (await c.post("/workouts/ai-program")).status_code == 402  # PRO emas
 
     run(t)
+
+
+def test_meal_photo_time_from_gallery_is_kept_within_48h():
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, T + 19)
+        cur["tg"] = T + 19
+        now = datetime.now(timezone.utc)
+        ms = lambda d: int(d.timestamp() * 1000)  # noqa: E731
+        r = (await c.post(f"/nutrition/analyze-food?notes=osh&eaten_at={ms(now - timedelta(hours=20))}")).json()
+        assert abs((datetime.fromisoformat(r["logged_at"]) - (now - timedelta(hours=20))).total_seconds()) < 2
+        for bad in (ms(now - timedelta(days=5)), ms(now + timedelta(hours=3)), 99999999999999999):
+            r = (await c.post(f"/nutrition/analyze-food?notes=osh&eaten_at={bad}")).json()
+            assert abs((datetime.fromisoformat(r["logged_at"]) - now).total_seconds()) < 60  # eski/kelajak/soxta — hozirgi vaqt
+        async with maker() as s:
+            logs = (await s.execute(select(MealLog.logged_at).where(MealLog.user_id == uid).order_by(MealLog.logged_at))).scalars().all()
+        assert len(logs) == 4 and logs[0] < now - timedelta(hours=19)
+
+    run(t)
