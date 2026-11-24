@@ -54,7 +54,7 @@ async function buildShareCard(first: Photo, latest: Photo, labels: { before: str
   x.fillStyle = '#a3e635';
   x.font = '900 64px system-ui, -apple-system, sans-serif';
   x.textAlign = 'center';
-  x.fillText('PEAK AI COACH', 540, 120);
+  x.fillText('IRON FORM AI', 540, 120);
   // rasmni kesib (cover) joylashtiramiz
   const cover = (img: HTMLImageElement, dx: number) => {
     const W = 490, H = 720, r = Math.max(W / img.width, H / img.height);

@@ -5,7 +5,7 @@ import { Navigation } from '@/components/Navigation';
 import { I18nProvider } from '@/lib/i18n';
 
 export const metadata: Metadata = {
-  title: 'Peak AI Fitness Coach - Telegram Mini App',
+  title: 'Iron Form AI — Telegram Mini App',
   description: 'AI Personal Fitness Coach inside Telegram',
 };
 

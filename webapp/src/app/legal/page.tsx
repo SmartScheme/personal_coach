@@ -14,7 +14,7 @@ type Doc = { title: string; intro: string; privacy: Section[]; termsTitle: strin
 const DOCS: Record<'uz' | 'ru' | 'en', Doc> = {
   uz: {
     title: 'Maxfiylik siyosati',
-    intro: `Oxirgi yangilanish: ${UPDATED}. Bu hujjat Peak AI Fitness Coach (Telegram bot va Mini App) qanday ma'lumot yig'ishi, nima uchun va qanday saqlashini tushuntiradi.`,
+    intro: `Oxirgi yangilanish: ${UPDATED}. Bu hujjat Iron Form AI (Telegram bot va Mini App) qanday ma'lumot yig'ishi, nima uchun va qanday saqlashini tushuntiradi.`,
     privacy: [
       { h: '1. Qanday ma’lumot yig‘amiz', p: [
         'Telegram ma’lumotlari: ID, ism, username, til — hisobingizni tanish uchun.',
@@ -55,7 +55,7 @@ const DOCS: Record<'uz' | 'ru' | 'en', Doc> = {
   },
   ru: {
     title: 'Политика конфиденциальности',
-    intro: `Последнее обновление: ${UPDATED}. Документ объясняет, какие данные собирает Peak AI Fitness Coach (Telegram-бот и Mini App), зачем и как хранит.`,
+    intro: `Последнее обновление: ${UPDATED}. Документ объясняет, какие данные собирает Iron Form AI (Telegram-бот и Mini App), зачем и как хранит.`,
     privacy: [
       { h: '1. Какие данные мы собираем', p: [
         'Данные Telegram: ID, имя, username, язык — чтобы узнавать ваш аккаунт.',
@@ -94,7 +94,7 @@ const DOCS: Record<'uz' | 'ru' | 'en', Doc> = {
   },
   en: {
     title: 'Privacy Policy',
-    intro: `Last updated: ${UPDATED}. This explains what Peak AI Fitness Coach (Telegram bot and Mini App) collects, why, and how it is stored.`,
+    intro: `Last updated: ${UPDATED}. This explains what Iron Form AI (Telegram bot and Mini App) collects, why, and how it is stored.`,
     privacy: [
       { h: '1. What we collect', p: [
         'Telegram data: ID, name, username, language — to recognise your account.',

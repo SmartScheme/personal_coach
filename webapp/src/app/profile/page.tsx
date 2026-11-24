@@ -320,7 +320,7 @@ export default function ProfilePage() {
                 <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">
                   {t("PREMIUM CHERTLANMA")}
                 </span>
-                <h3 className="text-xl font-black text-white">{t("PEAK AI PRO")}</h3>
+                <h3 className="text-xl font-black text-white">Iron Form AI PRO</h3>
               </div>
               <Crown className="w-6 h-6 text-amber-400" />
             </div>
