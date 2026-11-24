@@ -121,6 +121,7 @@ export default function WorkoutPage() {
   const [tier, setTier] = useState<string | null>(null);
   const [program, setProgram] = useState<{ style: string; day: string; days?: string[]; day_index?: number; note?: string | null; ai?: boolean; finisher: string | null; daily_steps: number | null } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiErr, setAiErr] = useState('');
   // Split kunini o'zi tanlaydi ("bugun orqa"); null — navbatdagi kun
   const [pickDay, setPickDay] = useState<number | null>(null);
 
@@ -407,7 +408,9 @@ export default function WorkoutPage() {
               setReloadKey((k) => k + 1);
             } catch (e) {
               triggerNotificationFeedback('error');
-              setCompleteError((e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+              // PRO emas — to'g'ridan-to'g'ri PRO oynasi; boshqa xato tugma ostida (pastda ko'rinmay qolardi)
+              if (e instanceof ApiError && e.status === 402) window.location.assign('/profile?pro=1');
+              else setAiErr((e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
             } finally {
               setAiBusy(false);
             }
@@ -418,6 +421,7 @@ export default function WorkoutPage() {
           {aiBusy ? t('AI dastur tuzmoqda… (10–30 soniya)') : t('🤖 Bu umumiy shablon — AI sizga moslab dastur tuzsinmi?')}
         </button>
       )}
+      {aiErr && <p role="alert" className="text-xs text-rose-400">{aiErr}</p>}
 
       {!quick && program?.days && program.days.length > 1 && (
         <div className="space-y-1.5">

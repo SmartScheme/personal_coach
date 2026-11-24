@@ -52,7 +52,8 @@ export function PlanCard({ initial, onTargets }: { initial: Plan; onTargets: (kc
       triggerNotificationFeedback('success');
     } catch (e) {
       triggerNotificationFeedback('error');
-      setErr(e instanceof ApiError && e.status === 402 ? t('AI shaxsiy dastur — PRO imkoniyati.') : (e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+      if (e instanceof ApiError && e.status === 402) window.location.assign('/profile?pro=1');
+      else setErr((e as Error)?.message || t('Xatolik. Qayta urinib ko‘ring.'));
     } finally {
       setAiBusy(false);
     }
