@@ -1,4 +1,5 @@
-FROM python:3.12-slim
+# bookworm ga mahkamlangan: yangi slim (trixie, OpenSSL 3.5) bu serverda pypi.org bilan TLS handshake qila olmadi (2026-11-29)
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
