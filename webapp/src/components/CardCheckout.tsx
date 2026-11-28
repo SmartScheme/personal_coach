@@ -7,7 +7,7 @@ import { shrinkImage } from '@/lib/image';
 import { triggerHaptic, triggerNotificationFeedback } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
-interface Order { order_id: number; amount_uzs: number; state: string; card_number: string; card_holder: string | null; expires_at: string }
+interface Order { order_id: number; amount_uzs: number; days?: number; state: string; card_number: string; card_holder: string | null; expires_at: string }
 
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -20,13 +20,19 @@ export function CardCheckout({ onPaid }: { onPaid: () => void }) {
   const [copied, setCopied] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [receipt, setReceipt] = useState<File | null>(null);
+  // Arzon kirish: 7 kunlik reja — birinchi to'lov to'sig'i past bo'lsin; oylik narx chegirmaga qarab serverdan
+  const [plan, setPlan] = useState<'week' | 'month'>('week');
+  const [prices, setPrices] = useState<{ week: number; month: number } | null>(null);
+  useEffect(() => {
+    api('/payments/config').then((c) => setPrices({ week: c.week_price_uzs, month: c.price_uzs })).catch(() => {});
+  }, []);
 
   const open = async () => {
     triggerHaptic('medium');
     setBusy(true);
     setErr('');
     try {
-      setOrder(await apiPost('/payments/card/order'));
+      setOrder(await apiPost(`/payments/card/order?plan=${plan}`));
     } catch (e: any) {
       setErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
     } finally {
@@ -83,6 +89,22 @@ export function CardCheckout({ onPaid }: { onPaid: () => void }) {
   if (!order)
     return (
       <>
+        {prices && (
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Reja')}>
+            {([['week', 7, prices.week], ['month', 30, prices.month]] as const).map(([k, d, sum]) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={plan === k}
+                onClick={() => { triggerHaptic('light'); setPlan(k); }}
+                className={`rounded-xl border p-2.5 text-left min-h-[64px] ${plan === k ? 'border-lime-400 bg-lime-400/10' : 'border-white/10 bg-white/[0.03]'}`}
+              >
+                <span className="block text-[11px] text-slate-400">{t('{d} kun', { d })}{k === 'week' ? ` · ${t('sinab ko‘rish')}` : ''}</span>
+                <span className="block font-black text-white">{fmt(sum)} {t('so‘m')}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <button onClick={open} disabled={busy} className="w-full py-3 bg-gradient-to-r from-lime-500 to-emerald-400 text-slate-950 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-50">
           <CreditCard className="w-4 h-4" /> {busy ? t('Yuklanmoqda…') : t('Humo karta bilan to‘lash')}
         </button>

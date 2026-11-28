@@ -1,8 +1,8 @@
-from typing import Optional
+from typing import Literal, Optional
 from aiogram.types import LabeledPrice
 import base64
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 import hmac
 import logging
@@ -15,7 +15,7 @@ from app.core.deps import get_current_user, lock_user, pro_active
 from app.core.ratelimit import rate_limit
 from app.db.models import PaymentOrder, User
 from app.services.billing import offer_until, price_uzs, start_trial
-from app.services.card_pay import ORDER_TTL, admin_ids, card_enabled, create_order, match_notification
+from app.services.card_pay import ORDER_TTL, admin_ids, card_enabled, create_order, match_notification, order_days
 from app.services.limits import KINDS, limit_of
 from app.services.messages import msg
 from app.services.region_engine import REGION_CONFIGS
@@ -51,6 +51,7 @@ async def get_payment_config(user: User = Depends(get_current_user)):
         "payme_enabled": bool(settings.PAYME_MERCHANT_ID and settings.PAYME_SECRET_KEY),
         "price_uzs": price_uzs(user),
         "regular_price_uzs": settings.PRO_PRICE_UZS,
+        "week_price_uzs": settings.PRO_WEEK_PRICE_UZS,
         "offer_until": (lambda u: u.isoformat() if u else None)(offer_until(user)),
         "trial_available": (not user.trial_used) and not pro_active(user),
         "card_enabled": card_enabled(),
@@ -100,7 +101,7 @@ log = logging.getLogger(__name__)
 
 def _card_view(o: PaymentOrder) -> dict:
     return {
-        "order_id": o.id, "amount_uzs": o.amount_tiyin // 100, "state": o.state,
+        "order_id": o.id, "amount_uzs": o.amount_tiyin // 100, "state": o.state, "days": order_days(o),
         "card_number": settings.HUMO_CARD_NUMBER, "card_holder": settings.HUMO_CARD_HOLDER,
         "expires_at": (o.created_at + ORDER_TTL).isoformat(),
     }
@@ -128,11 +129,11 @@ async def _my_card_order(db: AsyncSession, user: User, order_id: int) -> Payment
 
 
 @router.post("/card/order", dependencies=[Depends(rate_limit("checkout", 10))])
-async def card_order(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def card_order(plan: Literal["week", "month"] = Query("month"), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Kartaga o'tkazma uchun o'ziga xos summa (masalan 69 037 so'm): bank xabaridagi summa buyurtmani aniq topadi."""
     if not card_enabled():
         raise HTTPException(status_code=503, detail="Karta orqali to'lov hali sozlanmagan")
-    order = await create_order(db, user)
+    order = await create_order(db, user, plan)
     await db.commit()
     return _card_view(order)
 

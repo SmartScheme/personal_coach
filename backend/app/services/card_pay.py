@@ -46,17 +46,27 @@ def parse_credit_amounts(text: str) -> List[int]:
     return out
 
 
-async def create_order(db: AsyncSession, user: User) -> PaymentOrder:
-    """Foydalanuvchining hali amal qiladigan buyurtmasi bo'lsa — o'sha, aks holda yangi o'ziga xos summa bilan."""
+WEEK_MAX_UZS = 20000  # bundan kichik summa — haftalik reja (alohida ustun shart emas: summa rejani bildiradi)
+
+
+def order_days(order: PaymentOrder) -> int:
+    return settings.PRO_WEEK_DAYS if order.amount_tiyin < WEEK_MAX_UZS * 100 else settings.PRO_DAYS
+
+
+async def create_order(db: AsyncSession, user: User, plan: str = "month") -> PaymentOrder:
+    """Foydalanuvchining shu rejadagi ochiq buyurtmasi bo'lsa — o'sha, aks holda yangi o'ziga xos summa bilan."""
     since = datetime.now(timezone.utc) - ORDER_TTL
     rows = (await db.execute(
         select(PaymentOrder).where(PaymentOrder.provider == "card", PaymentOrder.state.in_(OPEN_STATES), PaymentOrder.created_at >= since)
     )).scalars().all()
+    week = plan == "week"
     mine = next((o for o in rows if o.user_id == user.id), None)
+    if mine and ((order_days(mine) == settings.PRO_WEEK_DAYS) == week or mine.state != "pending"):
+        return mine  # "To'ladim" bosilgan buyurtma hech qachon almashtirilmaydi
     if mine:
-        return mine
+        mine.state = "cancelled"  # boshqa rejaga o'tdi — eski to'lanmagan buyurtma yopiladi
     used = {o.amount_tiyin for o in rows}
-    base = price_uzs(user)  # chegirma vaqtida 49 000, aks holda 67 000
+    base = settings.PRO_WEEK_PRICE_UZS if week else price_uzs(user)  # haftalik 9 900; oylik: chegirmada 49 000, aks holda 67 000
     free = [t for t in range(1, 1000) if (base + t) * 100 not in used]
     if not free:
         raise RuntimeError("no free unique amount")
@@ -74,7 +84,7 @@ async def confirm(db: AsyncSession, order: PaymentOrder) -> Optional[User]:
     user = (await db.execute(select(User).where(User.id == order.user_id).with_for_update())).scalar_one_or_none() if order.user_id else None
     order.state = "paid"
     if user:
-        grant_pro(user)
+        grant_pro(user, order_days(order))
     return user
 
 

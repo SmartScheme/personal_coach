@@ -18,9 +18,9 @@ router = Router()
 
 
 PRO_CARD = {
-    "uz": "💎 <b>Iron Form AI PRO</b> — har kuni yangi reja, cheksiz AI murabbiy, ovqat skaneri va battle'lar.\n\n💳 <b>Karta orqali (Humo/Uzcard): {price} so'm / oy</b> — pastdagi tugma, ilovada 1 daqiqada.\n⭐ Yoki Telegram Stars bilan — quyidagi to'lov 👇",
-    "ru": "💎 <b>Iron Form AI PRO</b> — новый план каждый день, безлимитный AI тренер, сканер еды и батлы.\n\n💳 <b>Картой (Humo/Uzcard): {price} сум / мес</b> — кнопка ниже, в приложении за 1 минуту.\n⭐ Или Telegram Stars — оплата ниже 👇",
-    "en": "💎 <b>Iron Form AI PRO</b> — a fresh plan every day, unlimited AI coach, food scanner and battles.\n\n💳 <b>By card (Humo/Uzcard): {price} UZS / month</b> — button below, 1 minute in the app.\n⭐ Or pay with Telegram Stars below 👇",
+    "uz": "💎 <b>Iron Form AI PRO</b> — har kuni yangi reja, cheksiz AI murabbiy, ovqat skaneri va battle'lar.\n\n💳 <b>Karta orqali (Humo/Uzcard): 9 900 so'm / hafta</b> yoki {price} so'm / oy — pastdagi tugma, ilovada 1 daqiqada.\n⭐ Yoki Telegram Stars bilan — quyidagi to'lov 👇",
+    "ru": "💎 <b>Iron Form AI PRO</b> — новый план каждый день, безлимитный AI тренер, сканер еды и батлы.\n\n💳 <b>Картой (Humo/Uzcard): 9 900 сум / неделя</b> или {price} сум / мес — кнопка ниже, в приложении за 1 минуту.\n⭐ Или Telegram Stars — оплата ниже 👇",
+    "en": "💎 <b>Iron Form AI PRO</b> — a fresh plan every day, unlimited AI coach, food scanner and battles.\n\n💳 <b>By card (Humo/Uzcard): 9 900 UZS / week</b> or {price} UZS / month — button below, 1 minute in the app.\n⭐ Or pay with Telegram Stars below 👇",
 }
 CARD_BTN = {"uz": "💳 Karta bilan to'lash", "ru": "💳 Оплатить картой", "en": "💳 Pay by card"}
 

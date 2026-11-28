@@ -1,5 +1,8 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Reja": "План",
+  "sinab ko‘rish": "попробовать",
+  "so‘m": "сум",
   "Kamera": "Камера",
   "Galereya": "Галерея",
   "Rasm olingan kunga yozildi: {d}": "Записано на день съёмки: {d}",
@@ -866,6 +869,9 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Reja": "Plan",
+  "sinab ko‘rish": "try it",
+  "so‘m": "UZS",
   "Kamera": "Camera",
   "Galereya": "Gallery",
   "Rasm olingan kunga yozildi: {d}": "Logged to the day the photo was taken: {d}",

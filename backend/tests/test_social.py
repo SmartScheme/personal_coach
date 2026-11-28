@@ -318,7 +318,7 @@ def test_pro_command_offers_card_then_stars(monkeypatch):
             out.append(("invoice", kw["title"], None))
 
         await payments.handle_pro(NS(from_user=NS(id=T + 16), answer=answer, answer_invoice=invoice))
-        assert out[0][0] == "msg" and "67 000 so'm" in out[0][1] and out[0][2].inline_keyboard[0][0].web_app.url.endswith("/profile?pro=1")
+        assert out[0][0] == "msg" and "67 000 so'm" in out[0][1] and "9 900" in out[0][1] and out[0][2].inline_keyboard[0][0].web_app.url.endswith("/profile?pro=1")
         assert out[1] == ("invoice", "Iron Form AI PRO", None)
 
     run(t)
@@ -380,5 +380,40 @@ def test_meal_photo_time_from_gallery_is_kept_within_48h():
         async with maker() as s:
             logs = (await s.execute(select(MealLog.logged_at).where(MealLog.user_id == uid).order_by(MealLog.logged_at))).scalars().all()
         assert len(logs) == 4 and logs[0] < now - timedelta(hours=19)
+
+    run(t)
+
+
+
+def test_weekly_card_plan_gives_seven_days(monkeypatch):
+    from app.api.v1 import payments
+    from app.db.models import PaymentOrder
+    from app.services import card_pay
+
+    monkeypatch.setattr(payments, "card_enabled", lambda: True)
+
+    async def t(c, maker, cur):
+        uid = await _mk_user(maker, T + 20)
+        cur["tg"] = T + 20
+        w = (await c.post("/payments/card/order?plan=week")).json()
+        assert 9900 < w["amount_uzs"] < 20000 and w["days"] == 7
+        assert (await c.post("/payments/card/order?plan=week")).json()["order_id"] == w["order_id"]  # o'sha buyurtma qaytadi
+        m = (await c.post("/payments/card/order?plan=month")).json()
+        assert m["days"] == 30 and m["amount_uzs"] >= 67000 and m["order_id"] != w["order_id"]
+        async with maker() as s:
+            assert (await s.get(PaymentOrder, w["order_id"])).state == "cancelled"  # boshqa rejaga o'tdi
+            o = await s.get(PaymentOrder, m["order_id"])
+            o.state = "claimed"  # "To'ladim" bosildi — endi almashtirilmaydi
+            await s.commit()
+        assert (await c.post("/payments/card/order?plan=week")).json()["order_id"] == m["order_id"]
+        async with maker() as s:  # haftalik buyurtma tasdiqlansa — 7 kun
+            wk = PaymentOrder(user_id=uid, provider="card", amount_tiyin=9917 * 100, created_at=datetime.now(timezone.utc))
+            s.add(wk)
+            await s.flush()
+            u = await card_pay.confirm(s, wk)
+            left = (u.pro_expires_at - datetime.now(timezone.utc)).total_seconds() / 86400
+            await s.execute(__import__("sqlalchemy").delete(PaymentOrder).where(PaymentOrder.user_id == uid))
+            await s.commit()
+        assert 6.9 < left < 7.1
 
     run(t)

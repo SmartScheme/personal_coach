@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     PRO_LAUNCH_OFFER: bool = True  # "Birinchi mijozlar uchun maxsus narx" belgisi; narx oshganda false qiling
     PRO_STARS_PRICE: int = 250  # PRO / oy (Telegram Stars)
     PRO_DAYS: int = 30
+    PRO_WEEK_PRICE_UZS: int = 9900  # arzon kirish: 7 kunlik PRO (karta) — to'lashni sinab ko'rish to'sig'i past bo'lsin
+    PRO_WEEK_DAYS: int = 7
     # Bepul foydalanuvchi limitlari (PRO — cheksiz)
     FREE_FOOD_PHOTOS_PER_DAY: int = 3
     FREE_CHAT_PER_DAY: int = 5
