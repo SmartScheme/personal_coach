@@ -17,6 +17,11 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U peak" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql+asyncpg://peak:peak@localhost:5432/peak_test
       TEST_DATABASE_URL: postgresql+asyncpg://peak:peak@localhost:5432/peak_test
@@ -32,6 +37,7 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: alembic upgrade head  # integratsiya testlari migratsiya qilingan bazada ishlaydi
+      - run: python -c "import asyncio; from app.db.seed import seed_reference_data; asyncio.run(seed_reference_data())"  # mashq va qahramonlar (ilova startupda qiladi)
       - run: pytest -q
 
   webapp:

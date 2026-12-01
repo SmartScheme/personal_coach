@@ -48,4 +48,5 @@ def test_webhook_rejects_missing_secret():
 
 
 def test_openapi_builds():
-    assert client.get("/openapi.json").status_code == 200
+    # /openapi.json is served only in development, so build the schema directly.
+    assert app.openapi()["paths"]
