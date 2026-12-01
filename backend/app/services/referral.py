@@ -1,4 +1,4 @@
-"""Do'st taklifi: har bir do'st sozlashni tugatsa — taklif qilganga +3 kun PRO (bitta do'st — oson, mukofot darhol).
+"""Do'st taklifi (ikki tomonlama): do'st sozlashni tugatsa — taklif qilganga +3 kun PRO, do'stning o'ziga ham +3 kun (trial ustiga).
 
 Do'st faqat sozlashni (onboarding) tugatganda hisoblanadi: shunchaki /start bosgan yoki chala akkaunt mukofot bermaydi.
 Berilgan mukofotlar soni (referral_rewards) alohida saqlanadi — do'st hisobini o'chirsa ham bir xil do'st uchun ikki marta berilmaydi."""
@@ -29,19 +29,19 @@ TEXT = {
         "en": "🎁 Your friend <b>{name}</b> joined — you got <b>+{days} days of PRO</b>! PRO is open until {date}. Every new friend = {days} more days.",
     },
     "invite": {
-        "uz": "👥 <b>Do'st taklif qiling — PRO bepul!</b>\nHar bir do'stingiz qo'shilsa (sozlashni tugatsa) sizga <b>+{days} kun PRO</b>. Hozirgacha: {n} ta do'st.\n\nSizning havolangiz:\n{link}",
-        "ru": "👥 <b>Приглашайте друзей — PRO бесплатно!</b>\nЗа каждого друга (прошедшего настройку) — <b>+{days} дня PRO</b>. Сейчас: {n}.\n\nВаша ссылка:\n{link}",
-        "en": "👥 <b>Invite friends — get PRO free!</b>\nEvery friend who finishes setup = <b>+{days} days of PRO</b>. So far: {n}.\n\nYour link:\n{link}",
+        "uz": "👥 <b>Do'st taklif qiling — PRO bepul!</b>\nHar bir do'stingiz qo'shilsa (sozlashni tugatsa) sizga <b>+{days} kun PRO</b>, do'stingizga ham <b>+{days} kun</b> sovg'a. Hozirgacha: {n} ta do'st.\n\nSizning havolangiz:\n{link}",
+        "ru": "👥 <b>Приглашайте друзей — PRO бесплатно!</b>\nЗа каждого друга (прошедшего настройку) — <b>+{days} дня PRO</b>, и другу тоже <b>+{days} дня</b>. Сейчас: {n}.\n\nВаша ссылка:\n{link}",
+        "en": "👥 <b>Invite friends — get PRO free!</b>\nEvery friend who finishes setup = <b>+{days} days of PRO</b> for you and <b>+{days} days</b> for them. So far: {n}.\n\nYour link:\n{link}",
     },
     "share": {
-        "uz": "Men AI murabbiy bilan mashq qilyapman 💪 Shaxsiy reja, ovqat kaloriyasi rasmdan — 1 hafta bepul. Sen ham sinab ko'r:",
-        "ru": "Тренируюсь с AI-тренером 💪 Личный план, калории по фото еды — неделя бесплатно. Попробуй и ты:",
-        "en": "I'm training with an AI coach 💪 Personal plan, calories from food photos — 1 week free. Try it:",
+        "uz": "Men AI murabbiy bilan mashq qilyapman 💪 Shaxsiy reja, ovqat kaloriyasi rasmdan — 1 hafta bepul + mendan +3 kun sovg'a. Sen ham sinab ko'r:",
+        "ru": "Тренируюсь с AI-тренером 💪 Личный план, калории по фото еды — неделя бесплатно + 3 дня от меня. Попробуй и ты:",
+        "en": "I'm training with an AI coach 💪 Personal plan, calories from food photos — 1 week free + 3 days from me. Try it:",
     },
     "invited_by": {
-        "uz": "👋 Sizni do'stingiz <b>{name}</b> taklif qildi.",
-        "ru": "👋 Вас пригласил друг <b>{name}</b>.",
-        "en": "👋 You were invited by your friend <b>{name}</b>.",
+        "uz": "👋 Sizni do'stingiz <b>{name}</b> taklif qildi — sozlashni tugatsangiz, 1 haftalik bepul PRO ustiga yana <b>+3 kun</b> sovg'a 🎁",
+        "ru": "👋 Вас пригласил друг <b>{name}</b> — пройдите настройку, и к бесплатной неделе PRO добавится ещё <b>+3 дня</b> 🎁",
+        "en": "👋 You were invited by your friend <b>{name}</b> — finish setup and get <b>+3 days</b> on top of the free PRO week 🎁",
     },
     "button": {"uz": "📤 Do'stga yuborish", "ru": "📤 Отправить другу", "en": "📤 Send to a friend"},
 }
@@ -122,8 +122,11 @@ async def credit_referrer(session: AsyncSession, invitee: User) -> Optional[Cred
     if not invitee.referred_by:
         return None
     ref = (await session.execute(select(User).where(User.id == invitee.referred_by).with_for_update())).scalar_one_or_none()
-    if not ref:
+    if not ref or ref.id == invitee.id:
         return None
+    tier = invitee.subscription_tier
+    grant_pro(invitee, REWARD_DAYS)  # do'stga ham sovg'a: bir marta (faqat birinchi sozlashda chaqiriladi), referrer limitiga bog'liq emas
+    invitee.subscription_tier = tier  # trial bo'lsa trial bo'lib qolsin
     await session.flush()  # invitee.is_onboarded hisobga kirsin
     n = await qualified_count(session, ref.id)
     rewards = ref.referral_rewards or 0

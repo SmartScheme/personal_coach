@@ -3,10 +3,11 @@ import logging
 from io import BytesIO
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy import select
 
 from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, meal_from_text, skip_scan_keyboard, t
+from app.bot.handlers.share import remember_photo, share_button
 from app.bot.keyboards import get_webapp_keyboard
 from app.core.config import settings
 from app.core.ratelimit import allowed
@@ -189,17 +190,19 @@ async def handle_photo(message: Message):
         finally:
             file_io.close()
 
-        session.add(
-            MealLog(
-                user_id=user.id, dish_name=nutrition.dish_name, source_type="photo_ai", kcal=nutrition.calories,
-                protein_g=nutrition.protein_g, carbs_g=nutrition.carbs_g, fats_g=nutrition.fats_g,
-                ai_comment=nutrition.coach_nutrition_tip,
-            )
+        meal = MealLog(
+            user_id=user.id, dish_name=nutrition.dish_name, source_type="photo_ai", kcal=nutrition.calories,
+            protein_g=nutrition.protein_g, carbs_g=nutrition.carbs_g, fats_g=nutrition.fats_g,
+            ai_comment=nutrition.coach_nutrition_tip,
         )
+        session.add(meal)
         streak = update_daily_streak(user)
         if streak["status"] != "already_active":
             await add_duel_point(session, user)
+        await session.flush()
+        meal_id = meal.id  # commit'dan keyin obyekt eskiradi
         await session.commit()
+        await remember_photo(meal_id, message.photo[-1].file_id)  # "Do'stga ko'rsatish" kartasi shu rasm bilan
 
         await wait_msg.delete()
         await message.answer(
@@ -209,7 +212,7 @@ async def handle_photo(message: Message):
             + "".join(f"• {html.escape(i.name)} ~{i.grams} g — {i.kcal} kkal\n" for i in nutrition.items)
             + "\n"
             f"💡 <i>{html.escape(nutrition.coach_nutrition_tip)}</i>\n\n{streak_message(streak, lang)}",
-            reply_markup=get_webapp_keyboard(lang),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[share_button(lang, meal_id)], *get_webapp_keyboard(lang).inline_keyboard]),
         )
 
 

@@ -47,3 +47,19 @@ export const getTelegramUser = () => {
     language_code: 'uz'
   };
 };
+
+// Inline ulashish: chat tanlanadi va "@bot #<id>" — bot o'sha ovqat kartasini yuboradi. Eski Telegram'da — oddiy ulashish oynasi.
+export const shareInline = (query: string, fallbackText: string) => {
+  const tg = getTelegramWebApp();
+  try {
+    if (tg?.switchInlineQuery && tg.isVersionAtLeast?.('6.7')) {
+      tg.switchInlineQuery(query, ['users', 'groups', 'channels']);
+      return;
+    }
+  } catch {
+    // inline o'chirilgan yoki qo'llanmaydi — pastdagi oddiy ulashish
+  }
+  const url = `https://t.me/share/url?url=${encodeURIComponent('https://t.me/ironform_ai_bot')}&text=${encodeURIComponent(fallbackText)}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, '_blank');
+};

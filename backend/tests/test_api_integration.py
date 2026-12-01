@@ -466,7 +466,13 @@ def test_each_referred_friend_gives_three_days_pro(monkeypatch):
             assert (await c.post("/users/onboarding", json=body)).status_code == 200
         cur["tg"] = BASE_TG + 63
         await c.post("/users/onboarding", json=body)  # qayta sozlash: yangi xabar ham, ikkinchi mukofot ham yo'q
+        from datetime import datetime, timedelta, timezone
+
         async with maker() as s:
+            friend = (await s.execute(select(User).where(User.tg_id == BASE_TG + 63))).scalar_one()
+            left = friend.pro_expires_at - datetime.now(timezone.utc)
+            assert timedelta(days=9, hours=23) < left <= timedelta(days=10)  # ikki tomonlama: 7 kun trial + 3 kun do'stdan, bir marta
+            assert friend.subscription_tier.name == "TRIAL"
             r = (await s.execute(select(User).where(User.id == ref))).scalar_one()
             assert r.referral_rewards == 3 and r.is_pro and r.pro_expires_at is not None  # 3 do'st × 3 kun
         assert len(sent) == 3 and all("+3 kun PRO" in m for m in sent)  # har bir do'st — darhol mukofot

@@ -44,7 +44,7 @@ export function InviteCard() {
         </div>
         <div className="min-w-0">
           <p className="font-black text-white">{t('Har bir do‘st = +{d} kun PRO bepul', { d: r.reward_days })}</p>
-          <p className="text-xs text-slate-300 mt-0.5">{t('Do‘stingiz havola orqali kirib, sozlashni tugatsa — hisoblanadi.')}</p>
+          <p className="text-xs text-slate-300 mt-0.5">{t('Do‘stingiz havola orqali kirib, sozlashni tugatsa — sizga ham, unga ham +3 kun PRO.')}</p>
         </div>
       </div>
 

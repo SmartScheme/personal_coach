@@ -485,3 +485,49 @@ def test_barcode_gtin14_variants_and_label_shared_for_everyone(monkeypatch):
         await r.delete(f"barcode:{code}")
 
     run(t)
+
+
+def test_inline_share_card_own_meal_and_local_food(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.bot.handlers import share
+    from app.core.redis import get_redis
+    from app.services import ai_vision
+
+    async def no_ai(**kw):
+        raise AssertionError("mahalliy bazada bor taom uchun AI chaqirilmasin")
+
+    monkeypatch.setattr(ai_vision, "analyze_food_dish", no_ai)
+
+    async def t(c, maker, cur):
+        monkeypatch.setattr(share, "async_session_maker", maker)
+        owner = await _mk_user(maker, BASE_TG + 1)
+        other = await _mk_user(maker, BASE_TG + 2)
+        async with maker() as s:
+            m = MealLog(user_id=owner, dish_name="Osh", source_type="manual", kcal=820, protein_g=25, carbs_g=90, fats_g=38)
+            s.add(m)
+            await s.commit()
+            mid = m.id
+        await get_redis().delete(f"mealphoto:{mid}")
+
+        async def ask(tg, query):
+            got = {}
+
+            async def answer(results, **kw):
+                got["results"], got["kw"] = results, kw
+
+            await share.inline_food(SimpleNamespace(query=query, from_user=SimpleNamespace(id=tg, language_code="uz"), answer=answer))
+            return got
+
+        r = await ask(BASE_TG + 1, f"#{mid}")  # o'z yozuvi — aniq raqamlar va taklif havolasi
+        art = r["results"][0]
+        assert "820 kkal" in art.input_message_content.message_text and art.reply_markup.inline_keyboard[0][0].url.endswith(f"ref_{owner}")
+        r = await ask(BASE_TG + 2, f"#{mid}")  # begona yozuv ko'rinmaydi — faqat maslahat
+        assert r["results"][0].id == "hint" and "820" not in r["results"][0].input_message_content.message_text
+        assert other
+
+        await get_redis().delete(*[k async for k in get_redis().scan_iter("inl:uz:*")] or ["-"])
+        r = await ask(BASE_TG + 1, "osh 300g")
+        assert r["results"] and "kkal" in r["results"][0].title and r["kw"]["is_personal"]
+
+    run(t)

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Share2, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { triggerHaptic, triggerNotificationFeedback, askConfirm } from '@/lib/telegram';
+import { triggerHaptic, triggerNotificationFeedback, askConfirm, shareInline } from '@/lib/telegram';
 import { useI18n } from '@/lib/i18n';
 
 export interface Meal {
@@ -101,6 +101,12 @@ export function MealItem({ meal, onChange }: { meal: Meal; onChange: (m: Meal | 
               {t('Saqlash')}
             </button>
           </div>
+          <button
+            onClick={() => shareInline(`#${meal.id}`, `🍽 ${meal.name} — ${meal.kcal} ${t('kkal')} (Iron Form AI)`)}
+            className="w-full min-h-[44px] rounded-xl bg-lime-400/10 border border-lime-400/30 text-lime-300 text-sm font-bold flex items-center justify-center gap-1.5"
+          >
+            <Share2 className="w-4 h-4" aria-hidden /> {t('Do‘stga ko‘rsatish')}
+          </button>
           <button disabled={busy} onClick={remove} className="w-full min-h-[40px] rounded-xl text-sm font-bold text-red-300 flex items-center justify-center gap-1.5">
             <Trash2 className="w-4 h-4" /> {t('O‘chirish')}
           </button>

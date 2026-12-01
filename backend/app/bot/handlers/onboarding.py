@@ -264,7 +264,9 @@ MEAL_OK = {
 def meal_keyboard(lang: str, meal_id: int, summary: bool = False) -> InlineKeyboardMarkup:
     labels = MEAL_BTN.get(lang, MEAL_BTN["uz"])
     rows = [[InlineKeyboardButton(text=labels[1], callback_data=f"mealrep:{meal_id}")]] if summary else []
-    rows.append([InlineKeyboardButton(text=labels[0], callback_data=f"mealundo:{meal_id}")])
+    from app.bot.handlers.share import share_button
+
+    rows.append([InlineKeyboardButton(text=labels[0], callback_data=f"mealundo:{meal_id}"), share_button(lang, meal_id)])
     return InlineKeyboardMarkup(inline_keyboard=rows + get_webapp_keyboard(lang, "/nutrition").inline_keyboard)
 
 
