@@ -22,6 +22,8 @@ def _variants(code: str) -> list:
         out.append("0" + code)
     elif len(code) == 13 and code.startswith("0"):
         out.append(code[1:])
+    elif len(code) == 14 and code.startswith("0"):  # GTIN-14 (DataMatrix/QR "Asl belgisi") -> EAN-13
+        out += [code[1:]] + ([code[2:]] if code[1] == "0" else [])
     return out
 
 
@@ -125,7 +127,10 @@ async def read_label(code: str, image: BytesIO, user_id: int) -> dict:
         raise ValueError("label not readable")
     product = {"code": code, "name": lab.name.strip()[:120] or code, "brand": "", "serving": "", "per100": label_to_per100(lab), "source": "label"}
     try:
+        # Umumiy bazaga ham: keyingi foydalanuvchi shu mahsulotni darhol topadi (O'zbek mahsulotlari xalqaro bazada kam)
+        # shortcut: Redis'da 1 yil saqlanadi — Redis tozalansa yo'qoladi; mahsulotlar ko'paysa jadvalga ko'chirish kerak
         await get_redis().set(f"barcode:{code}:u{user_id}", json.dumps(product), ex=180 * 86400)
+        await get_redis().set(f"barcode:{code}", json.dumps(product), ex=365 * 86400)
     except Exception:
         pass
     return product

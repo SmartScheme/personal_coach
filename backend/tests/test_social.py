@@ -459,3 +459,29 @@ def test_message_diet_for_idle_users(monkeypatch):
             await r.delete(f"diet:{uid}", f"seen:{uid}")
 
     run(t)
+
+
+def test_barcode_gtin14_variants_and_label_shared_for_everyone(monkeypatch):
+    import json as _json
+
+    from app.core.redis import get_redis
+    from app.services import barcode
+
+    assert "4780000123456" in barcode._variants("04780000123456")  # DataMatrix GTIN-14 -> EAN-13
+
+    async def t(c, maker, cur):
+        code = "4789999000017"
+        r = get_redis()
+        await r.delete(f"barcode:{code}", f"barcode:{code}:u1", f"barcode:{code}:u2")
+        product = {"code": code, "name": "Qatiq", "brand": "", "serving": "", "per100": {"kcal": 60, "protein_g": 3, "carbs_g": 4, "fats_g": 3}, "source": "label"}
+        # read_label natijasini saqlash qismi: biri o'qisa, boshqasi darhol topadi
+        await r.set(f"barcode:{code}", _json.dumps(product))
+
+        async def no_off(code_):
+            raise AssertionError("bazadan topilgan mahsulot uchun tashqi API chaqirilmasligi kerak")
+
+        monkeypatch.setattr(barcode, "_off", no_off)
+        assert (await barcode.lookup(code, user_id=2))["name"] == "Qatiq"
+        await r.delete(f"barcode:{code}")
+
+    run(t)

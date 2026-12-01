@@ -11,6 +11,17 @@ import { ProLink } from '@/components/ProLink';
 interface Product { code: string; name: string; brand: string; per100: { kcal: number; protein_g: number; carbs_g: number; fats_g: number } }
 
 // Do'kondagi mahsulot: kamera bilan shtrix-kod (qurilma qo'llasa) yoki raqamni qo'lda kiritish
+// Har qanday koddan mahsulot raqami (GTIN): oddiy shtrix-kod, "Asl belgisi" DataMatrix/QR (GS1: 01 + 14 raqam),
+// GS1 Digital Link havolasi (.../01/<gtin>/...). Mahsulot kodi bo'lmasa — null.
+export function extractGtin(raw: string): string | null {
+  const s = raw.trim().replace(/^\][A-Za-z]\d/, '');
+  if (/^\d{8,14}$/.test(s)) return s.length === 14 && s.startsWith('0') ? s.slice(1) : s;
+  const link = s.match(/\/01\/(\d{14}|\d{13}|\d{12}|\d{8})(?:\/|\?|$)/);
+  const gs1 = s.match(/^\x1d?01(\d{14})/) || s.match(/\(01\)(\d{14})/);
+  const g = (link?.[1] ?? gs1?.[1]) || null;
+  return g && g.length === 14 && g.startsWith('0') ? g.slice(1) : g;
+}
+
 export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -48,8 +59,10 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
     if (!scanning) return;
     let cancelled = false;
     let stop = () => {};
-    const found = (value: string) => {
+    const found = (raw: string) => {
       if (cancelled) return;
+      const value = extractGtin(raw);
+      if (!value) return; // mahsulot kodi bo'lmagan QR (sayt havolasi va h.k.) — skanerlashda davom etamiz
       cancelled = true;
       stop();
       triggerHaptic('heavy');
@@ -68,7 +81,8 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
           if (cancelled) return stop();
           v.srcObject = stream;
           await v.play();
-          const det = new Native({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+          const supported: string[] = (await Native.getSupportedFormats?.().catch(() => [])) ?? [];
+          const det = new Native({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'data_matrix', 'itf'].filter((f) => supported.includes(f)) });
           let raf = 0;
           const prevStop = stop;
           stop = () => { cancelAnimationFrame(raf); prevStop(); };
@@ -83,7 +97,7 @@ export function BarcodeScanner({ onAdded }: { onAdded: (meal: any) => void }) {
           tick();
         } else {
           const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
-          const hints = new Map<any, any>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]], [DecodeHintType.TRY_HARDER, true]]);
+          const hints = new Map<any, any>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.ITF]], [DecodeHintType.TRY_HARDER, true]]);
           const reader = new BrowserMultiFormatReader(hints);
           const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, v, (res) => {
             if (res) found(res.getText());
