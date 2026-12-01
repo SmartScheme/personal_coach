@@ -40,6 +40,35 @@ async def _send(tg_id: int, text: str, kb=None) -> None:
     await asyncio.sleep(0.05)  # Telegram limiti ~30 xabar/sek
 
 
+DIET_EVERY_DAYS, DIET_STOP_DAYS = 3, 21
+
+
+async def idle_days(u: User) -> float:
+    """Oxirgi faollikdan beri kunlar: ovqat/mashq (streak_last_date), ilovani ochish (Redis seen) yoki ro'yxatdan o'tish."""
+    from datetime import timezone
+
+    marks = [u.created_at, u.streak_last_date]
+    try:
+        seen = await get_redis().get(f"seen:{u.id}")
+        if seen:
+            marks.append(datetime.fromtimestamp(int(seen), tz=timezone.utc))
+    except Exception:
+        pass
+    marks = [m if m.tzinfo else m.replace(tzinfo=timezone.utc) for m in marks if m]
+    return (datetime.now(timezone.utc) - max(marks)).total_seconds() / 86400
+
+
+async def may_nudge(u: User, active_only: bool = False) -> bool:
+    """Eslatmalar dietasi: faol (2 kun) — har doim; 3–21 kun faol emas — 3 kunda ko'pi bilan 1 ta; undan ko'p — yo'q.
+    Faol bo'lmaganga kuniga 2 ta xabar uni qaytarmaydi, bloklashga olib keladi (30% bloklagan edi)."""
+    d = await idle_days(u)
+    if d <= 2:
+        return True
+    if active_only or d > DIET_STOP_DAYS:
+        return False
+    return bool(await get_redis().set(f"diet:{u.id}", "1", nx=True, ex=DIET_EVERY_DAYS * 86400))
+
+
 def _in_tz(tz_name: str):
     """Shu vaqt zonasidagi foydalanuvchilar (zonasi noma'lumlar — server zonasida)."""
     from sqlalchemy import func
@@ -216,6 +245,8 @@ async def _run_slot(slot: str, tz: ZoneInfo) -> None:
             )).all()
             day = {uid: (k or 0, p or 0, n) for uid, k, p, n in rows}
     for u in users:
+        if not await may_nudge(u, active_only=slot != "20:30"):  # ertalabgisi faqat faollarga; kechki hisobot — dieta bilan
+            continue
         if slot == "20:30":
             kcal, protein, meals = day.get(u.id, (0, 0, 0))
             text = evening_report(u, kcal, protein, meals, today, tz)
@@ -350,8 +381,12 @@ async def send_checkin_reminders() -> None:
                 .having(func.max(ProgressPhoto.created_at) <= cutoff)
             )
         ).all()
+    async with async_session_maker() as session:
+        recent = {u.id for u in (await session.execute(select(User).where(User.id.in_([d[0] for d in due])))).scalars().all() if await idle_days(u) <= 14} if due else set()
     for uid, tg_id, lang in due:
-        if not await get_redis().set(f"checkin:{uid}", "1", nx=True, ex=3 * 86400):
+        if uid not in recent:
+            continue
+        if not await get_redis().set(f"checkin:{uid}", "1", nx=True, ex=7 * 86400):  # 3 kun emas — haftada bir
             continue
         try:
             await bot.send_message(tg_id, CHECKIN_TEXT.get(lang, CHECKIN_TEXT["uz"]).format(d=CHECKIN_DAYS), reply_markup=get_webapp_keyboard(lang, "/profile#progress"))
@@ -434,6 +469,8 @@ async def send_weekly_reports(tz_name: str = settings.TIMEZONE) -> None:
         users = (await session.execute(select(User).where(User.is_onboarded.is_(True), in_tz))).scalars().all()
         for u in users:
             u.streak_freezes_left = max(u.streak_freezes_left or 0, 1)  # har hafta kamida 1 ta muzlatish — bitta o'tkazib yuborilgan kun olovni o'chirmasin
+            if await idle_days(u) > 14:  # 2 haftadan beri ochmagan odamga "0 ta mashq" hisoboti foyda emas, bezovta qiladi
+                continue
             try:
                 text = await build_weekly_report(session, u, now)
                 try:  # hisobot "Mening haftam" kartasi bilan — ulashish tugmasi ostida (do'st havolasi)
@@ -508,7 +545,9 @@ async def send_lifecycle_messages(tz_name: str = settings.TIMEZONE) -> None:
             lw = last.get(u.id)
             kind = pick_lifecycle((now - created).total_seconds() / 86400, counts.get(u.id, 0),
                                   (now - lw).total_seconds() / 86400 if lw else None, (u.referral_rewards or 0) < referral.MAX_REWARDS)
-            if not kind or not await get_redis().set(f"life:{kind}:{u.id}", "1", nx=True, ex=LIFECYCLE_GAP[kind] * 86400):
+            if not kind or not await may_nudge(u, active_only=kind == "invite"):
+                continue
+            if not await get_redis().set(f"life:{kind}:{u.id}", "1", nx=True, ex=LIFECYCLE_GAP[kind] * 86400):
                 continue
             if kind == "invite":
                 plan.append((u.tg_id, await referral.invite_message(session, u), referral.share_keyboard(u)))
@@ -552,6 +591,8 @@ async def send_train_reminders(tz_name: str, local_now) -> None:
         for u in users:
             prof = u.ai_profile or {}
             if not train_due(prof.get("train_time", ""), prof.get("schedule"), local_now):
+                continue
+            if await idle_days(u) > 10:  # zal vaqtini aytgan, lekin 10 kundan beri yo'q — har zal kuni eslatma bezovta qiladi
                 continue
             if not await get_redis().set(f"train:{u.id}:{(local_now + timedelta(hours=1)).date()}", "1", nx=True, ex=86400):
                 continue

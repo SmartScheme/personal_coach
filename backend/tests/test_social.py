@@ -417,3 +417,45 @@ def test_weekly_card_plan_gives_seven_days(monkeypatch):
         assert 6.9 < left < 7.1
 
     run(t)
+
+
+def test_message_diet_for_idle_users(monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    from app.core.redis import get_redis
+    from app.services import scheduler
+
+    async def t(c, maker, cur):
+        sent = []
+
+        async def fake_send(tg_id, text, kb=None):
+            sent.append(tg_id)
+
+        monkeypatch.setattr(scheduler, "_send", fake_send)
+        monkeypatch.setattr(scheduler, "async_session_maker", maker)
+        now = datetime.now(timezone.utc)
+        tz = "Asia/Kuala_Lumpur"
+        active = await _mk_user(maker, T + 21, timezone=tz, streak_last_date=now - timedelta(hours=5))
+        idle = await _mk_user(maker, T + 22, timezone=tz, created_at=now - timedelta(days=10))
+        gone = await _mk_user(maker, T + 23, timezone=tz, created_at=now - timedelta(days=40))
+        opened = await _mk_user(maker, T + 24, timezone=tz, created_at=now - timedelta(days=30))
+        r = get_redis()
+        for uid in (active, idle, gone, opened):
+            await r.delete(f"diet:{uid}", f"seen:{uid}")
+        await r.set(f"seen:{opened}", str(int(now.timestamp())))  # ilovani bugun ochgan — faol
+
+        def mine():
+            return sorted(x for x in sent if T + 21 <= x <= T + 24)
+
+        await scheduler._run_slot("08:30", ZoneInfo(tz))
+        assert mine() == [T + 21, T + 24]  # ertalabgisi faqat faollarga
+        sent.clear()
+        await scheduler._run_slot("20:30", ZoneInfo(tz))
+        assert mine() == [T + 21, T + 22, T + 24]  # 10 kun faol emas — dieta bilan bitta; 40 kun — umuman yo'q
+        sent.clear()
+        await scheduler._run_slot("20:30", ZoneInfo(tz))
+        assert mine() == [T + 21, T + 24]  # ertasi kuni faol bo'lmaganga yana yuborilmaydi (3 kunda 1)
+        for uid in (active, idle, gone, opened):
+            await r.delete(f"diet:{uid}", f"seen:{uid}")
+
+    run(t)

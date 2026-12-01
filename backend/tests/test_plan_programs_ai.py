@@ -53,7 +53,7 @@ def test_excluded_exercise_is_replaced_for_same_muscle():
 
 def test_slot_count_by_mode_and_tier():
     assert slot_count(12, "titan", "hard") == 12
-    assert slot_count(12, "rookie", "hard") == 7
+    assert slot_count(12, "rookie", "hard") == 5
     assert slot_count(9, "warrior", "easy") == 5
     assert slot_count(5, "titan", "easy") == 4  # kamida 4 ta
 

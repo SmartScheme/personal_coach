@@ -49,6 +49,26 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
   const [planKcal, setPlanKcal] = useState<number | null>(kcal);
   const [trial, setTrial] = useState(false);
   const [aboutErr, setAboutErr] = useState('');
+  // Birinchi yutuq: ko'pchilik kechasi uydan keladi — zal emas, "bugun nima yedingiz?" darhol natija beradi
+  const [meal, setMeal] = useState('');
+  const [mealRes, setMealRes] = useState<{ name: string; kcal: number; protein: number } | null>(null);
+  const [mealBusy, setMealBusy] = useState(false);
+  const [mealErr, setMealErr] = useState('');
+  const logMeal = async () => {
+    if (!meal.trim() || mealBusy) return;
+    triggerHaptic('medium');
+    setMealBusy(true);
+    setMealErr('');
+    try {
+      const r = await api(`/nutrition/analyze-food?notes=${encodeURIComponent(meal.trim().slice(0, 500))}`, { method: 'POST' });
+      setMealRes({ name: r.nutrition.dish_name, kcal: r.nutrition.calories, protein: Math.round(r.nutrition.protein_g) });
+      triggerNotificationFeedback('success');
+    } catch (e: any) {
+      setMealErr(e?.message || t('Xatolik. Qayta urinib ko‘ring.'));
+    } finally {
+      setMealBusy(false);
+    }
+  };
   const num = (v: string) => parseFloat(v.replace(',', '.'));
   const aboutValid =
     !!(about.goal && about.tier && about.equipment && about.sex) &&
@@ -305,7 +325,34 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
                   🎁 {t('1 haftalik bepul PRO yoqildi — hamma imkoniyatlar ochiq.')}
                 </p>
               )}
-              <p className="text-sm text-slate-400">{t('Eng yaxshi boshlanish — bugungi birinchi mashq.')}</p>
+            </div>
+            {/* Birinchi vazifa — hozir, uyda ham bajariladi */}
+            <div className="w-full text-left space-y-2 rounded-2xl p-4 bg-lime-400/10 border border-lime-400/30">
+              <p className="font-black text-white">{t('Birinchi qadam: bugun nima yedingiz?')}</p>
+              {mealRes ? (
+                <div className="space-y-1">
+                  <p className="text-sm text-white">✅ {mealRes.name} — <b>{mealRes.kcal} {t('kkal')}</b>, {mealRes.protein} g {t('oqsil')}</p>
+                  {planKcal ? <p className="text-xs text-slate-300">{t('Kunlik me’yoringizdan {p}% — qolganini ilova kuzatib boradi.', { p: Math.min(100, Math.round((mealRes.kcal / planKcal) * 100)) })}</p> : null}
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-300">{t('Oddiy yozing — masalan: «osh va salat», «2 ta tuxum, non, choy». AI kaloriyani hisoblaydi.')}</p>
+                  <div className="flex gap-2">
+                    <input
+                      value={meal}
+                      onChange={(e) => setMeal(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') logMeal(); }}
+                      placeholder={t('osh va salat')}
+                      aria-label={t('Bugun nima yedingiz?')}
+                      className="flex-1 min-w-0 min-h-[46px] bg-slate-950 border border-white/10 rounded-xl px-3 text-white outline-none focus:border-lime-400"
+                    />
+                    <button onClick={logMeal} disabled={!meal.trim() || mealBusy} className="min-h-[46px] px-4 rounded-xl bg-lime-400 text-slate-950 font-black disabled:opacity-40">
+                      {mealBusy ? '…' : t('Hisobla')}
+                    </button>
+                  </div>
+                  {mealErr && <p className="text-xs text-rose-400">{mealErr}</p>}
+                </>
+              )}
             </div>
           </div>
         )}
@@ -325,13 +372,13 @@ export function Welcome({ name, archetypeId, kcal, needsSetup, onDone }: Props) 
         ) : (
           <>
             <button
-              onClick={() => finish(true)}
+              onClick={() => finish(false)}
               className="w-full min-h-[54px] rounded-2xl bg-lime-400 text-slate-950 text-base font-black flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
-              <Dumbbell className="w-5 h-5" strokeWidth={2.5} /> {t('Birinchi mashqni boshlash')}
+              {mealRes ? t('Davom etish') : t('Bosh sahifaga')} <ArrowRight className="w-5 h-5" strokeWidth={2.5} />
             </button>
-            <button onClick={() => finish(false)} className="w-full min-h-[44px] text-sm font-semibold text-slate-400">
-              {t('Keyinroq, bosh sahifaga')}
+            <button onClick={() => finish(true)} className="w-full min-h-[44px] text-sm font-semibold text-slate-300 flex items-center justify-center gap-1.5">
+              <Dumbbell className="w-4 h-4" /> {t('Hozir zaldaman — mashqni boshlash')}
             </button>
           </>
         )}

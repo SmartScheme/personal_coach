@@ -142,7 +142,8 @@ export default function Dashboard() {
 
       <StreakCard days={u.streak_days ?? 0} today={!!u.streak_today} best={u.streak_best ?? 0} freezes={u.streak_freezes ?? 0} />
 
-      {/* Arena: reyting va battle — har kuni qaytishga sabab */}
+      {/* Arena: reyting va battle — 2 kun faol bo'lgach chiqadi; birinchi kunda yangi boshlovchini chalg'itmasin */}
+      {((u.streak_best ?? 0) >= 2 || (u.workouts_done ?? 0) > 0) && (
       <Link href="/arena" className="flex items-center gap-3 p-4 rounded-3xl bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 border border-violet-400/20 active:scale-[0.99] transition">
         <span className="w-11 h-11 rounded-2xl bg-violet-500 text-white flex items-center justify-center shrink-0">
           <Swords className="w-5 h-5" />
@@ -153,6 +154,7 @@ export default function Dashboard() {
         </div>
         <ChevronRight className="w-5 h-5 text-slate-500" />
       </Link>
+      )}
 
       <TrialCountdown />
 

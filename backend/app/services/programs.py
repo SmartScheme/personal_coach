@@ -323,7 +323,7 @@ def day_after(program: Program, done_day: Optional[str]) -> Optional[str]:
 def slot_count(n_slots: int, tier: str, mode: str) -> int:
     """Rejim va daraja bo'yicha mashqlar soni: muhim mashqlar ro'yxat boshida, shuning uchun qisqartirish oxiridan."""
     frac = {"easy": 0.6, "middle": 0.8, "hard": 1.0, "survival": 1.0}.get(mode, 0.8)
-    cap = {"rookie": 7, "warrior": 10, "titan": 12}.get(tier, 10)
+    cap = {"rookie": 5, "warrior": 10, "titan": 12}.get(tier, 10)  # yangi boshlovchi: 5 ta — 7 tasi qo'rqitib, tashlab ketishga olib kelardi
     return max(4, min(n_slots, cap, round(n_slots * frac + 0.01)))
 
 

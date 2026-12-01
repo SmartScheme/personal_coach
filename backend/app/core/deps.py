@@ -59,4 +59,15 @@ async def get_current_user(
     if tz and tz != user.timezone:
         user.timezone = tz
         await db.commit()
+    await _mark_seen(user.id)
     return user
+
+
+async def _mark_seen(user_id: int) -> None:
+    """Ilova ochilgan vaqt (Redis, 40 kun) — eslatmalar "dietasi" uchun: ilovani ochib turgan odam faol hisoblanadi."""
+    from app.core.redis import get_redis
+
+    try:
+        await get_redis().set(f"seen:{user_id}", str(int(time.time())), ex=40 * 86400)
+    except Exception:  # Redis ishlamasa ham so'rov to'xtamasin
+        pass

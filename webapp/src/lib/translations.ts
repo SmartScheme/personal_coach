@@ -1,5 +1,14 @@
 // Kalit: o'zbekcha matn (kodda qanday yozilgan bo'lsa). Qiymat: tarjima. Topilmasa o'zbekcha ko'rinadi.
 const ru: Record<string, string> = {
+  "Birinchi qadam: bugun nima yedingiz?": "Первый шаг: что вы сегодня ели?",
+  "Kunlik me’yoringizdan {p}% — qolganini ilova kuzatib boradi.": "{p}% вашей дневной нормы — остальное приложение отследит.",
+  "Oddiy yozing — masalan: «osh va salat», «2 ta tuxum, non, choy». AI kaloriyani hisoblaydi.": "Просто напишите — например: «плов и салат», «2 яйца, хлеб, чай». AI посчитает калории.",
+  "osh va salat": "плов и салат",
+  "Bugun nima yedingiz?": "Что вы сегодня ели?",
+  "Hisobla": "Посчитать",
+  "Davom etish": "Продолжить",
+  "Bosh sahifaga": "На главную",
+  "Hozir zaldaman — mashqni boshlash": "Я в зале — начать тренировку",
   "Reja": "План",
   "sinab ko‘rish": "попробовать",
   "so‘m": "сум",
@@ -869,6 +878,15 @@ const ru: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  "Birinchi qadam: bugun nima yedingiz?": "First step: what did you eat today?",
+  "Kunlik me’yoringizdan {p}% — qolganini ilova kuzatib boradi.": "{p}% of your daily target — the app tracks the rest.",
+  "Oddiy yozing — masalan: «osh va salat», «2 ta tuxum, non, choy». AI kaloriyani hisoblaydi.": "Just type it — e.g. «plov and salad», «2 eggs, bread, tea». AI counts the calories.",
+  "osh va salat": "plov and salad",
+  "Bugun nima yedingiz?": "What did you eat today?",
+  "Hisobla": "Count",
+  "Davom etish": "Continue",
+  "Bosh sahifaga": "Go to home",
+  "Hozir zaldaman — mashqni boshlash": "I'm at the gym — start the workout",
   "Reja": "Plan",
   "sinab ko‘rish": "try it",
   "so‘m": "UZS",
