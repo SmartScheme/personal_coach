@@ -1,7 +1,19 @@
-# ⚡️ PEAK AI FITNESS COACH & TELEGRAM MINI APP (TMA)
-## 🚀 LOYIHANI ISHGA TUSHIRISH VA FOYDALANISH QO'LLANMASI (README)
+<div align="center">
 
-Ushbu loyiha O'zbekiston va Xalqaro bozor uchun mo'ljallangan, Telegram ichidan chiqmasdan ishlaydigan **All-in-One Cho'ntakdagi AI Murabbiy** ekotizimidir.
+# ⚡️ PEAK — AI Fitness Coach (Telegram Mini App)
+
+**Cho'ntakdagi AI murabbiy: mashq rejasi, rasmdan kaloriya, tana skaneri, streak va arena. Hammasi Telegram ichida.**
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![aiogram](https://img.shields.io/badge/aiogram-3-26A5E4?logo=telegram&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+</div>
+
+Ushbu loyiha O'zbekiston va xalqaro bozor uchun mo'ljallangan, Telegram ichidan chiqmasdan ishlaydigan **All-in-One cho'ntakdagi AI murabbiy** ekotizimidir. Interfeys 3 tilda: o'zbek, rus, ingliz.
 
 ---
 
@@ -9,7 +21,7 @@ Ushbu loyiha O'zbekiston va Xalqaro bozor uchun mo'ljallangan, Telegram ichidan 
 - `backend/` — FastAPI REST API + Aiogram 3 Telegram Bot + AI Vision & STT (Groq / OpenAI).
 - `webapp/` — Next.js 14 + Tailwind CSS Telegram Mini App (Dark Mode, One-Thumb UX).
 - `start_dev.sh` — 1-bosishda butun loyihani (Redis, Backend, TMA) ishga tushiruvchi skript.
-- `Desktop/PEAK_AI_FITNESS_COACH_MASTER_SYSTEM.md` — To'liq biznes va arxitektura topshirig'i.
+- `docs/` — arxitektura va mahsulot hujjatlari; `DEPLOY.md` — serverga chiqarish qo'llanmasi.
 
 ---
 
