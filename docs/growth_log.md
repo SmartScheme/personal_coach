@@ -1,3 +1,9 @@
+# Iron Form growth log (weekly)
+
+| Sana | Jami | Onboarded | Yangi 7k | Faol 7k | 2+ kun | Ever used | Mashq (users/sess) | Ovqat (users/rows) | PRO | TRIAL | Paid 7k (soni/so'm) | Paid all | Referred | Health | Err 7k |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | 201 | 150 | 9 (8 onb.) | 10 | 16 | 60 | 2/6 | 8/93 | 8 | 8 | 0 / 0 | 0 / 0 (4 order) | 15 (6 onb.) | 200 | 12 |
+
 
 ## 2026-11-30 (kunlik nazorat)
 - Eslatma: 4-raqamli to'lov 'claimed' holatida (20-noyabrdan beri). Bank tekshirib "Pul tushdi" bosish kerak; yangi to'lov yo'q, 3 ta pending eski.
