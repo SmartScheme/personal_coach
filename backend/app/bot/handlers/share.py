@@ -51,9 +51,31 @@ def tx(key: str, lang: str, **kw) -> str:
     return (t.get(lang) or t["uz"]).format(**kw)
 
 
+_inline = {"on": False, "at": 0.0}
+
+
+async def inline_on() -> bool:
+    """BotFather'da inline yoqilganmi (10 daqiqa keshlanadi): o'chiq bo'lsa tugma ko'rsatilmaydi — bosilsa bo'sh qolardi."""
+    import time
+
+    from app.bot.bot_instance import bot
+
+    if time.monotonic() - _inline["at"] > 600:
+        try:
+            _inline["on"] = bool((await bot.get_me()).supports_inline_queries)
+        except Exception:
+            log.warning("get_me failed", exc_info=True)
+        _inline["at"] = time.monotonic()
+    return _inline["on"]
+
+
 def share_button(lang: str, meal_id: int) -> InlineKeyboardButton:
     """Ovqat javobi ostidagi tugma: chat tanlanadi, karta (rasm bilan bo'lsa — rasm) yuboriladi."""
     return InlineKeyboardButton(text=tx("share", lang), switch_inline_query=f"#{meal_id}")
+
+
+async def share_row(lang: str, meal_id: int) -> list:
+    return [share_button(lang, meal_id)] if await inline_on() else []
 
 
 def card(lang: str, name: str, kcal, p, c, f) -> str:

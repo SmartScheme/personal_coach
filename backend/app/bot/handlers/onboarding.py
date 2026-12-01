@@ -261,12 +261,10 @@ MEAL_OK = {
 }
 
 
-def meal_keyboard(lang: str, meal_id: int, summary: bool = False) -> InlineKeyboardMarkup:
+def meal_keyboard(lang: str, meal_id: int, summary: bool = False, share: list = ()) -> InlineKeyboardMarkup:
     labels = MEAL_BTN.get(lang, MEAL_BTN["uz"])
     rows = [[InlineKeyboardButton(text=labels[1], callback_data=f"mealrep:{meal_id}")]] if summary else []
-    from app.bot.handlers.share import share_button
-
-    rows.append([InlineKeyboardButton(text=labels[0], callback_data=f"mealundo:{meal_id}"), share_button(lang, meal_id)])
+    rows.append([InlineKeyboardButton(text=labels[0], callback_data=f"mealundo:{meal_id}"), *share])
     return InlineKeyboardMarkup(inline_keyboard=rows + get_webapp_keyboard(lang, "/nutrition").inline_keyboard)
 
 
@@ -309,7 +307,9 @@ async def meal_from_text(session, user: User, raw: str):
         text += "\n\n" + MEAL_SUMMARY.get(user.lang, MEAL_SUMMARY["uz"])
     if streak.get("gift"):
         text += "\n\n" + msg("streak_gift", user.lang, n=streak["streak"], d=streak["gift"])
-    return text, meal_keyboard(user.lang, meal_id, summary)
+    from app.bot.handlers.share import share_row
+
+    return text, meal_keyboard(user.lang, meal_id, summary, await share_row(user.lang, meal_id))
 
 
 async def _today_kcal(session, user: User) -> int:

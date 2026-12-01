@@ -7,7 +7,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy import select
 
 from app.bot.handlers.onboarding import begin_questionnaire, coach_reply, meal_from_text, skip_scan_keyboard, t
-from app.bot.handlers.share import remember_photo, share_button
+from app.bot.handlers.share import remember_photo, share_row
 from app.bot.keyboards import get_webapp_keyboard
 from app.core.config import settings
 from app.core.ratelimit import allowed
@@ -212,7 +212,7 @@ async def handle_photo(message: Message):
             + "".join(f"• {html.escape(i.name)} ~{i.grams} g — {i.kcal} kkal\n" for i in nutrition.items)
             + "\n"
             f"💡 <i>{html.escape(nutrition.coach_nutrition_tip)}</i>\n\n{streak_message(streak, lang)}",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[share_button(lang, meal_id)], *get_webapp_keyboard(lang).inline_keyboard]),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[r for r in [await share_row(lang, meal_id)] if r] + get_webapp_keyboard(lang).inline_keyboard),
         )
 
 
